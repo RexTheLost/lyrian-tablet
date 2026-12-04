@@ -305,6 +305,169 @@ func _run() -> void:
 			await hold(1.6)
 			await still("29_round_two")
 			await hold(0.8)
+		"gmtools":
+			await offline_table("forest", 9, Vector2i(15, 11), 20.0)
+			var src := ProjectSettings.globalize_path("res://saves/characters/rhea-unvale.json")
+			host.add_character_file(src)
+			host._select(-1)
+			host.close_drawer()
+			await hold(0.5)
+			clip_start()
+			pointer.visible = true
+			await hold(1.0)
+			await click(button("GM"), 1.0)
+			await still("30_gm_tools")
+			var se: LineEdit = line_with_placeholder("Search the bestiary")
+			await type_into(se, "hobgoblin", 0.8)
+			await click(plan_button("Hobgoblin Fighter"), 0.6)
+			await click(plan_button("Hobgoblin Fighter"), 0.8)
+			se = line_with_placeholder("Search the bestiary")
+			await clear_field(se)
+			await type_into(se, "wolf", 0.8)
+			await click(plan_button("Alpha Wolf"), 1.2)
+			await still("31_gm_plan")
+			await click(action_button("Place on the map"), 1.2)
+			await click(action_button("Close"), 0.6)
+			var foes: Array = host.state.tokens.filter(func(x): return str(x.get("side", "")) == "enemy")
+			if not foes.is_empty():
+				var cs := Vector2.ZERO
+				for f in foes:
+					cs += Vector2(TableState.cell_of(f))
+				cs /= foes.size()
+				var fc := Vector2i(cs)
+				host.dist = 16.0
+				host._update_camera()
+				host.centre_on(fc - Vector2i(2, 0))
+				await hold(0.8)
+				await glide_to(cell_screen(host, TableState.cell_of(foes[0])), 0.8)
+			await hold(1.8)
+			await still("32_gm_placed")
+		"editor":
+			await offline_table("", 0, Vector2i(-1, -1), 0.0)
+			var m: BattleMap = host.state.map
+			var mid := Vector2i(m.width / 2, m.height / 2)
+			view(host, mid, 24.0)
+			host.pitch = 1.15
+			host._update_camera()
+			await hold(0.5)
+			clip_start()
+			pointer.visible = true
+			await hold(1.0)
+			await click(button("Map"), 0.8)
+			await still("33_editor_open")
+			# a walled room: Rectangle outline + Wall, dragged on the map
+			await click(action_button("Rectangle outline"), 0.4)
+			await click(action_button("Wall"), 0.4)
+			var a := mid + Vector2i(-5, -3)
+			var b2 := mid + Vector2i(3, 3)
+			await drag_cells(host, a, b2)
+			await hold(0.6)
+			# a door in its top wall
+			await click(action_button("Brush"), 0.3)
+			await click(action_button("Door (closed)"), 0.3)
+			await click_cell(host, Vector2i(mid.x - 1, a.y), 0.6)
+			# a pond with the 3x3 brush
+			await click(action_button("3x3"), 0.3)
+			await click(action_button("Deep water"), 0.3)
+			await drag_cells(host, mid + Vector2i(6, -2), mid + Vector2i(8, 1))
+			await hold(0.6)
+			await still("34_editor_room")
+			# props: search, pick, place
+			var ps: LineEdit = line_with_placeholder("Search all props")
+			await type_into(ps, "tree", 0.8)
+			var pb: Button = null
+			for c in controls("Button"):
+				if str(c.text).to_lower().contains("tree") and not (c is OptionButton):
+					pb = c
+					break
+			if pb:
+				await click(pb, 0.4)
+				for c in [mid + Vector2i(-7, 4), mid + Vector2i(5, 4), mid + Vector2i(-8, -4)]:
+					await click_cell(host, c, 0.3)
+			await hold(0.6)
+			await still("35_editor_props")
+			# a random map: kind, Build, Reroll, Keep
+			await choose("Village", 0.6)
+			await click(action_button("Build random map"), 1.8)
+			await still("36_editor_random")
+			await click(action_button("Reroll"), 1.8)
+			await click(action_button("Keep"), 0.8)
+			await glide_to(Vector2(1050, 480), 0.8)
+			await hold(1.5)
+		"quick":
+			var before := DirAccess.get_directories_at(ProjectSettings.globalize_path("res://saves")) if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://saves")) else PackedStringArray()
+			# the player plays (not watch mode); the recording's settings change is put back afterwards
+			var qa: Dictionary = session.settings.get("quick_ai", {})
+			qa.heroes = false
+			session.settings.quick_ai = qa
+			var menu: Control = load("res://ui/menu/menu.tscn").instantiate()
+			root.add_child(menu)
+			current_scene = menu
+			ui = menu
+			mouse = Vector2(1250, 760)
+			pointer.position = mouse
+			await hold(0.3)
+			clip_start()
+			pointer.visible = true
+			await hold(1.0)
+			var qb := button("Quick Play (AI GM)")
+			await glide_to(centre(qb), 0.9)
+			await hold(0.4)
+			await pulse()
+			await until(func(): return current_scene != menu and current_scene != null, 5.0)
+			ui = current_scene
+			await hold(1.2)
+			await still("37_quick_setup")
+			await click(action_button("Ready-made hero"), 0.9)
+			var pg: Button = null
+			for c in controls("Button"):
+				if "
+" in str(c.text):
+					pg = c
+					break
+			await still("38_quick_pregens")
+			if pg:
+				await click(pg, 1.0)
+			var rh := action_button("Random hero")
+			await click(rh, 0.9)
+			if ui.get_children().filter(func(x): return x is ColorRect and not x.is_queued_for_deletion()).is_empty():
+				ui._random_picker()       # the click went to the closing picker: open it as the button does
+				await hold(0.6)
+			var rb: Button = null
+			var want_role := str(AutoBuilder.ROLES.values()[mini(2, AutoBuilder.ROLES.size() - 1)].label)
+			for c in controls("Button"):
+				if str(c.text) == want_role:
+					rb = c
+			print("present: role button ", want_role, " found=", rb != null, " party=", ui.party.size())
+			if rb:
+				var n0: int = ui.party.size()
+				await click(rb, 0.4)
+				if ui.party.size() == n0 and is_instance_valid(rb) and rb.is_inside_tree():
+					rb.pressed.emit()
+				await hold(1.2)
+			print("present: party now ", ui.party.size())
+			await still("39_quick_party")
+			var go := action_button("Play here")
+			await click(go, 0.2)
+			await until(func(): return current_scene != ui and current_scene != null, 8.0)
+			host = current_scene
+			ui = host.ui
+			await until(func(): return not host.ai_gm.thinking and host.state.tokens.size() >= 2, 15.0)
+			await hold(1.5)
+			var pcs: Array = host.state.tokens.filter(func(x): return str(x.get("kind", "")) == "pc")
+			if not pcs.is_empty():
+				host.dist = 18.0
+				host._update_camera()
+				host.centre_on(TableState.cell_of(pcs[0]))
+				await hold(1.0)
+				await glide_to(cell_screen(host, TableState.cell_of(pcs[0])), 0.9)
+				await hold(0.3)
+				await pulse()
+			await hold(2.0)
+			await still("40_quick_table")
+			await hold(2.5)
+			# the run was saved as a campaign: remove it again (a recording, not a real game)
+			Session_cleanup(before)
 	if host and host.net:
 		host.net.link.close()
 	if client and client.net:
@@ -348,3 +511,63 @@ func action_button(text: String) -> Button:
 			return c
 	push_warning("no action button " + text)
 	return null
+
+
+## An offline GM table filling the window (kind "" keeps the default map).
+func offline_table(kind: String, seed_value: int, look: Vector2i, dist: float) -> void:
+	session.mode = ""
+	host = load("res://ui/table/table.tscn").instantiate()
+	root.add_child(host)
+	current_scene = host
+	await hold(0.2)
+	if kind != "":
+		host.state.map = MapGen.build(kind, 30, 22, 0.45, seed_value, host.prop_catalog())
+		host._rebuild_map()
+	if look.x >= 0:
+		view(host, look, dist)
+	ui = host.ui
+	mouse = Vector2(900, 600)
+	pointer.position = mouse
+
+
+func line_with_placeholder(text: String) -> LineEdit:
+	for c in controls("LineEdit"):
+		if str((c as LineEdit).placeholder_text).begins_with(text):
+			return c
+	push_warning("no field " + text)
+	return null
+
+
+## The "+ Plan" button on the bestiary row of `monster`.
+func plan_button(monster: String) -> Button:
+	for l in controls("RichTextLabel"):
+		if (l as RichTextLabel).get_parsed_text().begins_with(monster + " "):
+			for c in l.get_parent().get_children():
+				if c is Button and str(c.text) == "+ Plan":
+					return c
+	push_warning("no plan button " + monster)
+	return null
+
+
+## Press on one square, drag across the map, let go on another (a real held drag).
+func drag_cells(t: Node3D, a: Vector2i, b: Vector2i) -> void:
+	await glide_to(cell_screen(t, a), 0.6)
+	await hold(0.2)
+	_button_ev(true)
+	await hold(0.1)
+	await glide_to(cell_screen(t, b), 0.9)
+	await hold(0.15)
+	_button_ev(false)
+	await hold(0.2)
+
+
+func Session_cleanup(before: PackedStringArray) -> void:
+	var saves := ProjectSettings.globalize_path("res://saves")
+	for d in DirAccess.get_directories_at(saves):
+		if not before.has(d):
+			print("present: new folder in saves: ", d)
+	var cd := saves.path_join("campaigns")
+	if DirAccess.dir_exists_absolute(cd):
+		for d in DirAccess.get_directories_at(cd):
+			if d.begins_with("Quick Play") or d.begins_with("quick-play"):
+				print("present: recorded campaign left at ", cd.path_join(d))
