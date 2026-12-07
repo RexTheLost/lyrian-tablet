@@ -321,7 +321,7 @@ ONLINE PLAY (step 8, done 2026-11-24)
   last room; Join with a room code, bringing one of your saved characters (or none).
 - Relay: relay/ (Cloudflare Worker + one Durable Object per room), deployed as
   https://angels-table-relay.pinball-leaderboard.workers.dev  (deploy: cd relay; npx wrangler deploy;
-  local test server: npx wrangler dev --port 8788). Up to 8 people (GM + 7). It only passes JSON
+  local test server: npx wrangler dev --port 8788). Up to 16 people (GM + 15). It only passes JSON
   messages and stores the host key while the room is open. If the GM drops, players stay
   connected for 5 minutes and the GM can reopen the same code (the key is remembered in
   settings.json); after that the room closes.
@@ -332,9 +332,14 @@ ONLINE PLAY (step 8, done 2026-11-24)
 - ui/table/table_net.gd: the GM's game is the only real state. Players send intents (move,
   attack, ability, basic action, push, end turn, check, skill check vs an event, conclusion
   action, rolls); the host checks they own the token and runs them through the same code the GM
-  uses (busy = "wait a moment"). Every 0.25 s the host sends each player a snapshot if the table
-  changed: player view (tokens hidden or under fog left out, last 150 log lines) plus the
-  character sheets on the table and which tokens are theirs. Questions for a player's token
+  uses (busy = "wait a moment"). Every 0.25 s, if the table changed, the host sends ONE shared
+  update to all players (the relay fans it out): only what changed since the last one (tokens
+  and sheets one by one, log lines added / dropped, any other part whole), numbered in order.
+  The shared view is the player view (tokens hidden or under fog left out, last 150 log lines)
+  plus the character sheets on the table. A player who joins, or misses a number, gets the whole
+  table (they ask with "resync"). Each player's own part (which tokens are theirs, their trades)
+  goes to them alone, only when it changed. A moved token costs ~1 KB instead of the whole table
+  per player, which is what lets 15 players fit. Questions for a player's token
   (Dodge / Block, reaction abilities, opportunity attacks, push resist, upkeep, X costs, which
   attack) go to that player's PC; if they leave, the first allowed answer is used.
 - Seats: player key -> name + token ids, saved with the table, so rejoining (or reopening the
@@ -347,6 +352,10 @@ ONLINE PLAY (step 8, done 2026-11-24)
   (local or live): join with a character, move / attack by intent, a refused move on someone
   else's token, the Dodge prompt answered on the player's PC, a hidden token not sent, player
   drop + rejoin (same character, no duplicate), GM drop + reopen. Passed locally and live.
+  tests/capture_net15.gd: the GM + 15 players in one process (local relay): all join with
+  their own character, player 16 is told the table is full, a move reaches all 15 in under
+  1 s, a player out of step resyncs, a leave updates the people lists, the turn strip
+  scrolls. tests/run_tests.gd test_net_diff checks the shared updates rebuild the table.
 - Not yet: GM handing tokens to players by hand (seats come from the character a player brings),
   voice / video (use Discord), spectators.
 

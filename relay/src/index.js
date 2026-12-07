@@ -36,7 +36,7 @@ import { DurableObject } from "cloudflare:workers";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0 or 1: easy to read out loud
 const CODE_LENGTH = 6;
-const MAX_PEOPLE = 8;              // the GM + 7 players
+const MAX_PEOPLE = 16;             // the GM + 15 players
 const MAX_MESSAGE = 2 << 20;       // 2 MiB: a table snapshot is far smaller
 const HOST_GRACE_MS = 5 * 60 * 1000;
 const PLATFORMS = ["windows", "android", "quest", "sheetmaker"];   // sheetmaker: Angel's Sheet Maker (Windows)

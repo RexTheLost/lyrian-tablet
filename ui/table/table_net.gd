@@ -25,6 +25,12 @@ var _next_pid := 1
 var _waiting := {}                # host: pid -> {"peer", "default"}
 var _dice_out: Array = []         # host: [sides, value] rolled since the last send (every player sees them)
 var _bg_sent := {}                # host: peer -> hash of the map image it has
+var _seq := 0                     # number of the last shared update (host: sent; player: applied)
+var _base := {}                   # host: the shared view the players were last brought up to
+var _need_full := {}              # host: peer -> true: send them the whole table next time
+var _you_sent := {}               # host: peer -> hash of the private part they have
+var _snap := {}                   # player: the whole table as we hold it
+var _resync_ms := 0               # player: when we last asked for the whole table
 ## Your own minis travel in chunks (the relay takes up to 2 MB a message): host -> players who lack
 ## a file a token uses, player -> host when they pick one of theirs. One chunk goes out per frame.
 const MINI_CHUNK := 900 * 1024
@@ -84,6 +90,7 @@ func _on_welcome(id: int) -> void:
 			Session.campaign.save()
 		_status("Table open. Room code [b]%s[/b] — give it to your players." % link.code)
 		_last_hash = 0
+		_base = {}      # (re)opened: everyone here gets the whole table
 	else:
 		Session.settings.last_join = {"code": link.code, "sheet": Session.sheet_path}
 		Session.save_settings()
@@ -115,6 +122,9 @@ func _on_left(id: int) -> void:
 		return
 	var p: Dictionary = peers.get(id, {})
 	peers.erase(id)
+	_need_full.erase(id)
+	_you_sent.erase(id)
+	_last_hash = 0      # the people list changed
 	tb._log("[color=#7a6446][Online] %s left.[/color]" % p.get("name", "Peer %d" % id))
 	for pid in _waiting.keys():
 		if int(_waiting[pid].peer) == id:
@@ -165,10 +175,14 @@ func _on_msg(from: int, m: Dictionary) -> void:
 					link.send(from, {"k": "sheet", "token": int(id), "sheet": st.sheet})
 			tb._log("[b]%s[/b] joins the table%s." % [nm, (" with " + ", ".join(seat.tokens.map(func(id): return str(tb.state.token(int(id)).name)))) if not seat.tokens.is_empty() else ""])
 			_last_hash = 0
+			_need_full[from] = true
 			tb._update_net_label()
 			tb.camp_ui.send_to(from)
 		"answer":
 			answered.emit(int(m.get("pid", 0)), str(m.get("id", "")))
+		"resync":
+			if peers.has(from):
+				_need_full[from] = true
 		"mini_part":
 			var got := _take_part(m)
 			if got != "":
@@ -230,32 +244,81 @@ func _process(delta: float) -> void:
 	_timer = 0.0
 	_send_needed_minis()
 	var h := JSON.stringify(tb.state.to_dict()).hash()
-	if h == _last_hash:
+	if h == _last_hash and _need_full.is_empty():
 		return
 	_last_hash = h
-	for pid in peers:
-		link.send(int(pid), snapshot_for(int(pid)))
+	_send_updates()
 
 
-## What one player sees: the table in player view, plus which tokens are theirs.
-func snapshot_for(peer: int) -> Dictionary:
+## What every player sees (the same for all of them): the table in player view without the map
+## image (sent apart), the seats or anyone's trades, plus the sheets of the tokens they can see.
+func common_view() -> Dictionary:
 	var d: Dictionary = tb.state.to_dict().duplicate(true)
 	d.erase("bg")      # sent on its own (see _process)
+	d.erase("seats")
+	d.erase("trades")  # private: each player gets only their own (private_view)
 	d.tokens = (d.tokens as Array).filter(func(t): return not tb.state.hidden_from_players(t))
 	var lg: Array = d.get("log", [])
 	d.log = lg.slice(maxi(0, lg.size() - LOG_LINES)).map(func(e): return TableState.player_line(e))
-	d.erase("seats")
-	var mine: Array = tb.state.seats.get(key_of(peer), {}).get("tokens", [])
-	d.trades = (d.get("trades", []) as Array).filter(func(tr): return mine.has(int(tr.a)) or mine.has(int(tr.b)))
 	var sheets := {}
 	for t in d.tokens:
 		var ch: Character = tb.characters.get(int(t.id))
 		if ch != null:
 			sheets[str(int(t.id))] = ch.to_dict()
-	var seat: Dictionary = tb.state.seats.get(key_of(peer), {})
-	return {"k": "snap", "state": d, "sheets": sheets, "you": {"tokens": seat.get("tokens", []), "name": seat.get("name", "")},
-		"players": peers.values().map(func(p): return p.name),
+	return {"state": d, "sheets": sheets, "players": peers.values().map(func(p): return p.name),
 		"people": [{"id": 1, "name": "GM"}] + peers.keys().map(func(k): return {"id": int(k), "name": peers[k].name})}
+
+
+## What only this player gets: which tokens are theirs and the trades they are part of.
+func private_view(peer: int) -> Dictionary:
+	var seat: Dictionary = tb.state.seats.get(key_of(peer), {})
+	var mine: Array = seat.get("tokens", [])
+	var trades: Array = tb.state.to_dict().get("trades", []).duplicate(true)
+	return {"tokens": mine, "name": seat.get("name", ""),
+		"trades": trades.filter(func(tr): return mine.has(int(tr.a)) or mine.has(int(tr.b)))}
+
+
+## A whole table for one player (joining, or out of step): the shared view + their own part.
+func snapshot_for(peer: int) -> Dictionary:
+	var c := common_view()
+	var you := private_view(peer)
+	c.state.trades = you.trades
+	return {"k": "snap", "seq": _seq, "state": c.state, "sheets": c.sheets, "you": {"tokens": you.tokens, "name": you.name},
+		"players": c.players, "people": c.people}
+
+
+## Host: one shared update for everyone, holding only what changed since the last one (a moved
+## token is about 1 KB, where the whole table is 50-150 KB), sent once and fanned out by the relay.
+## New players and players who fell out of step get the whole table; private parts go to each
+## player only when theirs changed.
+func _send_updates() -> void:
+	var c := common_view()
+	if _base.is_empty():
+		_seq += 1
+		_base = c
+		_need_full = {}
+		for pid in peers:
+			_need_full[pid] = true
+	else:
+		var diff := NetDiff.diff_view(_base, c)
+		if not diff.is_empty():
+			_seq += 1
+			diff.k = "delta"
+			diff.seq = _seq
+			link.send(0, diff)
+			_base = c
+	for pid in peers:
+		var you := private_view(int(pid))
+		var yh := JSON.stringify(you).hash()
+		if _need_full.has(pid):
+			var full := {"k": "snap", "seq": _seq, "state": _base.state.duplicate(), "sheets": _base.sheets, "you": {"tokens": you.tokens, "name": you.name},
+				"players": _base.players, "people": _base.people}
+			full.state.trades = you.trades
+			link.send(int(pid), full)
+		elif int(_you_sent.get(pid, 0)) != yh:
+			link.send(int(pid), {"k": "you", "you": you})
+		_you_sent[pid] = yh
+	_need_full = {}
 
 
 ## Ask a player and wait for the answer (falls back to `options[0]` if they leave).
@@ -287,8 +350,27 @@ func toast(peer: int, text: String) -> void:
 func _client_msg(m: Dictionary) -> void:
 	match str(m.get("k", "")):
 		"snap":
-			people = m.get("people", [])
-			tb.apply_snapshot(m)
+			_snap = m
+			_seq = int(m.get("seq", 0))
+			_resync_ms = 0
+			_show_snap()
+		"delta":
+			# a shared update: only good on top of the table it was made from
+			if _snap.is_empty():
+				return      # the whole table comes once the GM has our hello
+			if int(m.get("seq", 0)) != _seq + 1:
+				_ask_resync()
+				return
+			NetDiff.apply_diff(_snap, m)
+			_seq += 1
+			_show_snap()
+		"you":
+			if _snap.is_empty():
+				return
+			var you: Dictionary = m.get("you", {})
+			_snap.you = {"tokens": you.get("tokens", []), "name": you.get("name", "")}
+			_snap.state.trades = you.get("trades", [])
+			_show_snap()
 		"whisper":
 			tb.private_line("[whisper from %s] %s" % [str(m.get("from_name", "?")), str(m.get("text", ""))])
 		"sheet":
@@ -313,6 +395,20 @@ func _client_msg(m: Dictionary) -> void:
 		"mini_part":
 			if _take_part(m) != "":
 				tb.refresh_minis()
+
+
+func _show_snap() -> void:
+	people = _snap.get("people", [])
+	tb.apply_snapshot(_snap.duplicate(true))      # the table works on its own copy; ours takes the next update
+
+
+## Missed an update (dropped, or joined mid-stream): ask the GM for the whole table, at most every 2 s.
+func _ask_resync() -> void:
+	var now := Time.get_ticks_msec()
+	if _resync_ms > 0 and now - _resync_ms < 2000:
+		return
+	_resync_ms = now
+	link.send(1, {"k": "resync"})
 
 
 # ================================================================ your own minis

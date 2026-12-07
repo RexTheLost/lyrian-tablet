@@ -2755,9 +2755,16 @@ func _build_ui() -> void:
 	root.add_child(ts)
 	ts.offset_top = 52
 	ts.offset_bottom = 88
+	# a big fight (15 players + foes) is wider than the screen: the names scroll sideways
+	# (wheel, drag, gamepad focus), and the current turn is kept in view
+	var tss := ScrollContainer.new()
+	tss.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tss.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	tss.follow_focus = true
+	ts.add_child(tss)
 	var tsh := HBoxContainer.new()
 	tsh.add_theme_constant_override("separation", 6)
-	ts.add_child(tsh)
+	tss.add_child(tsh)
 	turn_strip = tsh
 	ts.visible = false
 
@@ -9902,6 +9909,7 @@ var drawer_pages := {}           # tool id -> its page in the drawer
 var drawer_tool := ""            # the open drawer page ("" = closed)
 var tool_btns := {}              # tool id -> toolbar button
 var turn_strip: HBoxContainer
+var _strip_current: Button      # the current turn's name in the strip (kept scrolled into view)
 var roll_toast: PanelContainer
 var _toast_until := 0
 var right_panel: PanelContainer
@@ -10015,7 +10023,7 @@ func _sync_tools() -> void:
 func _layout_turn_strip() -> void:
 	if turn_strip == null:
 		return
-	var ts: Control = turn_strip.get_parent()
+	var ts: Control = turn_strip.get_parent().get_parent()
 	var left := drawer_left()
 	if drawer and drawer.visible:
 		left += drawer_w() + 8
@@ -10043,8 +10051,9 @@ func _refresh_turn_strip() -> void:
 		return
 	for ch in turn_strip.get_children():
 		ch.queue_free()
+	_strip_current = null
 	var c := cmb()
-	var ts: Control = turn_strip.get_parent()
+	var ts: Control = turn_strip.get_parent().get_parent()
 	ts.visible = c.active() and not panels_hidden
 	if not ts.visible:
 		return
@@ -10090,7 +10099,15 @@ func _refresh_turn_strip() -> void:
 			b.add_theme_color_override("font_color", _side_color(t.side).lightened(0.45) if c.alive(t) else Color(0.6, 0.55, 0.5))
 		b.pressed.connect(_focus_token.bind(int(id)))
 		turn_strip.add_child(b)
+		if cur:
+			_strip_current = b
 	_layout_turn_strip()
+	if _strip_current and is_instance_valid(_strip_current):
+		var sc := turn_strip.get_parent() as ScrollContainer
+		var keep_b := _strip_current
+		await get_tree().process_frame      # sizes are known a frame later
+		if is_instance_valid(keep_b) and is_instance_valid(sc):
+			sc.ensure_control_visible(keep_b)
 
 
 func _show_roll_toast(bb: String) -> void:

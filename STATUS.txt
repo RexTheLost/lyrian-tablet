@@ -292,6 +292,9 @@ AI GM
 
 Online play
 - The GM hosts, players join with a 6-letter room code and bring their character.
+- Up to 15 players + the GM. The GM's PC sends one small shared update of what changed
+  (a moved token is ~0.2 KB) instead of the whole table (~90 KB) to each player. A full table
+  says "That table is full." Big fights: the turn order strip scrolls and follows the turn.
 - Hidden tokens and fogged areas stay hidden from players.
 - If a player drops they rejoin as the same character; if the GM drops the room can be reopened.
 - Chat, private whispers (not even the GM can read them) and trades both sides must accept.

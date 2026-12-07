@@ -3968,3 +3968,64 @@ func test_sweep_higher_tier_classes() -> void:
 				unreached.append(id)
 	print("   higher tiers: %d built, %d need the GM, %d no route from a mastered class: %s" % [done.size(), gm.size(), unreached.size(), ", ".join(unreached)])
 	check(bad.is_empty(), "higher-tier sweep: every reachable class builds cleanly (%d problems)\n      %s" % [bad.size(), "\n      ".join(bad)])
+
+
+## Online: a shared update (NetDiff.diff_view) applied on the player's copy gives exactly the new view,
+## through token moves / adds / removes / reorders, log scrolling, sheets, keys added and removed.
+func test_net_diff() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var view := {"state": {"map": {"w": 30}, "fog": [1, 2], "round": 1, "tokens": [], "log": []}, "sheets": {}, "players": [], "people": [{"id": 1, "name": "GM"}]}
+	for i in 12:
+		view.state.tokens.append({"id": i, "cell": [i, 0], "hp": 10, "name": "T%d" % i})
+		view.sheets[str(i)] = {"name": "T%d" % i, "hp": 10}
+	var copy: Dictionary = view.duplicate(true)
+	var next_id := 12
+	var line := 0
+	var bad := 0
+	for step in 300:
+		var b: Dictionary = view.duplicate(true)
+		match rng.randi() % 8:
+			0:
+				var t: Dictionary = b.state.tokens[rng.randi() % b.state.tokens.size()]
+				t.cell = [rng.randi() % 30, rng.randi() % 20]
+			1:
+				b.state.tokens.append({"id": next_id, "cell": [0, 0], "hp": 5, "name": "N%d" % next_id})
+				b.sheets[str(next_id)] = {"name": "N%d" % next_id}
+				next_id += 1
+			2:
+				if b.state.tokens.size() > 2:
+					var gone: Dictionary = b.state.tokens.pop_at(rng.randi() % b.state.tokens.size())
+					b.sheets.erase(str(int(gone.id)))
+			3:
+				b.state.tokens.reverse()
+			4:
+				for k in rng.randi() % 5 + 1:
+					b.state.log.append("line %d" % line)
+					line += 1
+				b.state.log = b.state.log.slice(maxi(0, b.state.log.size() - 150))
+			5:
+				if b.state.has("combat"):
+					b.state.erase("combat")
+				else:
+					b.state.combat = {"round": step}
+				b.state.fog = [step]
+			6:
+				var k: String = b.sheets.keys()[rng.randi() % b.sheets.size()]
+				b.sheets[k].hp = step
+			7:
+				b.players = ["P%d" % (step % 16)]
+				b.people = [{"id": 1, "name": "GM"}, {"id": 2 + step % 15, "name": "P"}]
+		var d := NetDiff.diff_view(view, b)
+		NetDiff.apply_diff(copy, d.duplicate(true))
+		if copy != b:
+			bad += 1
+		view = b
+	eq(bad, 0, "online: every shared update rebuilds the player's copy exactly")
+	eq(NetDiff.diff_view(view, view.duplicate(true)), {}, "online: nothing changed -> no update")
+	# one moved token is a small update, not the table
+	var moved: Dictionary = view.duplicate(true)
+	moved.state.tokens[0].cell = [5, 5]
+	var d1 := NetDiff.diff_view(view, moved)
+	check(d1.size() == 1 and d1.has("tokens") and (d1.tokens.upd as Array).size() == 1 and not d1.tokens.has("order"), "online: a moved token sends only that token %s" % JSON.stringify(d1))
+	check(JSON.stringify(d1).length() * 4 < JSON.stringify(moved).length(), "online: a move is far smaller than the whole table")

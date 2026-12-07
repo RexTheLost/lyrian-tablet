@@ -121,7 +121,9 @@ func _process(_delta: float) -> void:
 	var st := ws.get_ready_state()
 	# a connection that never got going (no internet, blocked, relay down) must say so, not hang
 	if _connecting_ms > 0 and not _was_open:
-		if st == WebSocketPeer.STATE_CLOSED and error_text == "":
+		if st == WebSocketPeer.STATE_CLOSED and error_text == "" and ws.get_close_code() == 4001 and ws.get_close_reason() != "":
+			error_text = ws.get_close_reason()      # the relay said no: "That table is full." etc.
+		elif st == WebSocketPeer.STATE_CLOSED and error_text == "":
 			error_text = "Couldn't connect to the relay (%s). Check the internet connection and try again." % ("code %d" % ws.get_close_code() if ws.get_close_code() > 0 else "no answer")
 		elif st != WebSocketPeer.STATE_CLOSED and Time.get_ticks_msec() - _connecting_ms > CONNECT_TIMEOUT_MS:
 			error_text = "The relay didn't answer in %d seconds. Check the internet connection and try again." % (CONNECT_TIMEOUT_MS / 1000)
