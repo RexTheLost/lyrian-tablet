@@ -96,7 +96,7 @@ func _run() -> void:
 		clients.append(c)
 		show_only(host)
 		if not await until(func(): return not c.my_tokens.is_empty(), 20.0):
-			ok(false, "player %d joined" % (i + 1))
+			ok(false, "player %d joined (link open %s, status: %s)" % [i + 1, c.net.link.open, c.net.status_text])
 			break
 	ok(clients.all(func(c): return not c.my_tokens.is_empty()), "all %d players joined with a character (%.1f s)" % [PLAYERS, (Time.get_ticks_msec() - t0) / 1000.0])
 	ok(host.net.peers.size() == PLAYERS, "GM sees %d players (%d)" % [PLAYERS, host.net.peers.size()])
@@ -181,14 +181,20 @@ func _run() -> void:
 	ok(sc.scroll_horizontal > x0, "the mouse wheel scrolls the turn strip (%d -> %d)" % [x0, sc.scroll_horizontal])
 	# play on to a late turn: its name comes into view by itself
 	var order: Array = host.state.combat.order
-	var late := int(order[order.size() - 2])
-	host.state.combat.turn = order.size() - 2
+	var at := order.size() - 2
+	if int(order[at]) == int(sneak.id):      # players can't see the hidden one: no name to show
+		at -= 1
+	var late := int(order[at])
+	host.state.combat.turn = at
 	host._rebuild_tokens()
 	host._refresh_turn_strip()
 	ok(await until(func(): return p1.cmb().current_id() == late, 10.0), "the player sees the turn move to a late name")
-	await frames(10)
-	var cur: Control = p1._strip_current
-	ok(cur != null and sc.get_global_rect().grow(1).encloses(cur.get_global_rect()), "the current turn's name is scrolled into view")
+	var in_view := func():
+		var cb: Control = p1._strip_current
+		return cb != null and is_instance_valid(cb) and sc.get_global_rect().grow(1).encloses(cb.get_global_rect())
+	var seen: bool = await until(in_view, 5.0)
+	var cb2: Control = p1._strip_current
+	ok(seen, "the current turn's name is scrolled into view%s" % ("" if seen else " (scroll %d, strip %s, name %s, names %d wide, current %s)" % [sc.scroll_horizontal, sc.get_global_rect(), cb2.get_global_rect() if cb2 and is_instance_valid(cb2) else "none", p1.turn_strip.size.x, p1.cmb().current_id()]))
 	await shot("1_player_view_14_heroes", clients[0])
 	clients[0].chat_to.show_popup()
 	await shot("2_whisper_list", clients[0])

@@ -10105,8 +10105,10 @@ func _refresh_turn_strip() -> void:
 	if _strip_current and is_instance_valid(_strip_current):
 		var sc := turn_strip.get_parent() as ScrollContainer
 		var keep_b := _strip_current
-		await get_tree().process_frame      # sizes are known a frame later
-		if is_instance_valid(keep_b) and is_instance_valid(sc):
+		# new names are laid out over the next frames (box, then the scroll range): scroll after that
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if is_instance_valid(keep_b) and is_instance_valid(sc) and keep_b == _strip_current:
 			sc.ensure_control_visible(keep_b)
 
 
