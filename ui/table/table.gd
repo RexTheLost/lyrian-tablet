@@ -3300,7 +3300,15 @@ func live_log(bb: String) -> void:
 
 
 func _log(bb: String) -> void:
-	state.add_log(bb, _log_mask.filter(func(n): return bb.contains(str(n))))
+	# names of creatures the players can't see become "someone unseen" in their copy of the log;
+	# a hidden creature's own initiative roll and turn start are left out of it
+	var hid := _hidden_names()
+	var mask: Array = _log_mask.filter(func(n): return bb.contains(str(n)))
+	for n in hid:
+		if not mask.has(n) and TableState.mentions(bb, n):
+			mask.append(n)
+	var drop: bool = hid.any(func(n): return TableState.only_about(bb, n))
+	state.add_log(bb, mask, drop)
 	log_label.append_text(bb + "\n")
 	_show_roll_toast(bb)
 	Speech.on_log_line(bb)
@@ -5359,6 +5367,29 @@ func _confirm_multi() -> void:
 		exec_area = {"area": pending_area, "aim": area_aim}
 	area_aim = Vector2i(-1, -1)
 	await _execute_ability(user, pending_ab, ts, pending_x)
+
+
+## Names of the creatures players can't see right now (hidden by the GM, or in the dark), worked out
+## once a frame. A name a visible creature also has is left out (it can't be told apart).
+var _hid_cache := []
+var _hid_frame := -1
+
+
+func _hidden_names() -> Array:
+	if is_client():
+		return []
+	if _hid_frame == Engine.get_process_frames():
+		return _hid_cache
+	_hid_frame = Engine.get_process_frames()
+	var hid := {}
+	var seen := {}
+	for t in state.tokens:
+		if state.hidden_from_players(t):
+			hid[str(t.name)] = true
+		else:
+			seen[str(t.name)] = true
+	_hid_cache = hid.keys().filter(func(n): return n != "" and not seen.has(n))
+	return _hid_cache
 
 
 ## Use an ability on its targets: pay, opportunity attacks for spells / ranged, then the effects

@@ -4029,3 +4029,25 @@ func test_net_diff() -> void:
 	var d1 := NetDiff.diff_view(view, moved)
 	check(d1.size() == 1 and d1.has("tokens") and (d1.tokens.upd as Array).size() == 1 and not d1.tokens.has("order"), "online: a moved token sends only that token %s" % JSON.stringify(d1))
 	check(JSON.stringify(d1).length() * 4 < JSON.stringify(moved).length(), "online: a move is far smaller than the whole table")
+
+
+## Online: names of creatures hidden from players never reach their log (whole names only).
+func test_hidden_names_in_log() -> void:
+	check(TableState.mentions("[b]Acolyte 2[/b] initiative", "Acolyte 2"), "a whole name is found")
+	check(not TableState.mentions("[b]Acolyte 2[/b] initiative", "Acolyte"), "'Acolyte' is not in 'Acolyte 2'")
+	check(not TableState.mentions("the Acolytes run", "Acolyte"), "nor in 'Acolytes'")
+	check(TableState.mentions("Hit (Mr. X)!", "Mr. X"), "names with dots and spaces work")
+	var s := TableState.new()
+	s.add_log("[b]Combat starts.[/b] Order: Hero 1, Acolyte 2, Acolyte, Hero 2", ["Acolyte 2"])
+	s.add_log("[b]Acolyte 2[/b] initiative: 1d4 [3] +1 = [b]4[/b]", ["Acolyte 2"], true)
+	s.add_log("— [b]Acolyte 2[/b]'s turn: 4 AP, 6 RP.", ["Acolyte 2"], true)
+	s.add_log("[b]Acolyte 2[/b] attacks [b]Hero 1[/b]; Acolyte watches.", ["Acolyte 2"])
+	eq(str(TableState.player_line(s.roll_log[0]).text), "[b]Combat starts.[/b] Order: Hero 1, Acolyte, Hero 2", "the order line leaves the hidden one out")
+	check(TableState.player_line(s.roll_log[1]).is_empty() and TableState.player_line(s.roll_log[2]).is_empty(), "its initiative and turn lines are left out")
+	eq(str(TableState.player_line(s.roll_log[3]).text), "[b]Someone unseen[/b] attacks [b]Hero 1[/b]; Acolyte watches.", "its actions read 'Someone unseen' (the visible Acolyte keeps its name)")
+	eq(str(s.roll_log[3].text), "[b]Acolyte 2[/b] attacks [b]Hero 1[/b]; Acolyte watches.", "the GM's log keeps the name")
+	# hidden after the lines were written: still hidden from players while it stays hidden
+	var e := {"text": "[b]Lurker[/b] (Grunt Humanoid, danger F) placed."}
+	check(TableState.player_line_now(e, ["Lurker"]).is_empty(), "placed, then hidden: the placing line is left out")
+	eq(str(TableState.player_line_now({"text": "Hero 1 spots Lurker."}, ["Lurker"]).text), "Hero 1 spots someone unseen.", "older lines hide it too")
+	eq(str(TableState.player_line_now(e, []).text), str(e.text), "once revealed, its older lines read normally")

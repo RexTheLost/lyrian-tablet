@@ -151,6 +151,10 @@ func _run() -> void:
 	host.start_combat([])
 	host.begin_round()
 	ok(await until(func(): return clients[0].cmb().active(), 10.0), "player sees the fight start")
+	await until(func(): return false, 1.0)
+	var leaks: Array = clients[0].state.roll_log.filter(func(e): return TableState.mentions(str(e.text), str(sneak.name)))
+	ok(leaks.is_empty(), "the hidden foe's name is in no player's log (%s)" % (leaks[0].text if not leaks.is_empty() else "none"))
+	ok(host.state.roll_log.any(func(e): return TableState.mentions(str(e.text), str(sneak.name))), "(the GM's log has it)")
 	await frames(20)
 	# the turn strip: stays left of the side panel, scrolls, and keeps the current turn in view
 	var p1: Node3D = clients[0]

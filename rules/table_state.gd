@@ -411,23 +411,75 @@ func free_cell_near(c: Vector2i, n := 1) -> Vector2i:
 
 
 ## mask: names in the line players mustn't read (a hidden creature caught by an area).
-func add_log(text: String, mask: Array = []) -> void:
+func add_log(text: String, mask: Array = [], drop := false) -> void:
 	var e := {"text": text, "time": int(Time.get_unix_time_from_system())}
 	if not mask.is_empty():
 		e.mask = mask
+	if drop:
+		e.drop = true      # only about a creature hidden from players: their copy leaves it out
 	roll_log.append(e)
 
 
-## A log line as players read it: masked names become "someone unseen".
+## Does `text` name `who` as a whole name? ("Acolyte" is not in "Acolyte 2" or "Acolytes".)
+static func mentions(text: String, who: String) -> bool:
+	return who != "" and _name_rx(who).search(text) != null
+
+
+static func _name_rx(who: String) -> RegEx:
+	var esc := ""
+	for ch in who:
+		esc += ("\\" + ch) if "\\^$.|?*+()[]{}-".contains(ch) else ch
+	return RegEx.create_from_string("(?<![\\w])" + esc + "(?![\\w]| \\d)")
+
+
+## A line that is only about creature `who` (its placing, initiative roll, the start of its turn):
+## while it is hidden from players, their copy of the log leaves the line out.
+static func only_about(text: String, who: String) -> bool:
+	var b := "[b]%s[/b]" % who
+	return text.begins_with(b + " initiative:") or text.begins_with("— " + b + "'s turn") 		or (text.begins_with(b + " (") and text.ends_with(" placed."))
+
+
+## A line for the players' copy of the log, also hiding the creatures hidden from them right now
+## (`hidden_now`: names), so a line written before the GM hid one doesn't give it away.
+static func player_line_now(e: Dictionary, hidden_now: Array) -> Dictionary:
+	if hidden_now.is_empty():
+		return player_line(e)
+	var txt := str(e.get("text", ""))
+	var mask: Array = (e.get("mask", []) as Array).duplicate()
+	for n in hidden_now:
+		if mentions(txt, n):
+			if only_about(txt, n):
+				return {}
+			if not mask.has(n):
+				mask.append(n)
+	if mask.is_empty():
+		return player_line(e)
+	var e2 := e.duplicate()
+	e2.mask = mask
+	return player_line(e2)
+
+
+## A log line as players read it: masked names become "someone unseen"; a line only about a
+## hidden creature (its initiative roll, the start of its turn) is {} (left out); the order line
+## at the start of a fight leaves hidden creatures out.
 static func player_line(e: Dictionary) -> Dictionary:
+	if bool(e.get("drop", false)):
+		return {}
 	if not e.has("mask"):
 		return e
 	var txt := str(e.get("text", ""))
-	for n in e.mask:
-		txt = txt.replace(str(n), "someone unseen")
+	var names: Array = (e.mask as Array).map(func(n): return str(n))
+	names.sort_custom(func(a, b): return a.length() > b.length())      # "Acolyte 2" before "Acolyte"
+	for n in names:
+		txt = _name_rx(n).sub(txt, "someone unseen", true)
+	if txt.contains("starts.[/b] Order: "):
+		txt = txt.replace(", someone unseen", "").replace("Order: someone unseen, ", "Order: ")
 	var lead := txt.length() - txt.strip_edges(true, false).length()
-	if txt.substr(lead).begins_with("someone unseen"):
-		txt = txt.substr(0, lead) + "S" + txt.substr(lead + 1)
+	for pre in ["", "[b]", "— [b]"]:
+		if txt.substr(lead).begins_with(pre + "someone unseen"):
+			var at: int = lead + str(pre).length()
+			txt = txt.substr(0, at) + "S" + txt.substr(at + 1)
+			break
 	return {"text": txt, "time": e.get("time", 0)}
 
 

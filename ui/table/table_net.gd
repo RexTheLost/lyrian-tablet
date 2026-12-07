@@ -259,7 +259,9 @@ func common_view() -> Dictionary:
 	d.erase("trades")  # private: each player gets only their own (private_view)
 	d.tokens = (d.tokens as Array).filter(func(t): return not tb.state.hidden_from_players(t))
 	var lg: Array = d.get("log", [])
-	d.log = lg.slice(maxi(0, lg.size() - LOG_LINES)).map(func(e): return TableState.player_line(e))
+	var hid: Array = tb._hidden_names()
+	d.log = lg.map(func(e): return TableState.player_line_now(e, hid)).filter(func(e): return not e.is_empty())
+	d.log = d.log.slice(maxi(0, d.log.size() - LOG_LINES))
 	var sheets := {}
 	for t in d.tokens:
 		var ch: Character = tb.characters.get(int(t.id))
