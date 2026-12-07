@@ -445,11 +445,22 @@ static func ability_text(a: Dictionary) -> String:
 func burden_limit() -> int:
 	var lim := BURDEN_LIMIT
 	# "your max burden is increased by 2", "Increases your in-combat burden capacity by 1",
-	# "Your in-combat Burden capacity is increased by 1"
-	var re := RegEx.create_from_string("(?i)(?:max(?:imum)? burden|burden capacity)(?: limit)? (?:is )?increased by (\\d+)|increases your (?:in-combat )?burden capacity by (\\d+)")
+	# "Your in-combat Burden capacity is increased by 1", Peddler of Wares (Merchant): "Your
+	# in-combat burden capacity increases by 1"
+	var re := RegEx.create_from_string("(?i)(?:max(?:imum)? burden|burden capacity)(?: limit)? (?:is increased|increases) by (\\d+)|increases your (?:in-combat )?burden capacity by (\\d+)")
+	var re_art := RegEx.create_from_string("(?i)\\+(\\d+) burden that must be spent on an artifice")
+	var artifice_slot := 0
 	for t in owned_texts():
 		for m in re.search_all(t):
 			lim += int(m.get_string(1) + m.get_string(2))
+		for m in re_art.search_all(t):      # Advanced Artificing: "+1 Burden that must be spent on an artifice"
+			artifice_slot += int(m.get_string(1))
+	if artifice_slot > 0:
+		var art := 0
+		for id in items:
+			if str(item(id).get("type", "")) == "Artifice":
+				art += item_burden(id) * int(items[id])
+		lim += mini(artifice_slot, art)
 	return lim
 
 
@@ -898,6 +909,37 @@ func bt_effects(id: String) -> Dictionary:
 	return fx
 
 
+## Always-on numbers from owned abilities that cost nothing to use (class key abilities, race
+## traits): Fighter's Journey "+5 HP", Expanded Circuits "+2 maximum mana", Stoneskin "+1 guard and
+## +4 block, but also -2 evasion". Abilities paid with AP / RP / mana are switched on, not counted.
+static func passive_bonuses(rules: RulesData, ability_ids: Array) -> Dictionary:
+	var tot := {"hp": 0, "mana": 0, "guard": 0, "block": 0, "evasion": 0}
+	var re_hp := RegEx.create_from_string("(?i)\\+(\\d+) (?:max(?:imum)? )?hp\\b|max(?:imum)? hp (?:is increased|increases) by (\\d+)")
+	var re_mana := RegEx.create_from_string("(?i)\\+(\\d+) max(?:imum)? mana|max(?:imum)? mana (?:is increased|increases) by (\\d+)")
+	var re_gb := RegEx.create_from_string("(?i)grants \\+(\\d+) guard and \\+(\\d+) block(?:, but also -(\\d+) evasion)?")
+	for id in ability_ids:
+		var a := rules.by_index(str(id))
+		if a.is_empty():
+			continue
+		var paid := false
+		for k in ["apCost", "rpCost", "manaCost"]:
+			if str(a.get(k, "")).strip_edges() != "":
+				paid = true
+		if paid:
+			continue
+		var t := ability_text(a)
+		for m in re_hp.search_all(t):
+			tot.hp += int(m.get_string(1) + m.get_string(2))
+		for m in re_mana.search_all(t):
+			tot.mana += int(m.get_string(1) + m.get_string(2))
+		for m in re_gb.search_all(t):
+			tot.guard += int(m.get_string(1))
+			tot.block += int(m.get_string(2))
+			if m.get_string(3) != "":
+				tot.evasion -= int(m.get_string(3))
+	return tot
+
+
 ## Sum of all taken breakthroughs' numeric effects.
 func bt_totals() -> Dictionary:
 	var tot := {"clim": 0, "class_exp": 0, "mana": 0, "initiative": 0, "speed": 0}
@@ -1307,7 +1349,9 @@ func build() -> Character:
 				bonus[bc[k]] = int(bonus.get(bc[k], 0)) + 1
 	ch.stat_bonus = bonus
 	var tot := bt_totals()
-	ch.extra = {"mana": tot.mana, "initiative": tot.initiative, "speed": tot.speed}
+	var pas := passive_bonuses(rd, abilities())
+	ch.extra = {"mana": tot.mana + pas.mana, "initiative": tot.initiative, "speed": tot.speed,
+		"hp": pas.hp, "guard": pas.guard, "block": pas.block, "evasion": pas.evasion, "v": 2}
 	var skills := free_skills.duplicate()
 	for i in breakthroughs.size():   # Skill Training / Universal Training points
 		var bc: Dictionary = bt_choice(i)

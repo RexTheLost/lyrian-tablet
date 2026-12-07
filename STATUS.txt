@@ -19,6 +19,10 @@ Character creator
 - Race and sub-race, stats, breakthroughs, classes, proficiencies, skills and starting equipment.
 - Every step is checked against the rules; gear you're proficient with is listed first; anything
   you can't afford is dimmed.
+- Always-on numbers in class key abilities and race traits count on the sheet: Fighter's +5 HP,
+  Expanded Circuits' +2 max mana (Arcanist, Magitechnician), Stoneskin's +1 guard / +4 block /
+  -2 evasion (Nio), Merchant's +1 burden, Advanced Artificing's +1 burden for an artifice.
+  Older saved sheets get them when loaded (CharacterBuilder.passive_bonuses).
 - Classes and breakthroughs the character doesn't qualify for (official requirement text) are
   dimmed with what they need; "GM allows it" overrides. Race-tied breakthroughs are dimmed for
   other races.

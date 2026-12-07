@@ -4051,3 +4051,49 @@ func test_hidden_names_in_log() -> void:
 	check(TableState.player_line_now(e, ["Lurker"]).is_empty(), "placed, then hidden: the placing line is left out")
 	eq(str(TableState.player_line_now({"text": "Hero 1 spots Lurker."}, ["Lurker"]).text), "Hero 1 spots someone unseen.", "older lines hide it too")
 	eq(str(TableState.player_line_now(e, []).text), str(e.text), "once revealed, its older lines read normally")
+
+
+## Always-on numbers in class key abilities / race traits reach the sheet (they used to be dropped).
+func test_passive_ability_bonuses() -> void:
+	var f := CharacterBuilder.new()
+	f.set_race("human")
+	f.main = {"power": 5, "focus": 4, "agility": 4, "toughness": 3}
+	var base := f.build().max_hp()
+	f.set_class_steps("fighter", 1)
+	eq(f.build().max_hp(), base + 5, "Fighter's Journey: +5 HP")
+	var m := CharacterBuilder.new()
+	m.set_race("human")
+	eq(m.burden_limit(), 10, "no Merchant: burden 10")
+	m.set_class_steps("merchant", 1)
+	eq(m.burden_limit(), 11, "Peddler of Wares: in-combat burden capacity increases by 1")
+	var a := CharacterBuilder.new()
+	a.set_race("human")
+	a.main = {"power": 5, "focus": 4, "agility": 4, "toughness": 3}
+	var mana := a.build().max_mana()
+	a.set_class_steps("arcanist", 1)
+	eq(a.build().max_mana(), mana + 2, "Expanded Circuits: +2 maximum mana")
+	var n := CharacterBuilder.new()
+	n.set_race("youkai")
+	n.subrace_id = "nio"
+	n.main = {"power": 5, "focus": 4, "agility": 4, "toughness": 3}
+	var nc := n.build()
+	var plain := Character.new()
+	plain.main = n.main.duplicate()
+	plain.stat_bonus = nc.stat_bonus.duplicate()
+	eq(nc.guard() - plain.guard(), 1, "Stoneskin: +1 guard")
+	eq(nc.block_guard() - plain.block_guard(), 4, "Stoneskin: +4 block")
+	eq(nc.evasion() - plain.evasion(), -2, "Stoneskin: -2 evasion")
+	# paid abilities are switched on, not always-on: Steadfast Earth Stance etc. add nothing
+	var pas := CharacterBuilder.passive_bonuses(f.rd, ["e0e19be7-0e99-4566-9bb7-169dfb1157ee"])
+	eq(pas.hp, 5, "Fighter's Journey read as +5 HP")
+	# a sheet saved before the fix gets the numbers when it is loaded
+	f.set_class_steps("merchant", 1)
+	var d := f.build().to_dict()
+	var hp := Character.from_dict(d).max_hp()
+	var lim := Character.from_dict(d).burden_limit
+	d.extra = {"mana": 0, "initiative": 0, "speed": 0}
+	d.burden_limit = lim - 1
+	var old := Character.from_dict(d)
+	eq(old.max_hp(), hp, "an old Fighter sheet loads with the +5 HP")
+	eq(old.burden_limit, lim, "an old Merchant sheet loads with the +1 burden")
+	eq(Character.from_dict(old.to_dict()).max_hp(), hp, "and it isn't added twice on the next load")

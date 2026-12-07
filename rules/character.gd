@@ -41,6 +41,7 @@ var mini := ""                # the 3D mini picked for this character ("" = matc
 var creation := {}            # CharacterBuilder.to_dict(), so the wizard can reopen it
 ## Flat extras from breakthroughs etc.: {"mana": n, "initiative": n, "speed": n}
 var extra := {}
+static var _rules_cache := {}     # ruleset -> RulesData, for upgrading old sheets in from_dict
 # campaign state (step 9): kept on the sheet across rebuilds (CAMPAIGN_KEYS)
 var injuries: Array = []      # [{"roll": 1-10, "name", "text"}] until Recover / Heal Injury
 var materials := {}           # material name -> units (max 1000 of the same material)
@@ -75,7 +76,7 @@ func stat(n: String) -> int:
 
 # ---- derived stats ----
 func max_hp() -> int:
-	return RulesConst.BASE_HP + RulesConst.HP_PER_TOUGHNESS * stat("toughness")
+	return RulesConst.BASE_HP + RulesConst.HP_PER_TOUGHNESS * stat("toughness") + int(extra.get("hp", 0))
 
 func max_mana() -> int:
 	return RulesConst.BASE_MANA + stat("power") + int(extra.get("mana", 0))
@@ -87,13 +88,13 @@ func max_ap() -> int:
 	return RulesConst.GRUNT_AP if is_grunt else RulesConst.MAX_AP
 
 func evasion() -> int:
-	return RulesConst.BASE_EVASION + stat("agility") - int(armor_penalty.get("evasion", 0))
+	return RulesConst.BASE_EVASION + stat("agility") - int(armor_penalty.get("evasion", 0)) + int(extra.get("evasion", 0))
 
 func guard() -> int:
-	return armor_guard + guard_bonus + stat("toughness")
+	return armor_guard + guard_bonus + stat("toughness") + int(extra.get("guard", 0))
 
 func block_guard() -> int:
-	return 2 * stat("toughness") + armor_block + guard_bonus \
+	return 2 * stat("toughness") + armor_block + guard_bonus + int(extra.get("block", 0)) \
 		+ (shield_block if has_shield else 0)
 
 ## Initiative bonus (Agility; armour penalties can make it negative). The rolled initiative is
@@ -211,6 +212,20 @@ static func from_dict(d: Dictionary) -> Character:
 		for idx in subrace_traits(sid):
 			if not c.abilities.has(idx) and not (arachne and sid == "spiderfolk" and idx == subrace_traits(sid).back()):
 				c.abilities.append(idx)      # (Arachne loses Extra Arms, the Spiderfolk's last trait)
+	# Sheets saved before 0.28.11 missed always-on ability numbers (Fighter's +5 HP, Expanded
+	# Circuits' +2 mana, Stoneskin) and Merchant's +1 burden: add them without a re-save.
+	if not c.extra.has("v") and not c.abilities.is_empty():
+		if not _rules_cache.has(c.ruleset):
+			_rules_cache[c.ruleset] = RulesData.open(c.ruleset)
+		var rd: RulesData = _rules_cache[c.ruleset]
+		var pas := CharacterBuilder.passive_bonuses(rd, c.abilities)
+		c.extra["mana"] = int(c.extra.get("mana", 0)) + int(pas.mana)
+		for k in ["hp", "guard", "block", "evasion"]:
+			c.extra[k] = int(pas[k])
+		c.extra["v"] = 2
+		for id in c.abilities:
+			if "in-combat burden capacity increases by" in CharacterBuilder.ability_text(rd.by_index(str(id))).to_lower():
+				c.burden_limit += 1
 	return c
 
 
