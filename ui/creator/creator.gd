@@ -1464,13 +1464,13 @@ func _step_review() -> void:
 	# the 3D mini this character uses on the table ("" = matched to the race)
 	var mrow := HBoxContainer.new()
 	nc.add_child(mrow)
-	mrow.visible = not Session.sheet_maker      # no table minis in the Sheet Maker
 	var mid := str(keep.get("mini", ""))
 	var minfo := MiniPicker.info(mid)
 	mrow.add_child(_label("3D mini  ", 18))
 	mrow.add_child(_label(str(minfo.get("name", "")) if mid != "" else "Automatic (matches the race)", 16))
 	var mbtn := Button.new()
-	mbtn.text = "Choose…"
+	# the Sheet Maker has no bundled minis: only your own, made from a picture (saved in the file)
+	mbtn.text = "From picture…" if Session.sheet_maker else "Choose…"
 	mbtn.pressed.connect(_choose_mini)
 	mrow.add_child(mbtn)
 
@@ -1533,6 +1533,17 @@ func _choose_mini() -> void:
 	var v := VBoxContainer.new()
 	pop.add_child(v)
 	v.add_child(_heading("Choose a 3D mini"))
+	if Session.sheet_maker:
+		var panel := PictureMiniPanel.new()
+		v.add_child(panel)
+		panel.made.connect(func(id: String):
+			keep["mini"] = id
+			pop.queue_free()
+			_rebuild())
+		panel.closed.connect(func(): pop.queue_free())
+		pop.popup_hide.connect(func(): pop.queue_free())
+		pop.popup_centered()
+		return
 	var pk := MiniPicker.new(str(keep.get("mini", "")))
 	v.add_child(pk)
 	pk.picked.connect(func(id: String):
@@ -1576,6 +1587,7 @@ func _save() -> void:
 	var data := b.build().to_dict()
 	data.merge(keep, true)      # campaign state (injuries, materials...) isn't the creator's to drop
 	data["complete"] = b.is_complete()
+	UserMinis.embed(data)       # its own mini goes in the file (another PC, or Sheet Maker -> Tablet)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "\t"))
 	f.close()
@@ -1589,6 +1601,7 @@ func load_file(path: String) -> void:
 		error_label.text = "[color=#%s]Not a character file.[/color]" % C_BAD.to_html(false)
 		return
 	b = CharacterBuilder.from_dict(d.creation, b.rd)
+	UserMinis.adopt(d)
 	keep = {}
 	for k in Character.CAMPAIGN_KEYS:
 		if d.has(k):

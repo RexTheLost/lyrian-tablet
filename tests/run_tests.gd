@@ -4097,3 +4097,101 @@ func test_passive_ability_bonuses() -> void:
 	eq(old.max_hp(), hp, "an old Fighter sheet loads with the +5 HP")
 	eq(old.burden_limit, lim, "an old Merchant sheet loads with the +1 burden")
 	eq(Character.from_dict(old.to_dict()).max_hp(), hp, "and it isn't added twice on the next load")
+
+
+## Minis from a picture (DESIGN.txt "TOKEN MINIS FROM A PICTURE"): the cut-out, the standee, the
+## shrink's vertex compaction, and the auto-rig on a static copy of a bundled mini.
+func test_picture_minis() -> void:
+	# a red figure with a white hole (like the gap inside a bow) on a white background
+	var img := Image.create(120, 160, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	img.fill_rect(Rect2i(30, 20, 60, 120), Color(0.8, 0.1, 0.1))
+	img.fill_rect(Rect2i(45, 50, 30, 30), Color.WHITE)        # enclosed background, big: removed
+	img.fill_rect(Rect2i(40, 25, 3, 3), Color.WHITE)          # eye white, tiny: kept
+	var cut := PictureMini.cutout(img)
+	check(cut.get_width() < 80 and cut.get_height() < 140, "cut-out is cropped to the figure (%s)" % cut.get_size())
+	var corner := cut.get_pixel(0, 0)
+	check(corner.a < 0.5 or cut.get_pixel(cut.get_width() / 2, 2).a > 0.5, "outside of the figure is see-through or cropped away")
+	var mid := cut.get_pixel(cut.get_width() / 2, int(cut.get_height() * 0.3))
+	check(mid.a < 0.1, "big patch of background shut inside the figure is removed")
+	var red := cut.get_pixel(cut.get_width() / 2, int(cut.get_height() * 0.8))
+	check(red.a > 0.9 and red.r > 0.6, "the figure itself stays")
+	var opaque := Image.create(40, 40, false, Image.FORMAT_RGBA8)
+	opaque.fill(Color(0, 0, 0, 0))
+	opaque.fill_rect(Rect2i(10, 5, 20, 30), Color(0.2, 0.6, 0.2))
+	check(PictureMini._has_alpha(opaque) and not PictureMini._has_alpha(img), "a picture with transparency keeps its own alpha")
+	# standee: a .glb that loads back with a textured card on a base
+	var sc := PictureMini.standee_scene(cut)
+	var bytes := PictureMini.scene_to_glb(sc)
+	sc.free()
+	check(bytes.size() > 500 and bytes.size() < UserMinis.MAX_BYTES, "standee .glb made (%d bytes)" % bytes.size())
+	var back := PictureMini.glb_to_scene(bytes)
+	check(back != null and TokenMini._bounds(back).size.y > 0.9, "standee loads back about 1 unit tall")
+	if back:
+		back.free()
+	# compaction keeps only used vertices, renumbered
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 0, 0), Vector3(9, 9, 9), Vector3(1, 0, 0), Vector3(0, 1, 0)])
+	a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(9, 9), Vector2(1, 0), Vector2(0, 1)])
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 3])
+	var c := ModelJob._compact(a)
+	eq((c[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), 3, "compaction drops the unused vertex")
+	eq(c[Mesh.ARRAY_INDEX], PackedInt32Array([0, 1, 2]), "compaction renumbers the triangle")
+	eq((c[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[1], Vector2(1, 0), "compaction keeps each vertex's own UV")
+	# service replies: values found wherever they sit
+	eq(ModelJob._find({"data": {"output": {"model_url": "u"}}}, ["model_url"]), "u", "nested reply value found")
+	# auto-rig: a bundled person's mesh, stripped of its bones, gets bones and clips again
+	var src := (load("res://assets/minis/poly/sam.glb") as PackedScene).instantiate() as Node3D
+	var plain := Node3D.new()
+	var surfs := AutoRig._surfaces(src)
+	var m := ArrayMesh.new()
+	for s in surfs:
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s.arrays)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	plain.add_child(mi)
+	src.free()
+	var rigged := AutoRig.rig(plain, "biped")
+	check(rigged != null, "auto-rig makes a rigged model")
+	if rigged:
+		var sk := AutoRig._find_skeleton(rigged)
+		var ap := TokenMini._find_player(rigged)
+		check(sk != null and sk.get_bone_count() > 20, "it has the template's skeleton")
+		var names: Array = Array(ap.get_animation_list()) if ap else []
+		check(names.size() == AutoRig.KEEP.biped.size(), "only the clips the table uses are kept (%d)" % names.size())
+		var glb := PictureMini.scene_to_glb(rigged)
+		var again := PictureMini.glb_to_scene(glb)
+		check(again != null and TokenMini._find_player(again) != null and AutoRig._find_skeleton(again) != null, "rigged model survives a .glb round trip with bones and clips")
+		if again:
+			again.free()
+		rigged.free()
+	plain.free()
+	# a sideways animal is turned head-first (+Z): the head end is the higher end
+	var quad := Node3D.new()
+	var qm := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(2.0, 0.6, 0.5)                   # long along X
+	var head := BoxMesh.new()
+	head.size = Vector3(0.4, 0.5, 0.4)
+	var st := SurfaceTool.new()
+	st.append_from(box, 0, Transform3D(Basis(), Vector3(0, 0.6, 0)))
+	st.append_from(head, 0, Transform3D(Basis(), Vector3(-0.9, 1.1, 0)))    # head at -X, up high
+	qm.mesh = st.commit()
+	quad.add_child(qm)
+	eq(AutoRig.orient_quad(quad), 90.0, "an animal facing -X is turned a quarter to face +Z")
+	quad.free()
+	# a character file carries its own mini to another PC / app
+	var made := PictureMini.store(bytes, "Embed test", "standee")
+	check(made.has("id"), "standee stored as a mini")
+	if made.has("id"):
+		var sheet := {"mini": made.id}
+		UserMinis.embed(sheet)
+		check(sheet.has("mini_file"), "saving a character puts its mini in the file")
+		UserMinis.delete(made.id)
+		check(UserMinis.adopt(sheet) and UserMinis.has(UserMinis.hash_of(made.id)), "opening it on a PC without the mini stores it")
+		eq(str(UserMinis.meta(UserMinis.hash_of(made.id)).get("name", "")), "Embed test", "with its name")
+		check(not UserMinis.adopt(sheet), "a second open doesn't store it again")
+		var bad := {"mini_file": {"hash": "zz", "glb": "AAAA"}}
+		check(not UserMinis.adopt(bad), "a broken mini_file is ignored")
+		UserMinis.delete(made.id)

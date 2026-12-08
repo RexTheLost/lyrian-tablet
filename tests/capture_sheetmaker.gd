@@ -71,5 +71,14 @@ func _run() -> void:
 	var e2: String = await cr.print_pdf(p2, true, false)
 	ok(e2 == "" and FileAccess.file_exists(p2), "blank PDF saved")
 	root.get_texture().get_image().save_png(OUT + "/creator.png")
+	# no bundled minis here: the mini row offers "From picture…", which opens the picture panel
+	cr._choose_mini()
+	await frames(4)
+	var panels := cr.find_children("*", "PictureMiniPanel", true, false)
+	ok(panels.size() == 1, "Sheet Maker: \"From picture…\" opens the picture panel")
+	if panels.size() == 1:
+		ok(not ("remote" in panels[0]._routes_shown), "Sheet Maker: no \"PC at the table\" route outside a table")
+		root.get_texture().get_image().save_png(OUT + "/picture_panel.png")
+		panels[0].closed.emit()
 	print("sheetmaker capture: %d failed" % fails)
 	quit()

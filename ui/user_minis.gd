@@ -128,6 +128,7 @@ static func instantiate(id: String) -> Node3D:
 		var n := doc.generate_scene(st)
 		if n == null:
 			return null
+		PictureMini.use_vertex_colours(n)
 		_scenes[h] = n
 	return (_scenes[h] as Node).duplicate() as Node3D
 
@@ -141,3 +142,36 @@ static func animations(id: String) -> PackedStringArray:
 	var out := ap.get_animation_list() if ap else PackedStringArray()
 	n.free()
 	return out
+
+
+## A character file carries its own mini (made from a picture, or imported) so it works on another
+## PC or in the other app (the Sheet Maker keeps its files in its own folder): "mini_file" =
+## {hash, name, anims, glb (base64)}. Only for minis up to 3 MB.
+const EMBED_MAX := 3 * 1024 * 1024
+
+
+static func embed(d: Dictionary) -> void:
+	d.erase("mini_file")
+	var id := str(d.get("mini", ""))
+	if not id.begins_with("user:") or not has(hash_of(id)):
+		return
+	var bytes := FileAccess.get_file_as_bytes(path(hash_of(id)))
+	if bytes.is_empty() or bytes.size() > EMBED_MAX:
+		return
+	var m := meta(hash_of(id))
+	d["mini_file"] = {"hash": hash_of(id), "name": str(m.get("name", "My mini")), "anims": m.get("anims", {}), "glb": Marshalls.raw_to_base64(bytes)}
+
+
+## Stores the mini a character file carries, if this PC doesn't have it yet. Returns true if stored.
+static func adopt(d: Dictionary) -> bool:
+	var e = d.get("mini_file")
+	if not (e is Dictionary):
+		return false
+	var h := str(e.get("hash", ""))
+	if h.length() != 16 or not h.is_valid_hex_number() or has(h):
+		return false
+	var raw := str(e.get("glb", ""))
+	if raw.length() > EMBED_MAX * 2:
+		return false
+	var bytes := Marshalls.base64_to_raw(raw)
+	return save_bytes(bytes, {"name": str(e.get("name", "My mini")).substr(0, 60), "anims": e.get("anims", {}) if e.get("anims") is Dictionary else {}}, h) == h

@@ -95,7 +95,7 @@ func _on_welcome(id: int) -> void:
 		Session.settings.last_join = {"code": link.code, "sheet": Session.sheet_path}
 		Session.save_settings()
 		_status("Connected to room %s as peer %d." % [link.code, id])
-		link.send(1, {"k": "hello", "name": Session.player_name(), "key": str(Session.settings.player_key), "sheet": sheet})
+		link.send(1, {"k": "hello", "name": Session.player_name(), "key": str(Session.settings.player_key), "sheet": sheet, "forge": ModelJob.forge_supported()})
 
 
 func _on_ended(reason: String) -> void:
@@ -154,7 +154,7 @@ func _on_msg(from: int, m: Dictionary) -> void:
 			var nm := str(m.get("name", "Player")).substr(0, 40)
 			if key == "":
 				return
-			peers[from] = {"name": nm, "key": key}
+			peers[from] = {"name": nm, "key": key, "forge": bool(m.get("forge", false))}
 			var seat: Dictionary = tb.state.seats.get(key, {"name": nm, "tokens": []})
 			seat.name = nm
 			seat.tokens = (seat.get("tokens", []) as Array).filter(func(id): return not tb.state.token(int(id)).is_empty())
@@ -192,6 +192,10 @@ func _on_msg(from: int, m: Dictionary) -> void:
 				tb.refresh_minis()
 		"intent":
 			tb.remote_intent(from, key_of(from), m)
+		"forge_req":
+			_host_forge_req(from, m)
+		"forge_res":
+			_forge_back(int(m.get("back", 0)), m)
 		"chat":
 			var said := str(m.get("text", "")).substr(0, 300)
 			var seat_t: Array = tb.state.seats.get(key_of(from), {}).get("tokens", [])
@@ -397,6 +401,14 @@ func _client_msg(m: Dictionary) -> void:
 		"mini_part":
 			if _take_part(m) != "":
 				tb.refresh_minis()
+		"forge_req":
+			# the GM passed us a phone player's picture: make the model here and send it back
+			var rid := int(m.get("rid", 0))
+			var back := int(m.get("back", 0))
+			_make_for(str(m.get("who", "A player")), str(m.get("png", "")), func(res: Dictionary):
+				link.send(1, {"k": "forge_res", "rid": rid, "back": back, "res": res}))
+		"forge_res":
+			_forge_done(int(m.get("rid", 0)), m.get("res", {}))
 
 
 func _show_snap() -> void:
@@ -505,3 +517,103 @@ func _save_my_sheet(s: Dictionary) -> void:
 	f.store_string(JSON.stringify(s, "\t"))
 	f.close()
 	tb._log("[color=#2f6b2a][Online] Your character sheet was updated and saved.[/color]")
+
+
+# ================================================================ 3D minis made by a PC at the table
+## A phone can't run meshforge (ModelJob), so PictureMiniPanel.remote_forge sends the cut-out
+## picture here: a player's request goes to the GM, whose PC makes it; a GM on a phone (or a GM
+## request) is passed to a player whose PC said "forge" in its hello. The .glb comes back the same
+## way: forge_res {"rid", "res": {"glb": base64} | {"why"}}.
+
+const FORGE_MAX_PNG := 1500 * 1024
+var _forge_wait := {}             # rid -> Callable(result) on the asking device
+var _forge_busy := false          # this PC is making one already
+
+
+## Called by PictureMiniPanel through remote_forge. done(result) gets {"bytes"} or {"why"}.
+func request_forge(png: PackedByteArray, done: Callable) -> void:
+	if png.size() > FORGE_MAX_PNG:
+		done.call({"why": "That picture is too big to send."})
+		return
+	var rid := randi() % 1000000000
+	_forge_wait[rid] = done
+	var m := {"k": "forge_req", "rid": rid, "png": Marshalls.raw_to_base64(png)}
+	if role == "host":
+		_host_forge_req(1, m)
+	else:
+		link.send(1, m)
+
+
+## Host: make it here if this PC can, else pass it to a player's PC.
+func _host_forge_req(from: int, m: Dictionary) -> void:
+	var rid := int(m.get("rid", 0))
+	var who := "You" if from == 1 else str(peers.get(from, {}).get("name", "A player"))
+	if ModelJob.forge_supported():
+		_make_for(who, str(m.get("png", "")), func(res: Dictionary): _forge_back(from, {"rid": rid, "res": res}))
+		return
+	for pid in peers:
+		if int(pid) != from and bool(peers[pid].get("forge", false)):
+			link.send(int(pid), {"k": "forge_req", "rid": rid, "back": from, "who": who, "png": m.get("png", "")})
+			return
+	_forge_back(from, {"rid": rid, "res": {"why": "No PC at the table can make 3D models. Try a standee, or 3D online with your own key."}})
+
+
+## Host: a finished model goes to whoever asked (maybe the GM themself).
+func _forge_back(to: int, m: Dictionary) -> void:
+	if to == 1:
+		_forge_done(int(m.get("rid", 0)), m.get("res", {}))
+	elif peers.has(to):
+		link.send(to, {"k": "forge_res", "rid": int(m.get("rid", 0)), "res": m.get("res", {})})
+
+
+func _forge_done(rid: int, res) -> void:
+	var cb = _forge_wait.get(rid)
+	_forge_wait.erase(rid)
+	if not (cb is Callable) or not (cb as Callable).is_valid():
+		return
+	var r: Dictionary = res if res is Dictionary else {}
+	if r.has("glb"):
+		(cb as Callable).call({"bytes": Marshalls.base64_to_raw(str(r.glb))})
+	else:
+		(cb as Callable).call({"why": str(r.get("why", "The PC couldn't make it."))})
+
+
+## This PC makes a model for someone at the table. The first time, its owner is asked before the
+## 3D maker is downloaded.
+func _make_for(who: String, png_b64: String, reply: Callable) -> void:
+	if _forge_busy:
+		reply.call({"why": "That PC is busy making another model; try again in a moment."})
+		return
+	var img := Image.new()
+	if png_b64.length() > FORGE_MAX_PNG * 2 or img.load_png_from_buffer(Marshalls.base64_to_raw(png_b64)) != OK:
+		reply.call({"why": "The picture didn't arrive whole."})
+		return
+	_forge_busy = true
+	var job := ModelJob.new()
+	add_child(job)
+	if not ModelJob.forge_installed():
+		var ok: String = await tb._ask("Make a 3D mini?", "[b]%s[/b] wants a 3D mini made from a picture on this PC. The 3D maker has to be downloaded first (%d MB, once)." % [who, ModelJob.FORGE_MB],
+			[{"id": "yes", "label": "Download and make it", "ok": true}, {"id": "no", "label": "No", "ok": true}])
+		if ok != "yes":
+			job.queue_free()
+			_forge_busy = false
+			reply.call({"why": "The PC's owner said no to downloading the 3D maker."})
+			return
+		job.start_install()
+		var ins: Dictionary = await job.finished
+		job.queue_free()
+		if ins.has("why"):
+			_forge_busy = false
+			reply.call(ins)
+			return
+		job = ModelJob.new()
+		add_child(job)
+	tb._log("Making a 3D mini for [b]%s[/b]..." % who)
+	job.start_forge(img)
+	var r: Dictionary = await job.finished
+	job.queue_free()
+	_forge_busy = false
+	if r.has("bytes"):
+		reply.call({"glb": Marshalls.raw_to_base64(r.bytes)})
+	else:
+		reply.call({"why": str(r.get("why", "It failed."))})

@@ -71,3 +71,8 @@ Poly Pizza (poly.pizza):
 
 Kenney (www.kenney.nl): Mini Characters, Graveyard Kit characters.
 Reused from the props: Quaternius / Kay Lousberg models listed in assets/props/CREDITS.txt.
+
+Minis made from a picture:
+  Rigged ones reuse the skeleton and animations of "Adventurer" and "Wolf" by Quaternius (CC0, above).
+  The 3D maker (downloaded on first use, not in the app): meshforge (ours), ONNX Runtime (MIT,
+  Microsoft), TripoSR (MIT, Stability AI and Tripo AI; ONNX export by fernandotonon).

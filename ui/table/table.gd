@@ -108,6 +108,10 @@ func _ready() -> void:
 	if Session.mode != "":
 		net = TableNet.new(self)
 		add_child(net)
+		# a device that can't make 3D minis itself asks a PC at the table (TableNet.request_forge)
+		if not ModelJob.forge_supported():
+			PictureMiniPanel.remote_forge = net.request_forge
+		tree_exiting.connect(func(): PictureMiniPanel.remote_forge = Callable())
 		if Session.mode == "host":
 			net.start_host(Session.code, Session.resume_key)
 		else:
@@ -3346,6 +3350,8 @@ func add_character_file(path: String) -> Dictionary:
 	if typeof(d) != TYPE_DICTIONARY:
 		_log("[color=#%s]Not a character file: %s[/color]" % [C_BAD.to_html(false), path])
 		return {}
+	UserMinis.adopt(d)          # a mini made in the Sheet Maker / on another PC travels in the file
+	d.erase("mini_file")
 	var ch := Character.from_dict(d)
 	var n := BattleMap.size_cells(ch.size)
 	var cell := state.free_cell_near(Vector2i(3, state.map.height / 2), n)
@@ -7995,6 +8001,9 @@ func _update_net_label() -> void:
 
 ## A player's character, sent by their PC (no file here: the sheet rides on the token).
 func add_character_sheet(sheet: Dictionary, owner_key: String) -> Dictionary:
+	if UserMinis.adopt(sheet):
+		refresh_minis()
+	sheet.erase("mini_file")    # stored now; the token's copy of the sheet goes to every player
 	var ch := Character.from_dict(sheet)
 	if ch.name == "":
 		return {}

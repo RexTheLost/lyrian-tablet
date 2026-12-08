@@ -118,6 +118,11 @@ func _init(cur := "") -> void:
 	imp.tooltip_text = "Your own mini: a .glb or .gltf (up to 10 MB). Online it's sent to the other players."
 	imp.pressed.connect(_import_dialog)
 	row.add_child(imp)
+	var fp := Button.new()
+	fp.text = "From picture…"
+	fp.tooltip_text = "Make a mini from a picture: a standee, or a 3D model (on this PC or online with your own key), static or rigged."
+	fp.pressed.connect(open_picture_panel)
+	row.add_child(fp)
 	var auto := Button.new()
 	auto.text = "Automatic (match race / type)"
 	auto.pressed.connect(func(): picked.emit(""))
@@ -129,6 +134,30 @@ func _init(cur := "") -> void:
 		picked.emit(str(list.get_item_metadata(sel[0])) if not sel.is_empty() else current))
 	row.add_child(use)
 	_fill()
+
+
+## Swaps the picker for the "make from a picture" panel; back again when it's done or closed.
+func open_picture_panel() -> PictureMiniPanel:
+	var hidden := []
+	for c in get_children():
+		if c is Control and (c as Control).visible:
+			(c as Control).visible = false
+			hidden.append(c)
+	var panel := PictureMiniPanel.new()
+	add_child(panel)
+	var restore := func():
+		panel.queue_free()
+		for c in hidden:
+			if is_instance_valid(c):
+				c.visible = true
+	panel.closed.connect(restore)
+	panel.made.connect(func(id: String):
+		restore.call()
+		current = id
+		group = "All"
+		search = ""
+		_fill())
+	return panel
 
 
 func _fill() -> void:

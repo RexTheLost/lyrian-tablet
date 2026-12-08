@@ -83,6 +83,12 @@ Quick Play (AI GM)
   (CC0), auto-picked by monster type / ancestry, or chosen in the creator and at the table; import
   your own .glb / .gltf (up to 10 MB, sent to the other players online) and map its animations.
   Idle, walk, attack, hit and down; a missing clip gets a simple motion.
+- Minis from a picture ("From picture..." in the mini picker: table, creator, Sheet Maker): a standee
+  (the cut-out picture on a base, every platform), or a 3D model made on this PC (meshforge /
+  TripoSR, free, ~20 s; the 3D maker, 330 MB, downloads on first use), by a PC at the table (phones
+  online: the GM's PC, or a player's PC when the GM is on a phone), or online with your own key
+  (Tripo, Meshy, Sorceress; shrunk to fit). Static, or rigged with a bundled mini's skeleton and
+  clips (person or four-legged animal). Preview, Turn, try the moves, save as one of My minis.
 - Swarm looks for any monster (GM): nanites, fairy cloud, fairy with glitter, small slimes, slime
   jelly; count (up to 400), colour, material (metal, chrome, gold, glow, crystal, goo, stone, matte).
   The GM splits a swarm into 2-6 groups (setting each group's HP and count) and merges groups back.

@@ -1100,6 +1100,34 @@ AI TURN PACING (user's report 2026-12-03: a watch-mode fight sped past too fast 
   it; "Pause" / "Resume" sets ai_gm.paused. Host only (clients see the host's pace).
 - Test scripts (--script) run instant; env LT_PACE overrides (to test the pacing itself).
 
+TOKEN MINIS FROM A PICTURE (user's decisions 2026-12-08)
+---------------------------------------------------------
+Goal: a player turns a picture (their character art, a photo of a figure) into their token's mini.
+All routes ship together in one release. The result is an ordinary "My minis" mini (UserMinis:
+one .glb named by its hash, sent to the other players online), so nothing else in the table changes.
+- Where: the mini picker ("Make from picture"), the character creator's look step, and the Sheet
+  Maker.
+- Three ways to make it, picked in one dialog:
+  1. Standee: the picture cut out and stood on a base as a flat cardboard-style figure (both
+     sides printed). Instant, every platform, no download.
+  2. Offline 3D (meshforge, TripoSR, MIT): runs on a PC. The tool + model (~460 MB) download the
+     first time it's used (GitHub release asset on lyrian-tablet-builds), never in the installer.
+     About 20 s and ~1.7 GB RAM. Phones: ask a PC at the table (host or another player) to make
+     it; with no PC there, offer the online route or a standee.
+  3. Online 3D with the player's OWN key: Tripo, Meshy or Sorceress. The key stays in that
+     player's settings and is only sent to that service. Costs the player per model (shown
+     before sending). The result is shrunk (low face count, small textures) to fit the 10 MB mini
+     limit.
+- Background: a picture with transparency is used as is; otherwise the plain border colour is
+  removed (tip in the dialog: plain background works best).
+- Rig: the player picks Static (no bones; the usual bob/lunge motions) or Rigged.
+  Rigged = our own auto-rig, the same for every route: the template skeleton and clips of a bundled
+  CC0 Quaternius mini are fitted to the new model (biped: Adventurer's CharacterArmature;
+  quadruped: Wolf's AnimalArmature), skin weights are copied from the template mesh (nearest
+  surface), and the template's animations (idle, walk, attack, hit, death) come along. Works best
+  for a standing, front-facing figure.
+- Preview: turntable + play each clip before saving; name it; then it's picked for the token.
+
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]
