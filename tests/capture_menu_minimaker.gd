@@ -54,6 +54,18 @@ func _run() -> void:
 	# the native picture dialog takes focus from the game window, which closes any Popup
 	# (0.28.13 bug): the maker must sit in the main window, not in a popup window
 	ok(panel.get_window() == root, "maker is in the main window, not a popup (picture dialog can't close it)")
+	# the app losing focus is what the native picture dialog does (trick from a player's patch):
+	# a PopupPanel host closes on it (the 0.28.13 bug), the in-window overlay must not
+	var probe := PopupPanel.new()
+	menu.add_child(probe)
+	probe.add_child(Label.new())
+	probe.popup_centered(Vector2i(200, 100))
+	await frames(3)
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await frames(4)
+	ok(not probe.visible, "a PopupPanel closes when the app loses focus (how the bug happened)")
+	probe.queue_free()
+	ok(is_instance_valid(pop) and not pop.is_queued_for_deletion() and pop.is_visible_in_tree(), "the maker stays open when the app loses focus (picture dialog)")
 	ok(panel.load_picture(ProjectSettings.globalize_path("res://tests/pictures/ranger.jpg")), "picture loaded")
 	var i := panel._routes_shown.find("standee")
 	panel.route_opt.select(i)
@@ -88,6 +100,9 @@ func _run() -> void:
 		var p2: PictureMiniPanel = pks[0].open_picture_panel()
 		await frames(3)
 		ok(p2.get_window() == root and p2.is_visible_in_tree(), "creator: From picture opens in the main window (picture dialog can't close it)")
+		root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		await frames(4)
+		ok(is_instance_valid(p2) and p2.is_visible_in_tree(), "creator: maker stays open when the app loses focus")
 		await shot("creator_maker")
 	print("DONE fails=%d" % fails)
 	quit(1 if fails else 0)

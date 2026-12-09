@@ -4125,6 +4125,18 @@ func test_picture_minis() -> void:
 	sq.load_png_from_buffer(PictureMini.service_png(cut))
 	check(sq.get_size() == Vector2i(PictureMini.SERVICE_SIDE, PictureMini.SERVICE_SIDE), "service picture is a %d px square (%s)" % [PictureMini.SERVICE_SIDE, sq.get_size()])
 	check(sq.get_pixel(2, 2).a < 0.1 and sq.get_pixel(512, int(1024 * 0.8)).a > 0.9, "service picture: see-through margin, figure in the middle")
+	# Sorceress: several 3D makers to pick from (one can be down), Hunyuan first
+	var sm: Array = ModelJob.SORCERESS_MODELS
+	check(sm.size() >= 3 and sm[0].id == "hunyuan3d-3.1" and sm.any(func(m): return m.id == "tripo-v3.1"), "Sorceress model choice: Hunyuan, Tripo, Meshy")
+	var spanel := PictureMiniPanel.new()
+	root.add_child(spanel)
+	spanel.route = "sorceress"
+	spanel._update()
+	check(spanel.sorc_opt.visible and spanel.note.text.contains("credits with"), "Sorceress route shows the model choice and its price")
+	spanel.route = "tripo"
+	spanel._update()
+	check(not spanel.sorc_opt.visible, "other routes hide the Sorceress model choice")
+	spanel.free()
 	# a picture whose background removal leaves nothing is still shrunk and RGBA8
 	var flat_bg := Image.create(3000, 200, false, Image.FORMAT_RGB8)
 	flat_bg.fill(Color.WHITE)

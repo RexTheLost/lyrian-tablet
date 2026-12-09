@@ -33,6 +33,7 @@ var name_edit: LineEdit
 var route_opt: OptionButton
 var body_opt: OptionButton
 var key_row: HBoxContainer
+var sorc_opt: OptionButton    # which of Sorceress' 3D makers (one can be down)
 var key_edit: LineEdit
 var note: Label
 var make_btn: Button
@@ -84,6 +85,18 @@ func _init() -> void:
 	key_edit.placeholder_text = "Your API key"
 	key_edit.text_changed.connect(func(t): _save_key(t))
 	key_row.add_child(key_edit)
+	sorc_opt = OptionButton.new()
+	sorc_opt.fit_to_longest_item = false
+	sorc_opt.tooltip_text = "Sorceress' 3D maker. If one won't start, try another."
+	for m in ModelJob.SORCERESS_MODELS:
+		sorc_opt.add_item("%s (%d credits)" % [m.label, m.credits])
+	sorc_opt.item_selected.connect(func(i):
+		var se := _session()
+		if se:
+			se.settings["sorceress_model"] = ModelJob.SORCERESS_MODELS[i].id
+			se.save_settings()
+		_update())
+	left.add_child(sorc_opt)
 	left.add_child(_label("Body"))
 	body_opt = OptionButton.new()
 	body_opt.fit_to_longest_item = false
@@ -223,6 +236,9 @@ func _fill_routes() -> void:
 func _update() -> void:
 	var online: bool = route in ModelJob.SERVICES
 	key_row.visible = online
+	sorc_opt.visible = route == "sorceress"
+	if route == "sorceress":
+		sorc_opt.select(_sorc_index())
 	body_opt.disabled = route == "standee"
 	if route == "standee":
 		body_opt.select(0)
@@ -240,11 +256,24 @@ func _update() -> void:
 		_:
 			var s: Dictionary = ModelJob.SERVICES[route]
 			key_edit.text = str(_keys().get(route, ""))
-			t = "Sent to %s with your own key (get one at %s). It costs your account %s. The key stays on this device." % [s.name, s.site, s.price]
+			var price: String = s.price
+			if route == "sorceress":
+				var m: Dictionary = ModelJob.SORCERESS_MODELS[_sorc_index()]
+				price = "%d credits with %s, only when it's made" % [m.credits, m.label]
+			t = "Sent to %s with your own key (get one at %s). It costs your account %s. The key stays on this device." % [s.name, s.site, price]
 	if body != "static" and route != "standee":
 		t += " Rigged: works best for a figure standing and facing you (animals: from the side)."
 	note.text = t
 	make_btn.disabled = src_img == null
+
+
+func _sorc_index() -> int:
+	var se := _session()
+	var want := str(se.settings.get("sorceress_model", "")) if se else ""
+	for i in ModelJob.SORCERESS_MODELS.size():
+		if ModelJob.SORCERESS_MODELS[i].id == want:
+			return i
+	return 0
 
 
 func _save_key(k: String) -> void:
@@ -303,6 +332,7 @@ func _busy(on: bool) -> void:
 	bar.visible = on
 	pick_btn.disabled = on
 	route_opt.disabled = on
+	sorc_opt.disabled = on
 
 
 func _make() -> void:
@@ -347,7 +377,7 @@ func _make() -> void:
 		"forge": job.start_forge(pic)
 		"tripo": job.start_tripo(pic_hi, key_edit.text.strip_edges())
 		"meshy": job.start_meshy(pic_hi, key_edit.text.strip_edges())
-		"sorceress": job.start_sorceress(pic_hi, key_edit.text.strip_edges())
+		"sorceress": job.start_sorceress(pic_hi, key_edit.text.strip_edges(), ModelJob.SORCERESS_MODELS[_sorc_index()].id)
 
 
 func _on_progress(text: String, frac: float) -> void:

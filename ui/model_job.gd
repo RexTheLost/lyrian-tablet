@@ -25,8 +25,15 @@ const TEX_SIDE := 512
 const SERVICES := {
 	"tripo": {"name": "Tripo", "price": "about $0.20-0.30 per model", "site": "developers.tripo3d.ai"},
 	"meshy": {"name": "Meshy", "price": "about 30 Meshy credits per model", "site": "meshy.ai"},
-	"sorceress": {"name": "Sorceress", "price": "30 credits per model (Hunyuan 3D)", "site": "sorceress.games"},
+	"sorceress": {"name": "Sorceress", "price": "30-45 credits per model (pick the model below)", "site": "sorceress.games"},
 }
+## Sorceress runs several 3D makers; one can be down while the others work (Hunyuan refused every
+## picture on 2026-12-09). Credits are charged only when a model is made.
+const SORCERESS_MODELS := [
+	{"id": "hunyuan3d-3.1", "label": "Hunyuan 3D 3.1", "credits": 30, "params": {}},
+	{"id": "tripo-v3.1", "label": "Tripo v3.1", "credits": 40, "params": {"texture": "standard"}},
+	{"id": "meshy-6", "label": "Meshy 6", "credits": 45, "params": {}},
+]
 
 var _thread: Thread
 var _cancel := false
@@ -333,8 +340,12 @@ func start_tripo(pic: Image, key: String) -> void:
 			return
 
 
-func start_sorceress(pic: Image, key: String) -> void:
+func start_sorceress(pic: Image, key: String, model_id := "hunyuan3d-3.1") -> void:
 	var name := "Sorceress"
+	var model: Dictionary = SORCERESS_MODELS[0]
+	for m in SORCERESS_MODELS:
+		if m.id == model_id:
+			model = m
 	var auth := PackedStringArray(["Authorization: Bearer " + key, "Content-Type: application/json"])
 	progress.emit("Sending the picture to Sorceress...", -1.0)
 	var u := await _req(SORCERESS + "/tools/file_upload", HTTPClient.METHOD_POST, auth, JSON.stringify({"filename": "token.png", "contentType": "image/png"}).to_utf8_buffer())
@@ -347,9 +358,17 @@ func start_sorceress(pic: Image, key: String) -> void:
 	if int(p.code) < 200 or int(p.code) >= 300:
 		_fail_http(name, p)
 		return
-	var g := await _req(SORCERESS + "/tools/model_generate", HTTPClient.METHOD_POST, auth, JSON.stringify({"model": "hunyuan3d-3.1", "imageUrl": str(pub)}).to_utf8_buffer())
+	var gen := {"model": model.id, "imageUrl": str(pub)}
+	if not (model.params as Dictionary).is_empty():
+		gen["params"] = model.params
+	progress.emit("Asking Sorceress to make it with %s..." % model.label, -1.0)
+	var g := await _req(SORCERESS + "/tools/model_generate", HTTPClient.METHOD_POST, auth, JSON.stringify(gen).to_utf8_buffer())
 	var job = _find(g.get("data"), ["jobId", "job_id"])
 	if int(g.code) < 200 or int(g.code) >= 300 or job == null:
+		var said = _find(g.get("data"), ["message", "error"])
+		if int(g.code) in [400, 500, 502, 503] and said != null and str(said).to_lower().contains("start"):
+			_finish({"why": "Sorceress couldn't start %s right now (it said: %s). Nothing was charged. Try again later, or pick another Sorceress model." % [model.label, str(said)]})
+			return
 		_fail_http(name, g)
 		return
 	var t0 := Time.get_ticks_msec()
