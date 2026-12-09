@@ -109,6 +109,19 @@ func _ready() -> void:
 		var path: String = item[3]
 		b.pressed.connect(func(): Session.go(path))
 		grid.add_child(b)
+	# make a token mini from any picture (standee, 3D on a PC, or online with your own key)
+	var mk := Button.new()
+	mk.name = "MiniFromPicture"
+	mk.text = "Make a mini from a picture"
+	mk.icon = UiTheme.icon("chess-knight")
+	mk.tooltip_text = "Turn a picture into a token mini: a standee or a 3D model, rigged if you like"
+	mk.expand_icon = true
+	mk.add_theme_constant_override("icon_max_width", 26)
+	mk.custom_minimum_size = Vector2(0, 44 if short else 52)
+	mk.add_theme_font_size_override("font_size", 18)
+	mk.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
+	mk.pressed.connect(open_picture_maker)
+	v.add_child(mk)
 	var small := HBoxContainer.new()
 	small.add_theme_constant_override("separation", 14)
 	small.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -141,6 +154,48 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	outer.add_child(hint)
 	_check_updates()
+
+
+## The picture-to-mini maker in a popup. A made mini joins "My minis" (pick it in the
+## table's or the creator's mini picker). Scrolls when the screen is short (phones).
+func open_picture_maker() -> PictureMiniPanel:
+	var pop := PopupPanel.new()
+	pop.name = "PictureMaker"
+	add_child(pop)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	pop.add_child(scroll)
+	var v := VBoxContainer.new()
+	scroll.add_child(v)
+	var head := Label.new()
+	head.text = "Make a mini from a picture"
+	head.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
+	head.add_theme_font_size_override("font_size", 22)
+	v.add_child(head)
+	var panel := PictureMiniPanel.new()
+	v.add_child(panel)
+	var room := get_viewport_rect().size * 0.92
+	var want := v.get_combined_minimum_size() + Vector2(16, 8)
+	scroll.custom_minimum_size = Vector2(minf(want.x, room.x), minf(want.y, room.y))
+	panel.made.connect(func(_id: String):
+		pop.queue_free()
+		_menu_note("Saved to My minis. Pick it for a token in the table or the character creator."))
+	panel.closed.connect(func(): pop.queue_free())
+	pop.popup_hide.connect(func(): if is_instance_valid(pop): pop.queue_free())
+	pop.popup_centered()
+	return panel
+
+
+func _menu_note(text: String) -> void:
+	for c in update_box.get_children():
+		if c.name == "MiniNote":
+			c.queue_free()
+	var l := Label.new()
+	l.name = "MiniNote"
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	update_box.add_child(l)
 
 
 ## Ask the relay once per run whether a newer build exists; offer it.

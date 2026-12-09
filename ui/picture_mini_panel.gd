@@ -40,7 +40,7 @@ var bar: ProgressBar
 var status: Label
 var pv_root: Node3D
 var preview: TokenMini
-var after_row: HBoxContainer
+var after_row: HFlowContainer
 var _routes_shown: Array = []
 
 
@@ -148,7 +148,8 @@ func _init() -> void:
 	vp.add_child(cam)
 	pv_root = Node3D.new()
 	vp.add_child(pv_root)
-	after_row = HBoxContainer.new()
+	after_row = HFlowContainer.new()
+	after_row.custom_minimum_size.x = 280
 	right.add_child(after_row)
 	var turn := Button.new()
 	turn.text = "Turn"
