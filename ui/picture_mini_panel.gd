@@ -261,8 +261,10 @@ func _update() -> void:
 				var m: Dictionary = ModelJob.SORCERESS_MODELS[_sorc_index()]
 				price = "%d credits with %s, only when it's made" % [m.credits, m.label]
 			t = "Sent to %s with your own key (get one at %s). It costs your account %s. The key stays on this device." % [s.name, s.site, price]
-	if body != "static" and route != "standee":
-		t += " Rigged: works best for a figure standing and facing you (animals: from the side)."
+	if body == "biped" and route != "standee":
+		t += " Rigged person: use a full-body picture facing you in a T-pose or A-pose (arms held out from the body, empty hands). The rig brings the arms down to the sides for standing and walking. Arms already against the body or holding things come out messy."
+	elif body == "quad" and route != "standee":
+		t += " Rigged animal: works best for an animal seen from the side, standing on all four legs."
 	note.text = t
 	make_btn.disabled = src_img == null
 

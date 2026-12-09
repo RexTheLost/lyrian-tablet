@@ -1126,6 +1126,11 @@ one .glb named by its hash, sent to the other players online), so nothing else i
   quadruped: Wolf's AnimalArmature), skin weights are copied from the template mesh (nearest
   surface), and the template's animations (idle, walk, attack, hit, death) come along. Works best
   for a standing, front-facing figure.
+  People (user, 2026-12-09: "put in a T-pose or A-pose image and get a model with its arms by its
+  side like a normal human"): the picture should be a T- or A-pose. The rig uses the template's
+  BIND pose (a clean T-pose; its rest pose is mid-stride), measures the model's arm angle and leg
+  spread, bends the template's arms/legs to match, and binds there. The clips are whole poses, so
+  idle and walk bring the arms down to the sides. Arms already against the body stay rough.
 - Preview: turntable + play each clip before saving; name it; then it's picked for the token.
 
 BUILD ORDER (each step playable before the next)

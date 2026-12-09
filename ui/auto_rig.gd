@@ -159,6 +159,189 @@ static func _template_points(tpl: Node3D, skel: Skeleton3D) -> Dictionary:
 	return {"pos": pos, "bones": bones, "wts": wts}
 
 
+## The template in its BIND pose (the pose its mesh was skinned in: a clean T-pose for the
+## Quaternius person, while its rest pose is mid-stride with the arms down). Returns the raw
+## vertices (template root space) with 4 bones + weights each, and every bone's bind-pose global
+## transform in root space ("glob"; bones the skin doesn't list follow their parent's rest offset).
+static func _bind_reference(tpl: Node3D, skel: Skeleton3D) -> Dictionary:
+	var skel_xf := _to_top(skel, tpl)
+	var n := skel.get_bone_count()
+	var bind_g := {}            # bone -> skeleton-space bind global
+	var pos := PackedVector3Array()
+	var bones := PackedInt32Array()
+	var wts := PackedFloat32Array()
+	for mi in tpl.find_children("*", "MeshInstance3D", true, false):
+		var skin: Skin = (mi as MeshInstance3D).skin
+		if skin == null or (mi as MeshInstance3D).mesh == null:
+			continue
+		var bind_bone := PackedInt32Array()
+		for b in skin.get_bind_count():
+			var bi := skin.get_bind_bone(b)
+			if bi < 0:
+				bi = skel.find_bone(skin.get_bind_name(b))
+			bind_bone.append(bi)
+			if bi >= 0 and not bind_g.has(bi):
+				bind_g[bi] = skin.get_bind_pose(b).affine_inverse()
+		# the mesh's own transform under the skeleton is applied by skinning; raw vertices are in
+		# the bind (skeleton) space already
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		# a prop hung on ONE bone (the Adventurer's backpack) keeps its vertices in that bone's own
+		# space, not the bind space: leave it out of the body shape
+		var one_bone := -2
+		for i in m.get_surface_count():
+			var a0 := m.surface_get_arrays(i)
+			if a0[Mesh.ARRAY_BONES] == null:
+				continue
+			var bo0 = a0[Mesh.ARRAY_BONES]
+			var we0 = a0[Mesh.ARRAY_WEIGHTS]
+			var per0 := int(we0.size() / maxi(1, (a0[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
+			for j in range(0, we0.size(), per0):
+				var top: int = bo0[j]
+				if one_bone == -2:
+					one_bone = top
+				elif top != one_bone:
+					one_bone = -1
+					break
+		if one_bone >= 0:
+			continue
+		for i in m.get_surface_count():
+			var a := m.surface_get_arrays(i)
+			if a[Mesh.ARRAY_BONES] == null or a[Mesh.ARRAY_WEIGHTS] == null:
+				continue
+			var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var bo = a[Mesh.ARRAY_BONES]
+			var we = a[Mesh.ARRAY_WEIGHTS]
+			var per := int(we.size() / maxi(1, p.size()))
+			for j in p.size():
+				var best := []
+				for k in per:
+					var w: float = we[j * per + k]
+					var b: int = bo[j * per + k]
+					if w > 0.0 and b < bind_bone.size() and bind_bone[b] >= 0:
+						best.append([w, bind_bone[b]])
+				if best.is_empty():
+					continue
+				best.sort_custom(func(x, y): return x[0] > y[0])
+				var sw := 0.0
+				for k in mini(4, best.size()):
+					sw += best[k][0]
+				pos.append(skel_xf * p[j])
+				for k in 4:
+					bones.append(best[k][1] if k < best.size() else 0)
+					wts.append(best[k][0] / sw if k < best.size() else 0.0)
+	var glob := []
+	glob.resize(n)
+	for b in n:
+		var g: Transform3D
+		if bind_g.has(b):
+			g = bind_g[b]
+		else:
+			var par := skel.get_bone_parent(b)
+			g = skel.get_bone_rest(b) if par < 0 else (glob[par] as Transform3D) * skel.get_bone_rest(b)
+			glob[b] = g          # skeleton space for now; converted below
+			continue
+		glob[b] = g
+	for b in n:
+		glob[b] = skel_xf * (glob[b] as Transform3D)
+	return {"pos": pos, "bones": bones, "wts": wts, "glob": glob}
+
+
+## Measures how the model holds its arms and legs (front view, model space, Y up): the arm angle
+## below horizontal per side (0 = T-pose, ~45 = A-pose, ~80 = arms at the sides) and the leg
+## spread per side, from where the hands and feet are. `ref` is the template bind reference.
+static func _measure_pose(pts: PackedVector3Array, ref: Dictionary, skel: Skeleton3D) -> Dictionary:
+	var mb := _box(pts)
+	var rb := _box(ref.pos)
+	var s := mb.size.y / maxf(rb.size.y, 1e-4)          # height ratio: proportions assumed human
+	var glob: Array = ref.glob
+	var to_m := func(p: Vector3) -> Vector3: return Vector3((p.x - rb.get_center().x) * s + mb.get_center().x, (p.y - rb.position.y) * s + mb.position.y, (p.z - rb.get_center().z) * s + mb.get_center().z)
+	var out := {}
+	for side in ["L", "R"]:
+		var sg := 1.0 if side == "L" else -1.0
+		var ua := skel.find_bone("UpperArm." + side)
+		var ul := skel.find_bone("UpperLeg." + side)
+		var chest := skel.find_bone("Chest")
+		if ua < 0 or ul < 0:
+			continue
+		var sh: Vector3 = to_m.call((glob[ua] as Transform3D).origin)
+		var hip: Vector3 = to_m.call((glob[ul] as Transform3D).origin)
+		var torso_half := absf(sh.x - mb.get_center().x) * 1.6     # shoulder width + a sleeve: past it is arm
+		var hip_y := hip.y
+		# arm: the point farthest from the shoulder among points outside the torso, above the hips
+		var hand := Vector3.ZERO
+		var best := -1.0
+		var feet := Vector3.ZERO
+		var nf := 0
+		for p in pts:
+			var dx := (p.x - mb.get_center().x) * sg
+			if dx > torso_half and p.y > hip_y - 0.05 * mb.size.y:
+				var d := p.distance_to(sh)
+				if d > best:
+					best = d
+					hand = p
+			if dx > 0.0 and p.y < mb.position.y + 0.06 * mb.size.y:
+				feet += p
+				nf += 1
+		var arm := 80.0
+		if best > 0.15 * mb.size.y:
+			var v := hand - sh
+			arm = clampf(rad_to_deg(atan2(-v.y, absf(v.x))), -10.0, 85.0)
+		var leg := 0.0
+		if nf > 0:
+			feet /= nf
+			leg = clampf(rad_to_deg(atan2((feet.x - hip.x) * sg, hip.y - feet.y)), -10.0, 35.0)
+		out[side] = {"arm": arm, "leg": leg}
+	return out
+
+
+## Bends the bind reference's arm and leg chains to the measured pose: each chain turns about its
+## root joint around the forward axis; vertices follow by their weights.
+static func _pose_reference(ref: Dictionary, skel: Skeleton3D, pose: Dictionary) -> void:
+	var n := skel.get_bone_count()
+	var delta := []
+	delta.resize(n)
+	for b in n:
+		delta[b] = Transform3D()
+	var glob: Array = ref.glob
+	var chain := func(root: int) -> Array:
+		var out := [root]
+		var i := 0
+		while i < out.size():
+			for c in skel.get_bone_children(out[i]):
+				out.append(c)
+			i += 1
+		return out
+	for side in pose:
+		var sg := 1.0 if side == "L" else -1.0
+		var turns := [["UpperArm." + side, -float(pose[side].arm) * sg, []],
+				["UpperLeg." + side, float(pose[side].leg) * sg, ["Foot." + side]]]
+		for t in turns:
+			var root := skel.find_bone(t[0])
+			if root < 0 or is_zero_approx(t[1]):
+				continue
+			var piv: Vector3 = (glob[root] as Transform3D).origin
+			var r := Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(t[1])), Vector3.ZERO)
+			var d := Transform3D(Basis(), piv) * r * Transform3D(Basis(), -piv)
+			var members: Array = chain.call(root)
+			for extra in t[2]:
+				var eb := skel.find_bone(extra)
+				if eb >= 0:
+					members.append_array(chain.call(eb))
+			for b in members:
+				delta[b] = d
+	for b in n:
+		glob[b] = (delta[b] as Transform3D) * (glob[b] as Transform3D)
+	var p: PackedVector3Array = ref.pos
+	for i in p.size():
+		var v := Vector3.ZERO
+		for q in 4:
+			var w: float = ref.wts[i * 4 + q]
+			if w > 0.0:
+				v += ((delta[ref.bones[i * 4 + q]] as Transform3D) * p[i]) * w
+		p[i] = v
+	ref.pos = p
+
+
 ## A uniform grid over points for nearest-neighbour lookups.
 class Grid:
 	var cell: float
@@ -250,7 +433,14 @@ static func rig(model: Node3D, kind: String, yaw_deg := 0.0) -> Node3D:
 	if skel == null:
 		tpl.free()
 		return null
-	var tp := _template_points(tpl, skel)
+	# people: the template's bind T-pose, bent to the model's own arm and leg pose, so the clips
+	# (whole poses, not offsets) bring a T- or A-posed model's arms down to its sides
+	var biped := kind == "biped"
+	var ref := {}
+	if biped:
+		ref = _bind_reference(tpl, skel)
+		biped = (ref.pos as PackedVector3Array).size() >= 10
+	var tp: Dictionary = ref if biped else _template_points(tpl, skel)
 	var surfs := _surfaces(model)
 	var turn := Basis(Vector3.UP, deg_to_rad(yaw_deg))
 	var tgt := PackedVector3Array()
@@ -268,6 +458,13 @@ static func rig(model: Node3D, kind: String, yaw_deg := 0.0) -> Node3D:
 	if tgt.size() < 10 or tp.pos.size() < 10:
 		tpl.free()
 		return null
+	var skel_xf := _to_top(skel, tpl)
+	var inv_skel := skel_xf.affine_inverse()
+	var n := skel.get_bone_count()
+	var straight := []         # people: bind globals before bending (root space), for the clips
+	if biped:
+		straight = (ref.glob as Array).duplicate()
+		_pose_reference(ref, skel, _measure_pose(tgt, ref, skel))
 	# the fit: template root space -> model space, per axis, on the robust boxes
 	var tb := _box(tp.pos)
 	var mb := _box(tgt)
@@ -278,27 +475,45 @@ static func rig(model: Node3D, kind: String, yaw_deg := 0.0) -> Node3D:
 	var unfit := func(p: Vector3) -> Vector3: return (p - mc) / sc + tc
 	var k := (sc.x + sc.y + sc.z) / 3.0
 
-	# move the bones: same orientations (and scales) as the template, new places
-	var skel_xf := _to_top(skel, tpl)
-	var inv_skel := skel_xf.affine_inverse()
-	var n := skel.get_bone_count()
+	# move the bones. Animals: template rest orientations, new places. People: the bent bind pose
+	# (orientations included), new places.
 	var old_global := []
 	var new_global := []
-	var old_local := []
+	var old_local := []        # what the clips' position keys are relative to
+	var clip_local := []       # where those keys land now
 	for b in n:
 		old_global.append(skel.get_bone_global_rest(b))
 		old_local.append(skel.get_bone_rest(b))
 	for b in n:
-		var g: Transform3D = old_global[b]
-		g.origin = inv_skel * fit.call(skel_xf * g.origin)
+		var g: Transform3D
+		if biped:
+			var gr: Transform3D = ref.glob[b]
+			g = inv_skel * Transform3D(gr.basis, fit.call(gr.origin))
+		else:
+			g = old_global[b]
+			g.origin = inv_skel * fit.call(skel_xf * g.origin)
 		new_global.append(g)
+	var local_of := func(globs: Array, b: int) -> Transform3D:
+		var par := skel.get_bone_parent(b)
+		return globs[b] if par < 0 else (globs[par] as Transform3D).affine_inverse() * (globs[b] as Transform3D)
+	if biped:
+		var str_skel := []
+		var str_fit := []
+		for b in n:
+			var gr: Transform3D = straight[b]
+			str_skel.append(inv_skel * gr)
+			str_fit.append(inv_skel * Transform3D(gr.basis, fit.call(gr.origin)))
+		for b in n:
+			old_local[b] = local_of.call(str_skel, b)
+			clip_local.append(local_of.call(str_fit, b))
 	for b in n:
-		var parent := skel.get_bone_parent(b)
-		var local: Transform3D = new_global[b] if parent < 0 else (new_global[parent] as Transform3D).affine_inverse() * new_global[b]
-		local.basis = (old_local[b] as Transform3D).basis
+		var local: Transform3D = local_of.call(new_global, b)
+		if not biped:
+			local.basis = (old_local[b] as Transform3D).basis
+			clip_local.append(local)
 		skel.set_bone_rest(b, local)
 	skel.reset_bone_poses()
-	# recompute (bases from the template, origins from the fit) for the skin binds
+	# the skin binds: the bones' rest globals as now set
 	var binds := []
 	for b in n:
 		binds.append(skel.get_bone_global_rest(b))
@@ -454,7 +669,7 @@ static func rig(model: Node3D, kind: String, yaw_deg := 0.0) -> Node3D:
 					if bone < 0:
 						continue
 					var old_rest: Vector3 = (old_local[bone] as Transform3D).origin
-					var new_rest: Vector3 = skel.get_bone_rest(bone).origin
+					var new_rest: Vector3 = (clip_local[bone] as Transform3D).origin
 					for key in anim.track_get_key_count(t):
 						var v: Vector3 = anim.track_get_key_value(t, key)
 						anim.track_set_key_value(t, key, new_rest + (v - old_rest) * k)
