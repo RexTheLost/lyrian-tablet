@@ -168,6 +168,13 @@ static func parse(rd: RulesData, text: String) -> Dictionary:
 					if RegEx.create_from_string("\\b%s\\b" % p).search(s) and not out.picks[-1].options.has(n):
 						out.picks[-1].options.append(n)
 			continue
+		# Acolyte's Journey: "... a single common group of weapons. This group may include Channeling
+		# Weapons, even though they aren't consider common weapons."
+		if s.contains("may include channeling weapon") and not out.picks.is_empty():
+			for n in groups(rd).channeling:
+				if not out.picks[-1].options.has(n):
+					out.picks[-1].options.append(n)
+			continue
 		if not "proficien" in s:
 			continue
 		if NOT_GRANTS.any(func(x): return s.contains(x)):

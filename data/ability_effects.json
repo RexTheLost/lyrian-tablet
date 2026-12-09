@@ -10551,12 +10551,6 @@
  },
  "tiny-pixie": {
   "note": "Tiny: shares a square with an ally or enemy (up to 4 Tiny per square).",
-  "stats": {
-   "agility": 2,
-   "toughness": -2,
-   "evasion": 2,
-   "dodge": 2
-  },
   "flags": [
    "tiny_walk"
   ]

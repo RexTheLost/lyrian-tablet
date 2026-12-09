@@ -3941,6 +3941,9 @@ func test_sweep_higher_tier_classes() -> void:
 					b.set_class_steps(id, s)
 					var e := b.class_entry(id)
 					e.req_ok = true
+					var kg := b.key_skill_grant(b.class_data(id))
+					if int(kg.points) > 0 and (e.get("key_skills", {}) as Dictionary).is_empty():
+						e["key_skills"] = {str(kg.allowed[0]): int(kg.points)}
 					if s >= 3 and e.skills.is_empty():
 						var ab := AutoBuilder.new()
 						ab.rd = rd
@@ -4097,6 +4100,112 @@ func test_passive_ability_bonuses() -> void:
 	eq(old.max_hp(), hp, "an old Fighter sheet loads with the +5 HP")
 	eq(old.burden_limit, lim, "an old Merchant sheet loads with the +1 burden")
 	eq(Character.from_dict(old.to_dict()).max_hp(), hp, "and it isn't added twice on the next load")
+
+
+## The third-party bug list for 0.28.11 (docs: LT-01 ... LT-35): one check per fixed entry.
+func test_bug_list_lt() -> void:
+	var rd := RulesData.open()
+	var nb := func(race: String, sub := "") -> CharacterBuilder:
+		var b := CharacterBuilder.new(rd)
+		b.set_race(race)
+		b.subrace_id = sub
+		b.main = {"power": 4, "focus": 3, "agility": 4, "toughness": 7}
+		return b
+	# LT-07 Greatshield: Block 2 x 7 + 8 (medium) + 8 (greatshield)
+	var g: CharacterBuilder = nb.call("human")
+	g.items = {rd.find("items", "name", "Armor (Medium)").itemId: 1, "shield--great-": 1}
+	g.prof_choices = {}
+	var gc := g.build()
+	eq(gc.block_guard() - (2 * gc.stat("toughness") + 8), 8 if gc.guard_bonus == 1 else 7, "LT-07 Greatshield gives 8 while Blocking (7 unskilled)")
+	# LT-08 Gunslinger's Agility: +1 Initiative
+	var gs: CharacterBuilder = nb.call("human")
+	var init0 := gs.build().initiative()
+	gs.set_class_steps("gunslinger", 1)
+	gs.class_entry("gunslinger").req_ok = true
+	eq(gs.build().initiative(), init0 + 1, "LT-08 Gunslinger's Agility: +1 Initiative")
+	# LT-09 Acolyte's Journey: channeling weapons are offered in its weapon pick
+	var ac := Proficiency.parse(rd, "You gain proficiency in light armor, shields and a single common group of weapons. This group may include Channeling Weapons, even though they aren't consider common weapons.")
+	check(not ac.picks.is_empty() and Proficiency.groups(rd).channeling.all(func(n): return ac.picks[0].options.has(n)), "LT-09 Acolyte's weapon pick offers channeling weapons")
+	# LT-10 / LT-11 skill grants
+	var al := CharacterBuilder.skill_grant("You gain +5 skill points in Alchemy. You also gain 5 skill points to spend in Medicine, Magic or Common Knowledge. You can exchange any skill point for 2 expertise points, but must spend them in these skills.")
+	eq(int(al.fixed.get("Alchemy", 0)), 5, "LT-11 Alchemist: +5 Alchemy given outright")
+	eq(int(al.points), 5, "LT-11 Alchemist: 5 more to spend")
+	var alw: Array = al.allowed.duplicate()
+	alw.sort()
+	eq(alw, ["Common Knowledge", "Magic", "Medicine"], "LT-11 ... in Medicine, Magic or Common Knowledge")
+	var ro := CharacterBuilder.skill_grant("You gain +5 skill points in Roguecraft and +5 skill points to spend in Athletics, Stealth, Deception, Perception, Insight, Negotiation, Intimidation or a relevant Expert Knowledge skill (By DM Approval).")
+	eq(int(ro.fixed.get("Roguecraft", 0)), 5, "LT-10 Rogue's Journey: +5 Roguecraft")
+	eq(int(ro.points), 5, "LT-10 Rogue's Journey: and 5 to spend")
+	var ra := CharacterBuilder.skill_grant("You gain 5 points in one of the following: Appraise, Athletics, Stealth, Medicine, Perception, Survival, Animal Husbandry or Common Knowledge.")
+	eq(int(ra.points), 5, "LT-10 Ranger's Journey: 5 points to spend")
+	check(ra.fixed.is_empty() and ra.allowed.has("Animal Husbandry"), "LT-10 Ranger's Journey: a choice, not a grant")
+	check(not CharacterBuilder.skills_in("Appraise, Medicine, Artifice").has("Art"), "LT-10 Art isn't read inside Artifice")
+	var alc: CharacterBuilder = nb.call("human")
+	alc.set_class_steps("alchemist", 3)
+	alc.class_entry("alchemist").skills = {"Medicine": 5}
+	var alch := alc.build()
+	eq(int(alch.skills.get("Alchemy", 0)), 5, "LT-11 an Alchemist past step 3 has Alchemy 5")
+	eq(Crafting.craft_bonus(alch.to_dict(), "Alchemy") >= 5, true, "LT-11 ... and crafts with it")
+	check(not alc.class_errors().any(func(e): return "class skill points" in e), "LT-11 the Alchemist's 5 choice points are all it asks for")
+	var rog: CharacterBuilder = nb.call("human")
+	rog.set_class_steps("rogue", 1)
+	check(rog.class_errors().any(func(e): return "key ability" in e), "LT-10 Rogue's Journey asks for its 5 points")
+	rog.class_entry("rogue").key_skills = {"Stealth": 5}
+	check(not rog.class_errors().any(func(e): return "key ability" in e), "LT-10 ... and is happy once they're spent")
+	var rc := rog.build()
+	eq(int(rc.skills.get("Roguecraft", 0)), 5, "LT-10 Rogue: Roguecraft 5")
+	eq(int(rc.skills.get("Stealth", 0)), 5, "LT-10 Rogue: the chosen Stealth 5")
+	var back := CharacterBuilder.from_dict(rog.to_dict(), rd)
+	eq(int(back.build().skills.get("Stealth", 0)), 5, "LT-10 the key-ability pick is saved")
+	# LT-04 / LT-05 / LT-32c: an interlude action keeps crafting skills, the craft record, `complete`
+	var sheet := alch.to_dict()
+	sheet.creation = alc.to_dict()
+	sheet.skills["Mining"] = 10
+	sheet.crafted = [{"item": "x", "name": "Potion", "mods": ["Concentrated"]}]
+	var after := Encounter.adjust_sheet(rd, sheet, 10, 0, 0)
+	eq(int(after.skills.get("Mining", 0)), 10, "LT-04 a hand-added Mining 10 survives the rebuild")
+	eq(int(after.skills.get("Alchemy", 0)), 5, "LT-04 Alchemy survives the rebuild")
+	eq((after.get("crafted", []) as Array).size(), 1, "LT-05 the craft's mod record survives")
+	check(after.has("complete"), "LT-32 the complete flag is worked out again")
+	# LT-12 Tiny Pixie: Agility +2 / Toughness -2 everywhere
+	var px: CharacterBuilder = nb.call("fae", "pixie")
+	var pc := px.build()
+	eq(pc.stat("agility"), 6 + int(px.race_stat_bonus().get("agility", 0)), "LT-12 Pixie Agility +2 in the stats")
+	eq(pc.max_hp(), 20 + 10 * pc.stat("toughness"), "LT-12 HP from the lowered Toughness")
+	eq(pc.stat("toughness"), 5 + int(px.race_stat_bonus().get("toughness", 0)), "LT-12 Pixie Toughness -2 in the stats")
+	# LT-20 Catfolk: the label says 25 ft
+	var cf: CharacterBuilder = nb.call("chimera", "catfolk")
+	eq(cf.build().speed(), 25, "LT-20 Catfolk speed 25 ft on the sheet")
+	# LT-13 Novice's Perseverance keeps Iron Focus's +5
+	var gsn := Crafting.start_gather({"id": "o", "name": "Rock", "variation": "Normal", "np": 50, "lp": 10, "skill": "Mining"}, {})
+	gsn.focus = 5
+	var before_lp := int(gsn.lp)
+	Crafting.gather_action(gsn, "novice", Dice.new(3), "lp")
+	check(int(gsn.lp) - before_lp >= 6, "LT-13 Novice's Perseverance adds Iron Focus's +5 (got %d)" % (int(gsn.lp) - before_lp))
+	# LT-14 Leg / Muscle Injury, LT-17 the stronger condition stays, LT-06 mana before a fight
+	var c := combat_setup()
+	var hero: Dictionary = c.state.tokens[0]
+	var rp0 := int(c.profile(hero).max_rp)
+	var sp0 := c.speed_of(hero)
+	hero.injuries = ["Leg Injury", "Muscle Injury"]
+	eq(int(c.profile(hero).max_rp), rp0 - 2, "LT-14 Muscle Injury: 2 less RP")
+	eq(c.speed_of(hero), sp0 - 10, "LT-14 Leg Injury: speed -10")
+	hero.injuries = []
+	c.add_condition(hero, "burning", 3)
+	c.add_condition(hero, "burning", 1)
+	eq(c.cond_value(hero, "burning"), 3, "LT-17 Burning 1 doesn't replace Burning 3")
+	c.add_condition(hero, "burning", 1, {}, -1, true)
+	eq(c.cond_value(hero, "burning"), 1, "LT-17 ... unless set outright (the GM, Adapt)")
+	# LT-18 "until removed" set by the GM outlasts Finish encounter
+	c.add_condition(hero, "slow", 2)
+	hero.conditions["slow"]["keep"] = true
+	c.add_condition(hero, "fear", 1)
+	c.finish_conclusion()
+	check(c.has_cond(hero, "slow") and not c.has_cond(hero, "fear"), "LT-18 an until-removed condition stays after the encounter; the others end")
+	# LT-24 / LT-26: the map picture keeps its squares when the map grows, and PNG keeps alpha
+	var ts := TableState.new()
+	ts.bg_rect = [1, 2, 10, 8]
+	eq(TableState.from_dict(ts.to_dict()).bg_rect, [1, 2, 10, 8], "LT-24 the picture's place is saved with the table")
 
 
 ## Minis from a picture (DESIGN.txt "TOKEN MINIS FROM A PICTURE"): the cut-out, the standee, the

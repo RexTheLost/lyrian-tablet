@@ -372,6 +372,25 @@ static func overlay(host: Control, content: Control) -> ColorRect:
 	return shade
 
 
+## Parchment look for a Godot-drawn window (dialogs, the built-in file browser): a parchment body,
+## a dark wood frame and title bar, the menu's buttons and fonts.
+static func style_window(w: Window) -> void:
+	var t := parchment(16)
+	var body := _tex("parchment.png", 40, 18)
+	t.set_stylebox("panel", "AcceptDialog", body)
+	var frame := _flat(Color("3b2a1a"), Color("c9a25e"), 2, 6, 0)
+	frame.expand_margin_left = 6
+	frame.expand_margin_right = 6
+	frame.expand_margin_bottom = 6
+	frame.expand_margin_top = 30
+	t.set_stylebox("embedded_border", "Window", frame)
+	t.set_stylebox("embedded_unfocused_border", "Window", frame)
+	t.set_color("title_color", "Window", Color("f0d9a6"))
+	t.set_font("title_font", "Window", font("Cinzel", 600))
+	t.set_font_size("title_font_size", "Window", 16)
+	w.theme = t
+
+
 ## A small section heading inside a panel.
 static func heading(text: String) -> Label:
 	var l := Label.new()

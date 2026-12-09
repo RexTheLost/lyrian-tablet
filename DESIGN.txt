@@ -1133,6 +1133,48 @@ one .glb named by its hash, sent to the other players online), so nothing else i
   idle and walk bring the arms down to the sides. Arms already against the body stay rough.
 - Preview: turntable + play each clip before saving; name it; then it's picked for the token.
 
+THIRD-PARTY BUG LIST FOR 0.28.11 (fixed 2026-12-09; tests/run_tests.gd test_bug_list_lt)
+------------------------------------------------------------------------------------
+- Saving never overwrites someone else: the Creator saves back to the file a character came from,
+  else <name>.json, or <name>-2.json ... when that is another character's file; Save table writes
+  to the table's own file, else <map name>.json / -2, -3 ... A new map is a new table.
+- A table token carries a copy of its sheet: if the character file moves, the copy is used and the
+  log says so; with neither, the log names the missing file. A file with only the Creator's
+  choices ("creation") is built first; a file with no character is refused with a message.
+- Mana spent before the first fight counts (starts from full); GM Rest adds to full, not to 0.
+- Crafting / gathering skills (Alchemy, Mining ...) live in the Creator's choices: a class's Skills
+  step "+5 skill points in Alchemy" is given outright, its "5 skill points to spend in ..." is the
+  pick (CharacterBuilder.skill_grant). Key abilities with skill points (Rogue's, Ranger's, Mage's,
+  Acolyte's Journeys, Maid Training ...) give theirs too: fixed ones outright, choices in a new pick
+  on the class's key-ability step (class entry "key_skills"). Rebuilds keep a higher crafting skill
+  from an older sheet, the craft records ("crafted") and work out "complete" again.
+- Greatshield: +1 Guard, 8 while Blocking (7 unskilled). Gunslinger's Agility +1 Initiative ("You
+  gain +N ... bonus to Initiative" in owned unpaid abilities). Tiny Pixie's Agility +2 / Toughness
+  -2 are in the stats (HP, Guard, Block, RP, Initiative all follow). Fast Runner's 25 ft is in the
+  sheet's speed (extra.v 3; older sheets still get it in play). Novice's Perseverance adds Iron
+  Focus. Leg / Foot Injury -10 / -5 ft, Muscle Injury -2 RP, Laceration 1d6 true damage when a turn
+  ends with no AP left, Spirit Circuit Injury no mana from food at a Rest. Spiritual Sync's
+  leftover temporary HP returns as mana (8 : 1) at the encounter conclusion. Acolyte's Journey
+  offers channeling weapons. A wall corner next to the defender is low cover ("peeking around
+  the corner").
+- Conditions: a weaker copy doesn't replace a stronger one (the GM's own Add, Adapt and Magical
+  Armor set values outright). User's rulings 2026-12-09: conditions the GM adds "until removed"
+  outlast Finish encounter (the GM menu also has "end of the encounter"); a second GM Rest with no
+  fight since asks first ("Rest again anyway"); walking onto low cover keeps costing 10 ft.
+  Rules as written (told to the user, no change): Sure Hit has no accuracy roll, so no critical
+  (the log no longer says "natural 20!" for it); burning is not reduced by Guard, and the rulebook
+  allows a Block against non-attack damage (asked the user whether to add the prompt).
+- Map picture: placed over the map's squares (TableState.bg_rect) and stays on them when the map
+  is resized ("Stretch it over the whole map" re-fits it); see-through PNG parts stay see-through;
+  difficult ground is striped so it shows on a busy picture. New map dialog: real labels, the 6-100
+  limit shown, dropped tokens logged, parchment style (UiTheme.style_window, also the table's file
+  browsers and Add a monster).
+- Campaign panel: craft / gather logs sit in a fixed box under the buttons; outcrop buttons wrap.
+  Raw materials sell in the GM shop (rulebook: 2 units per Clim, junk 4).
+- logs/lyrian-tablet.log next to the exe (AppLog; the engine's own file log stays off, it would
+  write to AppData): every message and error, flushed per line. A run that doesn't end normally is
+  kept as last-crash.log; the menu says so once, and a bug report sends its last lines along.
+
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]

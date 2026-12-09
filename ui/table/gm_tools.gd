@@ -11,6 +11,7 @@ var tb: Node3D
 var panel: PanelContainer
 var body: VBoxContainer
 var tab := "Encounter"
+var rested_recently := false      # a Rest since the last fight: the next one asks first
 var scroll: ScrollContainer
 # encounter builder
 var q := ""
@@ -666,11 +667,16 @@ func _rest_tab() -> void:
 	if _party().is_empty():
 		_t(_dim("No player characters on the table."))
 		return
-	body.add_child(tb._button("Rest", _do_rest))
+	if rested_recently:
+		_t("[color=#9c2a1c]The party already rested, and no fight has happened since. Rest again only if time has passed (another day, a long trip).[/color]")
+		body.add_child(tb._button("Rest again anyway", _do_rest))
+	else:
+		body.add_child(tb._button("Rest", _do_rest))
 
 
 func _do_rest() -> void:
 	var c: Combat = tb.cmb()
+	rested_recently = true
 	var acc := rest_acc
 	for t in _party():
 		if str(rest_plan.get(int(t.id), {}).get("action", "")) == "camping" and Rest.ACCOMMODATION[acc] < 2:
@@ -788,11 +794,13 @@ func _do_rest() -> void:
 		sh.hungry_days = int(de.hungry_days)
 		sh.ate = ate
 		tb.store_sheet(t, sh)
+		if mana > 0 and c.injured(t, "Spirit Circuit Injury"):
+			mana = 0     # Spirit Circuit Injury: "You do not regenerate mana from food."
 		if mana > 0 and c.is_vampire(t):
 			mana = 0     # Curse of Vampirism: "You no longer regenerate mana from eating ... resting"
 		if mana > 0:
 			var mx := int(c.profile(t).max_mana)
-			t.mana = mini(mx, int(t.get("mana", 0)) + mana)
+			t.mana = mini(mx, int(t.get("mana", mx)) + mana)
 		tb._log("   %s: +%d HP%s%s." % [t.name, hp, (", +%d mana" % mana) if mana > 0 else (", ate" if ate else ", [color=#9c2a1c]didn't eat[/color]"),
 			(" — starvation %d" % int(de.starvation)) if int(de.starvation) > 0 else ""])
 	for t in _party():
@@ -878,4 +886,36 @@ func _shop_tab() -> void:
 			row.add_child(tb._button("Sell %d for %d" % [mini(have, shop_n), sp], func():
 				tb.adjust_character(t, 0, 0, sp, {iid: -mini(have, shop_n)})
 				tb._log("%s sells %d x %s for %d Clim." % [t.name, mini(have, shop_n), it.name, sp])
+				refresh()))
+	# raw materials (rulebook: "All Materials sell on the market on average for 2 units for every 1 Clim,
+	# with the exception of junk units which sell for 4 units for every clim")
+	var sh0: Dictionary = tb.sheet_of(t)
+	var mats: Dictionary = sh0.get("materials", {}) if typeof(sh0.get("materials")) == TYPE_DICTIONARY else {}
+	var sellable := mats.keys().filter(func(k): return int(mats[k]) >= (4 if str(k) == "Junk" else 2))
+	if not sellable.is_empty() and (shop_q == "" or sellable.any(func(k): return shop_q.to_lower() in str(k).to_lower())):
+		_t("[b]Materials[/b] (2 units for 1 Clim, junk 4 for 1)")
+		for k in sellable:
+			if shop_q != "" and not shop_q.to_lower() in str(k).to_lower():
+				continue
+			var per := 4 if str(k) == "Junk" else 2
+			var units := int(mats[k]) - int(mats[k]) % per
+			var clim := units / per
+			if disc:
+				clim = int(clim * 1.1)
+			var mrow := _row()
+			var ml := Label.new()
+			ml.text = "%s — has %d" % [k, int(mats[k])]
+			ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			mrow.add_child(ml)
+			var mk: String = k
+			mrow.add_child(tb._button("Sell %d for %d" % [units, clim], func():
+				tb.adjust_character(t, 0, 0, clim, {})
+				var sh: Dictionary = tb.sheet_of(t).duplicate(true)
+				var m2: Dictionary = sh.get("materials", {})
+				m2[mk] = int(m2.get(mk, 0)) - units
+				if int(m2[mk]) <= 0:
+					m2.erase(mk)
+				sh.materials = m2
+				tb.store_sheet(t, sh)
+				tb._log("%s sells %d %s for %d Clim." % [t.name, units, mk, clim])
 				refresh()))

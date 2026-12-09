@@ -17,6 +17,7 @@ var vr: Node = null       # the Quest rig (vr/vr_rig.gd) while running in VR or 
 
 
 func _ready() -> void:
+	AppLog.start(Updater.current_version())      # logs/lyrian-tablet.log next to the exe
 	_move_old_data()
 	load_settings()
 	sheet_maker = OS.has_feature("sheetmaker") or OS.get_cmdline_user_args().has("--sheetmaker")
@@ -33,6 +34,15 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--relay="):
 			relay_override = a.trim_prefix("--relay=")
+
+
+func _exit_tree() -> void:
+	AppLog.finish()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and AppLog.instance:
+		AppLog.instance._write(AppLog.CLEAN_END)     # a phone may close a paused app: that isn't a crash
 
 
 ## Every dropdown opens when the press is let go, not on the press itself. On a phone the touch

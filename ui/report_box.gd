@@ -95,6 +95,9 @@ func _send() -> void:
 		info.net = "%s, room %s, %s, peer %d, %d players, tokens %d: %s" % [net.role, net.link.code,
 			"open" if net.link.open else "NOT open", int(net.link.my_id), net.peers.size(),
 			n.state.tokens.size(), str(net.status_text).left(160)]
+	var crash := AppLog.crash_tail()
+	if crash != "":
+		info.last_crash_log = crash      # the last run closed unexpectedly: the end of its log
 	var body := JSON.stringify({"kind": "suggestion" if kind.selected == 1 else "bug", "text": t, "info": info,
 		"test": OS.get_cmdline_user_args().has("--test-report")})
 	var http := HTTPRequest.new()

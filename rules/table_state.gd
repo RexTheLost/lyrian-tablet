@@ -23,7 +23,8 @@ var trades: Array = []
 var zones: Array = []            # lasting ability areas (Combat zones)
 var placed: Array = []           # ability terrain on the map: [{name, cells: [[x, y, old terrain]]}]
 var terrain_dirty := false      # ability terrain changed by the rules (a mortal wound): redraw the map
-var bg := ""                     # map image under the grid (base64 JPEG), "" = none
+var bg := ""                     # map image under the grid (base64 JPEG, or PNG when it has see-through parts), "" = none
+var bg_rect := []                # where the image lies, in squares [x, y, w, h]; [] = over the whole map
 var heights := {}                # raised / sunken ground from abilities: "x,y" -> feet (Terracing +10, Fissure -20)
 var light := "bright"            # the scene's light: bright (day), dim (weak light, a moon), dark (no light)
 var environment := ""            # the scene's ground: forest, city, ruins, cave, plains, swamp ...
@@ -486,7 +487,7 @@ static func player_line(e: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
 		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats,
-		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "zones": zones, "heights": heights,
+		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "bg_rect": bg_rect, "zones": zones, "heights": heights,
 		"light": light, "environment": environment, "cold": cold, "sun": sun}
 
 
@@ -516,6 +517,7 @@ static func from_dict(d: Dictionary) -> TableState:
 	s.placed = d.get("placed", [])
 	s.zones = d.get("zones", [])
 	s.bg = str(d.get("bg", ""))
+	s.bg_rect = d.get("bg_rect", []) if typeof(d.get("bg_rect")) == TYPE_ARRAY and (d.bg_rect as Array).size() == 4 else []
 	for k in d.get("heights", {}):
 		s.heights[str(k)] = int(d.heights[k])
 	s.light = str(d.get("light", "bright"))

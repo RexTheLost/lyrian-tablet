@@ -115,7 +115,7 @@ func _init(cur := "") -> void:
 	add_child(row)
 	var imp := Button.new()
 	imp.text = "Import .glb…"
-	imp.tooltip_text = "Your own mini: a .glb or .gltf (up to 10 MB). Online it's sent to the other players."
+	imp.tooltip_text = "Your own mini: a .glb or .gltf (up to 10 MB). Online it's sent to the other players. Leave any base off the model: the table gives it one, and a fallen mini without a death animation tips over, base and all."
 	imp.pressed.connect(_import_dialog)
 	row.add_child(imp)
 	var fp := Button.new()
@@ -184,6 +184,9 @@ func _fill() -> void:
 	elif list.item_count > 0:
 		list.select(0)
 		_show(str(list.get_item_metadata(0)))
+	else:
+		_show("")      # nothing matches: no old preview left standing
+		label.text = "No minis match that search."
 
 
 func _show(id: String) -> void:

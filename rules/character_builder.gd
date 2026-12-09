@@ -91,12 +91,67 @@ static func skills_in(text: String) -> Array:
 		return RulesConst.SKILLS.keys()
 	var out := []
 	for s in RulesConst.SKILLS:
-		if s.to_lower() in low:
+		if RegEx.create_from_string("\\b%s\\b" % s.to_lower()).search(low):      # whole words: "Art" isn't in "Artifice"
 			out.append(s)
 	# "Expert Knowledge" is the old name of Common Knowledge
 	if "expert knowledge" in low and not out.has("Common Knowledge"):
 		out.append("Common Knowledge")
 	return out
+
+
+## Crafting and gathering skills (not among the 21 main skills): Alchemy, Mining, ...
+static func craft_skill_names() -> Array:
+	return Crafting.CRAFT_TYPES + Crafting.GATHER_SKILLS
+
+
+## What a skill text grants ("You gain +5 skill points in Alchemy. You also gain 5 skill points to
+## spend in Medicine, Magic or Common Knowledge", "You gain +5 skill points in Roguecraft and +5
+## skill points to spend in Athletics, Stealth ...", "You gain 5 points in one of the following: ...").
+## {"fixed": {skill: n}, "points": n to spend, "allowed": [skills for them], "found": any grant read}
+static func skill_grant(text: String) -> Dictionary:
+	var out := {"fixed": {}, "points": 0, "allowed": [], "found": false}
+	var low := text.to_lower().replace("expert knowledge", "common knowledge")
+	var all := RulesConst.SKILLS.keys() + craft_skill_names()
+	var re := RegEx.create_from_string("\\+?(\\d+) (?:skill )?points? (?:in|to spend (?:in|on)|on)\\b|\\+(\\d+) to (?=[a-z])")
+	var hits := re.search_all(low)
+	for i in hits.size():
+		var m: RegExMatch = hits[i]
+		var stop := hits[i + 1].get_start() if i + 1 < hits.size() else low.length()
+		var rest := low.substr(m.get_end(), stop - m.get_end())
+		var dot := rest.find(". ")
+		if dot >= 0:
+			rest = rest.substr(0, dot)
+		var named := []
+		for s in all:
+			if RegEx.create_from_string("\\b%s\\b" % s.to_lower()).search(rest):
+				named.append(s)
+		if named.is_empty():
+			continue
+		var n := int(m.get_string(1) + m.get_string(2))
+		out.found = true
+		if named.size() == 1 and not "one of the following" in rest:
+			out.fixed[named[0]] = int(out.fixed.get(named[0], 0)) + n
+		else:
+			out.points += n
+			for s in named:
+				if not out.allowed.has(s):
+					out.allowed.append(s)
+	return out
+
+
+## A class's Skills step grant (its "skills" text).
+static func class_skill_grant(cd: Dictionary) -> Dictionary:
+	var g := skill_grant(text_of(cd, "skills"))
+	if not g.found:      # unreadable text: the old reading, 5 points in the skills it names
+		g.points = 5
+		g.allowed = skills_in(text_of(cd, "skills"))
+	return g
+
+
+## A class's key ability's skill grant (Rogue's Journey: +5 Roguecraft and +5 to spend ...).
+func key_skill_grant(cd: Dictionary) -> Dictionary:
+	var ka := rd.by_index(str(cd.get("keyAbility", "")))
+	return skill_grant(ability_text(ka)) if not ka.is_empty() else {"fixed": {}, "points": 0, "allowed": [], "found": false}
 
 
 static func leading_int(v) -> int:
@@ -330,8 +385,7 @@ func free_skill_points_spent() -> int:
 
 ## Skill points a class's Skills step gives ("You gain +5 skill points in ...").
 static func class_skill_points(cd: Dictionary) -> int:
-	var m := RegEx.create_from_string("\\+(\\d+) skill").search(text_of(cd, "skills"))
-	return int(m.get_string(1)) if m else 5
+	return int(class_skill_grant(cd).points)      # the fixed "+5 in Alchemy" part isn't spent by hand
 
 
 func class_skill_points_spent(c: Dictionary) -> int:
@@ -612,7 +666,7 @@ func set_class_steps(id: String, steps: int) -> void:
 		classes = classes.filter(func(c): return c.id != id)
 		return
 	if e.is_empty():
-		e = {"id": id, "steps": 0, "req_ok": false, "skills": {}, "expertises": {},
+		e = {"id": id, "steps": 0, "req_ok": false, "skills": {}, "key_skills": {}, "expertises": {},
 			"heart": "", "soul": ""}
 		classes.append(e)
 	e.steps = clampi(steps, 1, 8)
@@ -913,7 +967,10 @@ func bt_effects(id: String) -> Dictionary:
 ## traits): Fighter's Journey "+5 HP", Expanded Circuits "+2 maximum mana", Stoneskin "+1 guard and
 ## +4 block, but also -2 evasion". Abilities paid with AP / RP / mana are switched on, not counted.
 static func passive_bonuses(rules: RulesData, ability_ids: Array) -> Dictionary:
-	var tot := {"hp": 0, "mana": 0, "guard": 0, "block": 0, "evasion": 0}
+	var tot := {"hp": 0, "mana": 0, "guard": 0, "block": 0, "evasion": 0, "initiative": 0}
+	# Gunslinger's Agility: "You gain +1 Gunslinger bonus to Initiative." (only the owner's own
+	# bonus: Tailwind / Stratagem give initiative to allies in play and are handled there)
+	var re_init := RegEx.create_from_string("(?i)\\byou gain \\+(\\d+) (?:[a-z']+ )?bonus to initiative")
 	var re_hp := RegEx.create_from_string("(?i)\\+(\\d+) (?:max(?:imum)? )?hp\\b|max(?:imum)? hp (?:is increased|increases) by (\\d+)")
 	var re_mana := RegEx.create_from_string("(?i)\\+(\\d+) max(?:imum)? mana|max(?:imum)? mana (?:is increased|increases) by (\\d+)")
 	var re_gb := RegEx.create_from_string("(?i)grants \\+(\\d+) guard and \\+(\\d+) block(?:, but also -(\\d+) evasion)?")
@@ -932,12 +989,28 @@ static func passive_bonuses(rules: RulesData, ability_ids: Array) -> Dictionary:
 			tot.hp += int(m.get_string(1) + m.get_string(2))
 		for m in re_mana.search_all(t):
 			tot.mana += int(m.get_string(1) + m.get_string(2))
+		for m in re_init.search_all(t):
+			tot.initiative += int(m.get_string(1))
 		for m in re_gb.search_all(t):
 			tot.guard += int(m.get_string(1))
 			tot.block += int(m.get_string(2))
 			if m.get_string(3) != "":
 				tot.evasion -= int(m.get_string(3))
 	return tot
+
+
+## Always-on speed from owned abilities (Fast Runner: "Your base movement speed is 25ft instead of
+## 20ft"), from the effects table. In ch.speed() since v3 sheets, so labels and play agree.
+func passive_speed() -> int:
+	var table := Abilities.effects_table()
+	var s := 0
+	for idx in abilities():
+		var e := rd.by_index(str(idx))
+		if e.has("associatedAbility"):
+			e = rd.by_index(str(e.associatedAbility))
+		var sp: Dictionary = table.get(str(e.get("trueAbilityId", "")), {})
+		s += int((sp.get("stats", {}) as Dictionary).get("speed", 0))
+	return s
 
 
 ## Sum of all taken breakthroughs' numeric effects.
@@ -1197,9 +1270,16 @@ func class_errors() -> Array[String]:
 				e.append("%s: requirement not met (needs %s). Your GM can allow it." % [cd.name, st.why])
 			elif st.status == "gm":
 				e.append("%s: your GM must confirm its requirement (%s)." % [cd.name, st.why])
+		var kg := key_skill_grant(cd)
+		if c.steps >= 1 and int(kg.points) > 0:
+			var ks := 0
+			for s in c.get("key_skills", {}):
+				ks += int(c.key_skills[s])
+			if ks != int(kg.points):
+				e.append("%s: spend the key ability's %d skill points (%d spent)." % [cd.name, kg.points, ks])
 		if c.steps >= 3:
 			var cap := class_skill_points(cd)
-			if class_skill_points_spent(c) != cap:
+			if cap > 0 and class_skill_points_spent(c) != cap:
 				e.append("%s: spend all %d class skill points (%d spent)." % [cd.name, cap,
 					class_skill_points_spent(c)])
 		if c.steps >= 5 and c.heart == "":
@@ -1347,11 +1427,14 @@ func build() -> Character:
 		for k in ["main", "sub"]:
 			if str(bc.get(k, "")) != "":
 				bonus[bc[k]] = int(bonus.get(bc[k], 0)) + 1
+	if has_true_ability("tiny-pixie"):      # "Your Toughness is reduced by 2 and your Agility is increased by 2"
+		bonus["agility"] = int(bonus.get("agility", 0)) + 2      # in the stats themselves: HP, Guard, Block,
+		bonus["toughness"] = int(bonus.get("toughness", 0)) - 2  # RP, Initiative and Evasion all follow
 	ch.stat_bonus = bonus
 	var tot := bt_totals()
 	var pas := passive_bonuses(rd, abilities())
-	ch.extra = {"mana": tot.mana + pas.mana, "initiative": tot.initiative, "speed": tot.speed,
-		"hp": pas.hp, "guard": pas.guard, "block": pas.block, "evasion": pas.evasion, "v": 2}
+	ch.extra = {"mana": tot.mana + pas.mana, "initiative": tot.initiative + pas.initiative, "speed": tot.speed + passive_speed(),
+		"hp": pas.hp, "guard": pas.guard, "block": pas.block, "evasion": pas.evasion, "v": 3}
 	var skills := free_skills.duplicate()
 	for i in breakthroughs.size():   # Skill Training / Universal Training points
 		var bc: Dictionary = bt_choice(i)
@@ -1372,8 +1455,21 @@ func build() -> Character:
 			else:
 				exps[k] = bce[k].duplicate()
 	for c in classes:
+		var cd := class_data(c.id)
+		if int(c.steps) >= 1:      # key ability: its fixed skills and the points you spent
+			var kg := key_skill_grant(cd)
+			for s in kg.fixed:
+				skills[s] = int(skills.get(s, 0)) + int(kg.fixed[s])
+			for s in c.get("key_skills", {}):
+				if kg.allowed.has(s):
+					skills[s] = int(skills.get(s, 0)) + int(c.key_skills[s])
+		var cg := class_skill_grant(cd)
+		if int(c.steps) >= 3:      # Skills step: "+5 skill points in Alchemy" is given outright
+			for s in cg.fixed:
+				skills[s] = int(skills.get(s, 0)) + int(cg.fixed[s])
 		for s in c.get("skills", {}):
-			skills[s] = int(skills.get(s, 0)) + int(c.skills[s])
+			if cg.allowed.has(s):
+				skills[s] = int(skills.get(s, 0)) + int(c.skills[s])
 		for k in c.get("expertises", {}):
 			var e: Dictionary = c.expertises[k]
 			if exps.has(k):
@@ -1400,7 +1496,11 @@ func build() -> Character:
 			ch.armor_penalty = {"initiative": int(ch.armor_penalty.get("initiative", 0)) + a.init,
 				"evasion": int(ch.armor_penalty.get("evasion", 0)) + a.evasion + (1 if unskilled else 0)}
 		elif Proficiency.is_greatshield(nm):
+			# "+1 Shield bonus to your guard ... When taking the Block action, this Shield bonus is
+			# increased to 8": +1 always, +7 more while Blocking (one less of each when unskilled)
 			ch.guard_bonus = 0 if unskilled else 1
+			ch.has_shield = true
+			ch.shield_block = 7
 			ch.armor_penalty = {"initiative": int(ch.armor_penalty.get("initiative", 0)) + 1,
 				"evasion": int(ch.armor_penalty.get("evasion", 0)) + 2 + (1 if unskilled else 0)}
 		elif nm.to_lower().begins_with("shield"):
@@ -1477,6 +1577,10 @@ static func from_dict(src: Dictionary, rules: RulesData = null) -> CharacterBuil
 		c.steps = int(c.steps)
 		for k in c.get("skills", {}):
 			c.skills[k] = int(c.skills[k])
+		if not c.has("key_skills") or typeof(c.key_skills) != TYPE_DICTIONARY:
+			c["key_skills"] = {}
+		for k in c.key_skills:
+			c.key_skills[k] = int(c.key_skills[k])
 		for k in c.get("expertises", {}):
 			c.expertises[k].points = int(c.expertises[k].points)
 	for k in ["exp", "ip", "clim"]:

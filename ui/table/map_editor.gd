@@ -612,6 +612,8 @@ func _select(kind: String, value) -> void:
 		wall_look = int(value)
 	if kind == "terrain":
 		tb.paint_terrain = int(value)
+		if tb.paint_opt and tb.paint_opt.get_item_index(int(value)) >= 0:
+			tb.paint_opt.select(tb.paint_opt.get_item_index(int(value)))      # the top dropdown follows
 	elif kind == "fog":
 		tb.paint_terrain = BattleMap.NAMES.size() + (0 if str(value) == "hide" else 1)
 	refresh()

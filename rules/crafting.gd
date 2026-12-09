@@ -268,8 +268,9 @@ static func gather_action(s: Dictionary, action: String, dice: Dice, into := "np
 			line = "Lucky Strike: -10 NP, %d + %d + 10 into LP" % [r2, bonus]
 		"novice":
 			var r3 := maxi(_die(s, dice), _die(s, dice))
-			s[into] = int(s[into]) + r3
-			line = "Novice's Perseverance: %d into %s" % [r3, into.to_upper()]
+			var fb := int(s.focus)      # "He picks the 3 (+5 from IF) into LP": Iron Focus still adds
+			s[into] = int(s[into]) + r3 + fb
+			line = "Novice's Perseverance: %d%s into %s" % [r3 + fb, (" (%d +%d Iron Focus)" % [r3, fb]) if fb > 0 else "", into.to_upper()]
 		"basics":
 			var moved := mini(60, int(s.lp))
 			s.lp = int(s.lp) - moved

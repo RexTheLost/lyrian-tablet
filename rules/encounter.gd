@@ -160,6 +160,12 @@ static func adjust_sheet(data: RulesData, d: Dictionary, exp: int, ip: int, clim
 		for k in Character.CAMPAIGN_KEYS:      # the rebuild doesn't know the campaign state: keep it
 			if d.has(k):
 				out[k] = d[k]
+		out["complete"] = b.is_complete()
+		# crafting / gathering skills the Creator's choices don't hold (an older or hand-made file)
+		var old_sk: Dictionary = d.get("skills", {}) if typeof(d.get("skills")) == TYPE_DICTIONARY else {}
+		for s in old_sk:
+			if not s in RulesConst.SKILLS and int(old_sk[s]) > int(out.skills.get(s, 0)):
+				out.skills[s] = int(old_sk[s])
 	else:
 		out = d
 		out.exp_unspent = int(d.get("exp_unspent", 0)) + exp

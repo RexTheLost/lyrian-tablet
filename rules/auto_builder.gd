@@ -202,6 +202,15 @@ func _classes() -> void:
 			b.set_class_steps(id, s)
 			e = b.class_entry(id)
 			e.req_ok = true
+			if s >= 1 and (e.get("key_skills", {}) as Dictionary).is_empty():
+				var kg := b.key_skill_grant(b.class_data(id))
+				if int(kg.points) > 0:
+					e["key_skills"] = {}
+					var pref: Array = role.skills.filter(func(x): return kg.allowed.has(x))
+					for x in kg.allowed:
+						if not pref.has(x):
+							pref.append(x)
+					_spread(e.key_skills, pref, int(kg.points), 5)
 			if s >= 3 and e.skills.is_empty():
 				_class_skills(id, e)
 			if s >= 5 and str(e.heart) == "":
@@ -227,7 +236,9 @@ func _best_stat(opts: Array) -> String:
 func _class_skills(id: String, e: Dictionary) -> void:
 	var cd := b.class_data(id)
 	var cap := CharacterBuilder.class_skill_points(cd)
-	var allowed := CharacterBuilder.skills_in(CharacterBuilder.text_of(cd, "skills"))
+	var allowed: Array = CharacterBuilder.class_skill_grant(cd).allowed
+	if cap <= 0:
+		return
 	if allowed.is_empty():
 		allowed = role.skills.duplicate()
 	var pref: Array = role.skills.filter(func(s): return allowed.has(s))

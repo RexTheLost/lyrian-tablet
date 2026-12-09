@@ -145,6 +145,9 @@ func _ready() -> void:
 	small.add_child(quit)
 	update_box = VBoxContainer.new()
 	v.add_child(update_box)
+	if AppLog.crashed_last_time and not _crash_noted:
+		_crash_noted = true
+		_menu_note("Lyrian Tablet closed unexpectedly last time. Its log was kept (logs/last-crash.log next to the program); if you send a bug report, the end of it goes along.")
 	# keyboard / controller: D-pad or stick moves between buttons, A presses
 	first.grab_focus()
 	var hint := Label.new()
@@ -174,6 +177,9 @@ func open_picture_maker() -> PictureMiniPanel:
 		_menu_note("Saved to My minis. Pick it for a token in the table or the character creator."))
 	panel.closed.connect(func(): shade.queue_free())
 	return panel
+
+
+static var _crash_noted := false      # the crash note shows once per run
 
 
 func _menu_note(text: String) -> void:

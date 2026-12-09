@@ -64,8 +64,9 @@ var ate := true               # ate today (40 food units or a ration)
 var hungry_days := 0          # (Ruminant Metabolism: the first day without food is free)
 var armory := {}              # Dimensional Armory: itemId -> count (no burden)
 var soulmate := ""            # Soulmate (Lifesense, Faithful Shield): their name
+var crafted: Array = []       # crafts with their mods [{item, name, mods}] (alchemy cores, stock flavours)
 const CAMPAIGN_KEYS := ["mini", "injuries", "materials", "temp_hp", "temp_mana", "class_credits", "animals", "staffs", "attachments", "ryujin", "talismans", "procurement",
-	"respec_credits", "genes", "glove", "farm", "food_bonus", "starvation", "ate", "hungry_days", "armory", "soulmate"]
+	"respec_credits", "genes", "glove", "farm", "food_bonus", "starvation", "ate", "hungry_days", "armory", "soulmate", "crafted"]
 
 
 func stat(n: String) -> int:
@@ -160,7 +161,7 @@ func creation_errors() -> Array[String]:
 			RulesConst.SUB_ARRAY):
 		errs.append("sub stats must use the array 5, 4, 3, 2, 1")
 	for s in skills:
-		if not RulesConst.SKILLS.has(s):
+		if not RulesConst.SKILLS.has(s) and not CharacterBuilder.craft_skill_names().has(s):      # Alchemy, Mining... count too
 			errs.append("unknown skill: %s" % s)
 		if int(skills[s]) > skill_cap():
 			errs.append("%s is over the skill cap" % s)
@@ -185,7 +186,7 @@ func to_dict() -> Dictionary:
 		"size": size, "burden_limit": burden_limit, "extra": extra,
 		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits, "animals": animals, "staffs": staffs, "attachments": attachments, "ryujin": ryujin, "talismans": talismans, "procurement": procurement,
 		"respec_credits": respec_credits, "genes": genes, "glove": glove, "farm": farm, "food_bonus": food_bonus, "starvation": starvation,
-		"ate": ate, "hungry_days": hungry_days, "armory": armory, "soulmate": soulmate, "mini": mini}
+		"ate": ate, "hungry_days": hungry_days, "armory": armory, "soulmate": soulmate, "crafted": crafted, "mini": mini}
 
 
 static func from_dict(d: Dictionary) -> Character:

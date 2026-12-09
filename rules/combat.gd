@@ -161,6 +161,8 @@ func profile(t: Dictionary) -> Dictionary:
 				p.dodge = int(p.get("dodge", 0)) + sb
 	if has_cond(t, "rp_max_up"):
 		p.max_rp = int(p.get("max_rp", 0)) + cond_value(t, "rp_max_up")     # Bear Elixir
+	if injured(t, "Muscle Injury"):
+		p.max_rp = maxi(0, int(p.get("max_rp", 0)) - 2)      # "You have 2 less RP."
 	if in_cat_form(t):
 		# Cat Form: "reducing your Guard to 0 but increasing your Evasion by +3 and Dodge by +6"
 		p.guard = 0
@@ -580,13 +582,18 @@ static func hostile(a: Dictionary, b: Dictionary) -> bool:
 
 func speed_of(t: Dictionary) -> int:
 	var s := int(t.get("speed", profile(t).get("speed", 20)))
-	if t.has("speed") and characters.has(int(t.id)):
-		s += int(profile(t).get("speed_bonus", 0))    # passive speed (Fast Runner)
+	if characters.has(int(t.id)) and str(t.get("kind", "")) == "pc":
+		var ch: Character = characters[int(t.id)]
+		s = ch.speed()      # the sheet as it is now (a level-up changes it; the token's copy is from when it joined)
+		if int(ch.extra.get("v", 0)) < 3:
+			s += int(profile(t).get("speed_bonus", 0))    # passive speed (Fast Runner) - older sheets; v3 has it in ch.speed()
 	var m := state.mount_of(t)
 	if not m.is_empty():
 		s = Mounts.speed_of(m)      # riding: the mount's speed, with your AP
 	elif t.has("staff"):
 		s = Airships.HOVER_SPEED if str(t.staff.get("mode", "aerial")) == "hover" else int(t.staff.get("speed", 20))
+	if m.is_empty() and not t.has("staff"):      # on foot: "movement speed is reduced by 10" / "by 5"
+		s = maxi(0, s - (10 if injured(t, "Leg Injury") else 0) - (5 if injured(t, "Foot Injury") else 0))
 	if t.has("grabbing"):
 		s /= 2      # Grab Ally: half speed while holding a downed ally
 	if (flag(t, "disengage") or has_cond(t, "feinted_by_me")) and has_flag(t, "scurry"):
@@ -665,9 +672,12 @@ func until_text(u: Dictionary) -> String:
 	return " until the %s of %s's %sturn" % [u.when, who, "next " if nxt else ""]
 
 
-func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := -1) -> Array[String]:
+func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := -1, replace := false) -> Array[String]:
 	var lines: Array[String] = []
 	var c: Dictionary = t.get("conditions", {})
+	if not replace and c.has(n) and absi(int(c[n].get("value", 0))) > absi(value) and not STACKING_CONDS.has(n):
+		lines.append("   %s keeps the stronger %s." % [t.name, cond_label(n, int(c[n].value))])
+		return lines      # a weaker copy doesn't replace a stronger one (Burning 3 then Burning 1 stays 3)
 	for tc in DamageTypes.TYPE_IMMUNE:
 		if c.has(tc) and n in DamageTypes.TYPE_IMMUNE[tc]:
 			lines.append("   %s is immune to %s (%s)." % [t.name, n.capitalize(), cond_label(tc, 0)])
@@ -1757,6 +1767,10 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 		var b := cond_value(t, "burning")
 		lines.append("   %s burns for %d." % [t.name, b])
 		lines.append_array(apply_damage(t, b, true))
+	if injured(t, "Laceration Injury") and alive(t) and t.has("ap") and int(t.ap) <= 0:
+		var ld := int(dice.roll(1, 6).total)      # "If you use all of your available AP in a turn you immediately receive 1d6 true damage"
+		lines.append("   %s's Laceration Injury opens: %d true damage." % [t.name, ld])
+		lines.append_array(apply_damage(t, ld, true))
 	lines.append_array(_tick(int(t.id), "end"))
 	if t.has("foretell_turns"):
 		t.foretell_turns = int(t.foretell_turns) - 1     # Foretell: "until the end of your next turn"
@@ -2244,7 +2258,26 @@ func cover_between(att: Dictionary, def: Dictionary) -> String:
 				best = "high"
 			elif best == "none":
 				best = "low"
+		if by_def and best == "none" and _grazes_wall(p, c, def_cells):
+			best = "low"      # "peeking around the corner" (rulebook: low cover)
 	return best
+
+
+## The shot passes right by the corner of a wall standing next to the defender.
+func _grazes_wall(p: Vector2, c: Vector2i, def_cells: Array) -> bool:
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var n := c + Vector2i(dx, dy)
+			if not state.map.in_bounds(n):
+				continue      # the map's edge isn't a wall to hide behind
+			var tt := state.map.terrain(n)
+			if (tt != BattleMap.T.WALL and tt != BattleMap.T.DOOR) or not _touches(n, def_cells):
+				continue
+			var ex := maxf(maxf(n.x - p.x, 0.0), p.x - (n.x + 1))
+			var ey := maxf(maxf(n.y - p.y, 0.0), p.y - (n.y + 1))
+			if ex * ex + ey * ey < 0.3 * 0.3:
+				return true
+	return false
 
 
 static func _touches(c: Vector2i, cells: Array) -> bool:
@@ -4118,9 +4151,25 @@ func finish_conclusion() -> Array[String]:
 				t.name, int(t.downed_count), "" if int(t.downed_count) == 1 else "s", r.total, inj,
 				INJURY_TEXT[inj]])
 	for t in state.tokens:
+		if t.has("sync_temp"):
+			# Spiritual Sync: "Any Temporary HP from this ability remaining after the encounter conclusion
+			# phase is turned back into mana at a ratio of 8 Temporary HP to 1 mana."
+			var back := mini(int(t.get("temp_hp", 0)), int(t.sync_temp)) / 8
+			if back > 0 and t.has("mana"):
+				var mx := int(profile(t).get("max_mana", int(t.mana) + back))
+				t.mana = mini(mx, int(t.mana) + back)
+				lines.append("[b]%s[/b]: Spiritual Sync turns leftover temporary HP into %d mana (%d)." % [t.name, back, int(t.mana)])
+			t.erase("sync_temp")
+		var kept := {}      # conditions the GM set "until removed" outlast the encounter
+		var cs: Dictionary = t.get("conditions", {})
+		for n in cs:
+			if bool(cs[n].get("keep", false)):
+				kept[n] = cs[n]
 		for k in RUNTIME_KEYS:
 			if k != "prone":
 				t.erase(k)
+		if not kept.is_empty():
+			t.conditions = kept
 	state.combat = {}
 	lines.append("[b]Combat over.[/b]")
 	return lines

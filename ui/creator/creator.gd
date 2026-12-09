@@ -42,6 +42,7 @@ var levelup_sheet := {}            # the sheet as it was when opened
 var levelup_allow_new := false     # new classes allowed (during an interlude)
 var levelup_done: Callable         # called with the new sheet, or {} for Cancel
 var keep := {}                     # campaign state of a loaded sheet (injuries, materials...)
+var file_path := ""                # the file this character was opened from / last saved to
 var menu_btn_ref: Button
 
 
@@ -132,6 +133,8 @@ func _build_shell() -> void:
 	new_btn.add_theme_constant_override("icon_max_width", 20)
 	new_btn.pressed.connect(func():
 		b = CharacterBuilder.new(b.rd)
+		keep = {}
+		file_path = ""
 		selected_class = ""
 		_show_step(0))
 	side.add_child(new_btn)
@@ -1053,11 +1056,18 @@ func _class_detail(box: VBoxContainer, cd: Dictionary) -> void:
 			_:
 				if str(cd.get(key, "")) != "":
 					v.add_child(_rich(_ability_text(cd[key]), 14))
+				if key == "keyAbility" and i < steps:
+					_key_skill_editor(v, cd, e)
 
 
 func _class_skill_editor(v: VBoxContainer, cd: Dictionary, e: Dictionary) -> void:
-	var allowed := CharacterBuilder.skills_in(_tx(cd, "skills"))
-	var total := CharacterBuilder.class_skill_points(cd)
+	var grant := CharacterBuilder.class_skill_grant(cd)
+	for s in grant.fixed:
+		v.add_child(_label("+%d %s (given)" % [grant.fixed[s], s], 14, C_OK))
+	var allowed: Array = grant.allowed
+	var total: int = grant.points
+	if total <= 0:
+		return
 	v.add_child(_label("Spend %d points (an expertise point counts as 2):" % total, 14, C_ACCENT))
 	var grid := GridContainer.new()
 	grid.columns = 6
@@ -1073,6 +1083,31 @@ func _class_skill_editor(v: VBoxContainer, cd: Dictionary, e: Dictionary) -> voi
 			_refresh())
 		grid.add_child(sp)
 	_expertise_editor(v, e.expertises, allowed)
+
+
+## The key ability's skill points (Ranger's Journey: "5 points in one of the following ...").
+func _key_skill_editor(v: VBoxContainer, cd: Dictionary, e: Dictionary) -> void:
+	var g := b.key_skill_grant(cd)
+	for s in g.fixed:
+		v.add_child(_label("+%d %s (given)" % [g.fixed[s], s], 14, C_OK))
+	if int(g.points) <= 0:
+		return
+	if not e.has("key_skills"):
+		e["key_skills"] = {}
+	v.add_child(_label("Spend %d skill points:" % int(g.points), 14, C_ACCENT))
+	var grid := GridContainer.new()
+	grid.columns = 6
+	v.add_child(grid)
+	for s in g.allowed:
+		grid.add_child(_label(s, 14))
+		var sp := _spin(int(e.key_skills.get(s, 0)), 0, int(g.points))
+		sp.value_changed.connect(func(val):
+			if int(val) == 0:
+				e.key_skills.erase(s)
+			else:
+				e.key_skills[s] = int(val)
+			_refresh())
+		grid.add_child(sp)
 
 
 func _expertise_editor(v: VBoxContainer, exps: Dictionary, allowed: Array) -> void:
@@ -1163,7 +1198,10 @@ func _step_proficiencies() -> void:
 			c.add_child(_rich("[b]Grants:[/b] " + ", ".join(g.fixed)))
 		for i in g.picks.size():
 			var p: Dictionary = g.picks[i]
-			var chosen: Array = b.prof_choice(g.key, i).duplicate()
+			var stored: Array = b.prof_choice(g.key, i)
+			var chosen: Array = stored.filter(func(n): return p.options.has(n))
+			if chosen.size() != stored.size():
+				b.set_prof_choice(g.key, i, chosen.duplicate())      # a name this pick can't hold (an older or edited file) is dropped
 			var want := int(p.count)
 			c.add_child(_rich("[b]Choose %d[/b] %s  [color=#%s](%d chosen)[/color]" % [want,
 				p.label if p.label != "choice" else "of these", (C_OK if chosen.size() == want else C_BAD).to_html(false), chosen.size()]))
@@ -1585,7 +1623,7 @@ func _save() -> void:
 		error_label.text = "[color=#%s]Give your character a name first.[/color]" % C_BAD.to_html(false)
 		return
 	DirAccess.make_dir_recursive_absolute(save_dir())
-	var path := save_dir().path_join(_slug(b.name) + ".json")
+	var path := save_path_for(b.name)
 	var data := b.build().to_dict()
 	data.merge(keep, true)      # campaign state (injuries, materials...) isn't the creator's to drop
 	data["complete"] = b.is_complete()
@@ -1593,8 +1631,25 @@ func _save() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data, "\t"))
 	f.close()
+	file_path = path
 	status_msg = "Saved %s%s → %s" % [b.name, "" if b.is_complete() else " (draft)", path]
-	_refresh()
+	_rebuild()      # the Review "still to do" box is rebuilt too (a name typed just now)
+
+
+## Where a save goes: the file it came from if the name still matches it, else <name>.json, or
+## <name>-2.json ... when that file holds another character (never overwrite someone else).
+func save_path_for(nm: String) -> String:
+	var base := _slug(nm)
+	if file_path != "":
+		var own := file_path.get_file().get_basename()
+		if own == base or (own.begins_with(base + "-") and own.trim_prefix(base + "-").is_valid_int()):
+			return file_path
+	var path := save_dir().path_join(base + ".json")
+	var n := 2
+	while FileAccess.file_exists(path):
+		path = save_dir().path_join("%s-%d.json" % [base, n])
+		n += 1
+	return path
 
 
 func load_file(path: String) -> void:
@@ -1608,6 +1663,7 @@ func load_file(path: String) -> void:
 	for k in Character.CAMPAIGN_KEYS:
 		if d.has(k):
 			keep[k] = d[k]
+	file_path = path
 	selected_class = ""
 	status_msg = "Opened %s." % b.name
 	_show_step(STEPS.size() - 1)

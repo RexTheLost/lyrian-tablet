@@ -1101,7 +1101,7 @@ func _rebuild_map() -> void:
 			var tc: Color = TERRAIN_COLORS[tt]
 			if tt == BattleMap.T.WATER:
 				tc = tc.darkened(clampf((m.depth_at(Vector2i(x, y)) - BattleMap.DEFAULT_DEPTH) / 80.0, 0.0, 0.55))   # deeper = darker
-			tc.a = 0.0 if tt == BattleMap.T.FLOOR else 1.0   # the map image shows through plain floor
+			tc.a = 0.0 if tt == BattleMap.T.FLOOR else (0.6 if tt == BattleMap.T.DIFFICULT else 1.0)   # the map image shows through plain floor; 0.6 = striped
 			img.set_pixel(x, y, tc)
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(m.width, m.height)
@@ -1127,6 +1127,8 @@ func _rebuild_map() -> void:
 	mat.set_shader_parameter("has_bg", bgt != null)
 	if bgt != null:
 		mat.set_shader_parameter("bg_tex", bgt)
+		var r: Array = state.bg_rect if state.bg_rect.size() == 4 else [0, 0, m.width, m.height]
+		mat.set_shader_parameter("bg_rect", Vector4(float(r[0]), float(r[1]), maxf(0.1, float(r[2])), maxf(0.1, float(r[3]))))
 	floor_mesh.material_override = mat
 
 	for n in block_meshes:
@@ -2150,8 +2152,8 @@ func _select(id: int) -> void:
 
 
 func _token_speed(t: Dictionary) -> int:
-	if not state.mount_of(t).is_empty() or t.has("staff"):
-		return cmb().speed_of(t)      # riding a mount / flying a staff
+	if not state.mount_of(t).is_empty() or t.has("staff") or characters.has(int(t.id)):
+		return cmb().speed_of(t)      # riding a mount / flying a staff; a character: its sheet, passives, injuries
 	return int(t.get("speed", 20))
 
 
@@ -3099,9 +3101,14 @@ func _show_info() -> void:
 func _stat_text(t: Dictionary) -> String:
 	if t.kind == "pc" and characters.has(int(t.id)):
 		var ch: Character = characters[int(t.id)]
-		return "Mana [b]%d[/b]  AP [b]%d[/b]  RP [b]%d[/b]\nEvasion [b]%d[/b]  Dodge [b]%d[/b]\nGuard [b]%d[/b]  Block [b]%d[/b]\nPotency [b]%d[/b]  Save [b]+%d[/b]\nInitiative [b]%+d[/b]  Speed [b]%d ft[/b]  Size [b]%s[/b]" % [
-			ch.max_mana(), ch.max_ap(), ch.max_rp(), ch.evasion(), ch.evasion() + 13, ch.guard(),
-			ch.block_guard(), ch.potency(), ch.save_bonus(), ch.initiative(), ch.speed(), ch.size]
+		# live numbers (conditions, passives, injuries): what the rules use right now
+		var c := cmb()
+		var p := c.profile(t)
+		var mx := int(p.get("max_mana", ch.max_mana()))
+		return "Mana [b]%d[/b] / %d  AP [b]%d[/b]  RP [b]%d[/b]\nEvasion [b]%d[/b]  Dodge [b]%d[/b]\nGuard [b]%d[/b]  Block [b]%d[/b]\nPotency [b]%d[/b]  Save [b]+%d[/b]\nInitiative [b]%+d[/b]  Speed [b]%d ft[/b]  Size [b]%s[/b]" % [
+			int(t.get("mana", mx)), mx, int(p.get("max_ap", ch.max_ap())), int(p.get("max_rp", ch.max_rp())),
+			c.evasion_of(t), c.dodge_of(t), c.guard_of(t), c.block_of(t), ch.potency(), ch.save_bonus(),
+			int(p.get("init_bonus", ch.initiative())), c.speed_of(t), ch.size]
 	if t.kind == "monster":
 		var m: Dictionary = t.get("custom", {})
 		if m.is_empty():
@@ -3352,12 +3359,19 @@ func add_character_file(path: String) -> Dictionary:
 		return {}
 	UserMinis.adopt(d)          # a mini made in the Sheet Maker / on another PC travels in the file
 	d.erase("mini_file")
+	if typeof(d.get("creation")) == TYPE_DICTIONARY and not (d.creation as Dictionary).is_empty() and str(d.get("name", "")) == "":
+		var built := CharacterBuilder.from_dict(d.creation, rd).build().to_dict()     # only the Creator's choices: build it
+		built.merge(d, true)
+		d = built
 	var ch := Character.from_dict(d)
+	if ch.name.strip_edges() == "":
+		_log("[color=#%s]That file has no character in it (no name): %s[/color]" % [C_BAD.to_html(false), path.get_file()])
+		return {}
 	var n := BattleMap.size_cells(ch.size)
 	var cell := state.free_cell_near(Vector2i(3, state.map.height / 2), n)
 	var t := state.add_token({"name": ch.name, "kind": "pc", "side": "party", "cell": [cell.x, cell.y],
 		"size": ch.size, "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "character": path,
-		"injuries": ch.injuries.duplicate()})
+		"sheet": d, "injuries": ch.injuries.duplicate()})      # the sheet rides along: the table still works if the file moves
 	characters[int(t.id)] = ch
 	if Session.campaign and not is_client():
 		Session.campaign.keep_sheet(Campaign.char_key(d, ""), d, "")
@@ -3417,6 +3431,7 @@ func _add_character_dialog() -> void:
 	fd.current_dir = dir
 	fd.filters = PackedStringArray(["*.json ; Character"])
 	fd.size = Vector2i(800, 500)
+	UiTheme.style_window(fd)
 	fd.file_selected.connect(func(p): add_character_file(p); fd.queue_free())
 	fd.canceled.connect(fd.queue_free)
 	add_child(fd)
@@ -3428,6 +3443,7 @@ func _add_monster_dialog() -> void:
 	dlg.title = "Add a monster"
 	dlg.ok_button_text = "Add"
 	dlg.size = Vector2i(520, 160)
+	UiTheme.style_window(dlg)
 	var v := VBoxContainer.new()
 	dlg.add_child(v)
 	var search := LineEdit.new()
@@ -3467,10 +3483,28 @@ static func tables_dir() -> String:
 func save_table(path := "") -> String:
 	DirAccess.make_dir_recursive_absolute(tables_dir())
 	if path == "":
-		path = tables_dir().path_join(state.map.name.to_lower().replace(" ", "-") + ".json")
+		path = table_path_for(state.map.name)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(state.to_dict(), "\t"))
 	f.close()
+	table_path = path
+	return path
+
+
+var table_path := ""      # the file this table was loaded from / last saved to ("" = a new table)
+
+
+## Where Save table writes: this table's own file, else <map name>.json, or <map name>-2.json ...
+## when that name is taken by another table (never overwrite a different table).
+func table_path_for(map_name: String) -> String:
+	if table_path != "":
+		return table_path
+	var base := map_name.to_lower().replace(" ", "-").validate_filename()
+	var path := tables_dir().path_join(base + ".json")
+	var n := 2
+	while FileAccess.file_exists(path):
+		path = tables_dir().path_join("%s-%d.json" % [base, n])
+		n += 1
 	return path
 
 
@@ -3504,10 +3538,15 @@ func set_map_image(path: String) -> bool:
 	var s := 1536.0 / maxf(img.get_width(), img.get_height())
 	if s < 1.0:
 		img.resize(int(img.get_width() * s), int(img.get_height() * s), Image.INTERPOLATE_LANCZOS)
-	img.convert(Image.FORMAT_RGB8)
-	state.bg = Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.85))
+	if img.detect_alpha() != Image.ALPHA_NONE:
+		img.convert(Image.FORMAT_RGBA8)      # see-through parts stay see-through (PNG)
+		state.bg = Marshalls.raw_to_base64(img.save_png_to_buffer())
+	else:
+		img.convert(Image.FORMAT_RGB8)
+		state.bg = Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.85))
+	state.bg_rect = [0, 0, state.map.width, state.map.height]
 	_rebuild_map()
-	_log("Map image set (%dx%d px, stretched over the %dx%d squares)." % [img.get_width(), img.get_height(), state.map.width, state.map.height])
+	_log("Map image set (%dx%d px, stretched over the %dx%d squares; resizing the map later keeps it where it is)." % [img.get_width(), img.get_height(), state.map.width, state.map.height])
 	return true
 
 
@@ -3525,6 +3564,7 @@ func _map_image_dialog() -> void:
 		fd.access = FileDialog.ACCESS_FILESYSTEM
 		fd.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Pictures"])
 		fd.size = Vector2i(800, 500)
+		UiTheme.style_window(fd)
 		fd.file_selected.connect(func(p): set_map_image(p); fd.queue_free())
 		fd.canceled.connect(fd.queue_free)
 		add_child(fd)
@@ -3534,6 +3574,12 @@ func _map_image_dialog() -> void:
 			_close_modal()
 			state.bg = ""
 			_rebuild_map()))
+		var full := [0, 0, state.map.width, state.map.height]
+		if state.bg_rect.size() == 4 and str(state.bg_rect) != str(full):
+			r.add_child(_button("Stretch it over the whole map", func():
+				_close_modal()
+				state.bg_rect = [0, 0, state.map.width, state.map.height]
+				_rebuild_map()))
 	r.add_child(_button("Cancel", _close_modal))
 
 
@@ -3548,6 +3594,7 @@ func load_table(path: String) -> void:
 		_log("[color=#%s]Not a table file.[/color]" % C_BAD.to_html(false))
 		return
 	apply_state_dict(d)
+	table_path = path
 	_log("[color=#%s]Loaded %s.[/color]" % [C_OK.to_html(false), path.get_file()])
 
 
@@ -3571,10 +3618,18 @@ func apply_state_dict(d: Dictionary) -> void:
 func reload_characters() -> void:
 	characters.clear()
 	for t in state.tokens:
-		if t.get("kind", "") == "pc" and t.has("sheet"):
+		if t.get("kind", "") != "pc":
+			continue
+		var path := str(t.get("character", ""))
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if path != "" and FileAccess.file_exists(path) else null
+		if typeof(d) == TYPE_DICTIONARY:
+			characters[int(t.id)] = Character.from_dict(d)       # the file is newest (edited in the Creator)
+		elif typeof(t.get("sheet")) == TYPE_DICTIONARY:
 			characters[int(t.id)] = Character.from_dict(t.sheet)
-		elif t.get("kind", "") == "pc" and FileAccess.file_exists(str(t.get("character", ""))):
-			characters[int(t.id)] = Character.from_dict(JSON.parse_string(FileAccess.get_file_as_string(t.character)))
+			if path != "":
+				_log("[color=#%s]%s: its character file is gone (%s); using the copy saved with the table.[/color]" % [C_BAD.to_html(false), t.name, path])
+		elif path != "":
+			_log("[color=#%s]%s: its character file is missing (%s), so it has no sheet. Add the character again from Tokens > Character.[/color]" % [C_BAD.to_html(false), t.name, path])
 
 
 func _load_table_dialog() -> void:
@@ -3585,6 +3640,7 @@ func _load_table_dialog() -> void:
 	fd.current_dir = tables_dir()
 	fd.filters = PackedStringArray(["*.json ; Table"])
 	fd.size = Vector2i(800, 500)
+	UiTheme.style_window(fd)
 	fd.file_selected.connect(func(p): load_table(p); fd.queue_free())
 	fd.canceled.connect(fd.queue_free)
 	add_child(fd)
@@ -3595,6 +3651,9 @@ func _load_table_dialog() -> void:
 ## ability terrain move with it. Tokens that no longer fit are moved to the nearest free square.
 func resize_map(left: int, right: int, top: int, bottom: int) -> void:
 	var nm := state.map.resized(left, right, top, bottom)
+	if state.bg != "":      # the picture stays on the same squares (it was stretched over the old map)
+		var br: Array = state.bg_rect if state.bg_rect.size() == 4 else [0, 0, state.map.width, state.map.height]
+		state.bg_rect = [float(br[0]) + left, float(br[1]) + top, float(br[2]), float(br[3])]
 	var off := Vector2i(left, top)
 	if editor:
 		editor.clear_history()      # tokens move with a resize: undo can't put them back
@@ -3642,18 +3701,25 @@ func _new_map_dialog() -> void:
 	v.add_child(nm)
 	var row := HBoxContainer.new()
 	v.add_child(row)
+	var lw := Label.new()
+	lw.text = "Width"
+	row.add_child(lw)
 	var w := SpinBox.new()
 	w.min_value = 6
 	w.max_value = BattleMap.MAX_SIZE
 	w.value = 24
-	w.prefix = "Width"
 	row.add_child(w)
+	var lh := Label.new()
+	lh.text = "  Height"
+	row.add_child(lh)
 	var h := SpinBox.new()
 	h.min_value = 6
 	h.max_value = BattleMap.MAX_SIZE
 	h.value = 16
-	h.prefix = "Height"
 	row.add_child(h)
+	var lim := Label.new()
+	lim.text = "Squares, %d to %d each way." % [6, BattleMap.MAX_SIZE]
+	v.add_child(lim)
 	var keep := CheckBox.new()
 	keep.text = "Keep tokens that still fit"
 	keep.button_pressed = true
@@ -3662,18 +3728,24 @@ func _new_map_dialog() -> void:
 		var m := BattleMap.new(int(w.value), int(h.value))
 		m.name = nm.text.strip_edges() if nm.text.strip_edges() != "" else "New map"
 		state.map = m
+		table_path = ""      # a new map is a new table: Save table won't write over the old one
+		var before := state.tokens.size()
 		if keep.button_pressed:
 			state.tokens = state.tokens.filter(func(t): return m.fits(TableState.cell_of(t), BattleMap.size_cells(t.size)))
 		else:
 			state.tokens.clear()
+		reload_characters()
+		if keep.button_pressed and state.tokens.size() < before:
+			_log("[color=#%s]%d token(s) didn't fit on the new %d x %d map and were taken off.[/color]" % [C_BAD.to_html(false), before - state.tokens.size(), m.width, m.height])
 		selected = -1
 		_rebuild_map()
 		_rebuild_tokens()
 		_recompute_reach()
 		dlg.queue_free())
 	dlg.canceled.connect(dlg.queue_free)
+	UiTheme.style_window(dlg)
 	add_child(dlg)
-	dlg.popup_centered(Vector2i(420, 160))
+	dlg.popup_centered(Vector2i(480, 200))
 
 
 # ================================================================ combat (step 5)
@@ -4936,7 +5008,7 @@ func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover:
 		aname = "%s (%s)" % [roll.name, aname]
 	var lines := ["[b]%s[/b] attacks [b]%s[/b] with %s%s." % [att.name, def.name, aname,
 		"  [color=#8a5a1e]Trick Attack: reactions cost double RP[/color]" if roll.get("trick", false) else ""],
-		"Accuracy: d20 [%d] %+d = [b]%d[/b]%s" % [roll.d20, roll.acc_bonus, roll.accuracy, "  [color=#8a5a1e]natural 20![/color]" if int(roll.d20) == 20 else ""],
+		"Accuracy: d20 [%d] %+d = [b]%d[/b]%s" % [roll.d20, roll.acc_bonus, roll.accuracy, "  [color=#8a5a1e]natural 20![/color]" if int(roll.d20) == 20 and not roll.get("sure_hit", false) else ("  [color=#8a5a1e]Sure Hit: always hits, no accuracy roll (so no critical)[/color]" if roll.get("sure_hit", false) else "")],
 		"Damage: %s %s = [b]%d[/b]" % [roll.expr, str(roll.dice), roll.damage]]
 	if cover != "none":
 		lines.append("%s has %s cover." % [def.name, cover])
@@ -6832,8 +6904,8 @@ func _odd_ability(user: Dictionary, ab: Dictionary, what: String, targets: Array
 				return
 			var vals: Dictionary = {"light": [1, 4, 2], "medium": [2, 8, 4], "heavy": [3, 12, 6]}[k2]
 			c.add_condition(user, "guard_up", c.cond_value(user, "guard_up") + int(vals[0]), {}, int(user.id))
-			c.add_condition(user, "block_up", int(vals[1]) - int(vals[0]), {}, int(user.id))
-			c.add_condition(user, "evasion_up", c.cond_value(user, "evasion_up") - int(vals[2]), {}, int(user.id))
+			c.add_condition(user, "block_up", int(vals[1]) - int(vals[0]), {}, int(user.id), true)
+			c.add_condition(user, "evasion_up", c.cond_value(user, "evasion_up") - int(vals[2]), {}, int(user.id), true)
 			_log("   %s is wrapped in magical %s armour." % [user.name, k2])
 		"glove":
 			var gl: Dictionary = sheet_of(user).get("glove", {})
@@ -6928,7 +7000,7 @@ func _adapt(user: Dictionary) -> void:
 	if n <= 0:
 		_log("   Adapt: no room to shift (stats stay 3-9).")
 		return
-	c.add_condition(user, from + "_up", c.cond_value(user, from + "_up") - n, {}, int(user.id))
+	c.add_condition(user, from + "_up", c.cond_value(user, from + "_up") - n, {}, int(user.id), true)
 	c.add_condition(user, to + "_up", c.cond_value(user, to + "_up") + n, {}, int(user.id))
 	_log("   %s adapts: %d %s -> %s." % [user.name, n, from.capitalize(), to.capitalize()])
 
@@ -7772,6 +7844,8 @@ func finish_encounter() -> void:
 		return
 	for l in cmb().finish_conclusion():
 		_log(l)
+	if gm:
+		gm.rested_recently = false      # a fight passed: the next Rest needs no question
 	injuries_to_sheets()
 	if Session.campaign:
 		Session.campaign.add_log("fight", "A fight ended.")
@@ -7827,7 +7901,7 @@ func _condition_tools(t: Dictionary) -> void:
 	val.custom_minimum_size.x = 70
 	add.add_child(val)
 	var du := OptionButton.new()
-	for d in ["until removed", "end of its next turn", "start of the acting one's next turn"]:
+	for d in ["until removed", "end of the encounter", "end of its next turn", "start of the acting one's next turn"]:
 		du.add_item(d)
 	_fit(du)
 	du.fit_to_longest_item = false
@@ -7837,12 +7911,14 @@ func _condition_tools(t: Dictionary) -> void:
 	add2.add_child(_button("Add", func():
 		var n: String = co.get_item_metadata(co.selected)
 		var until := {}
-		if du.selected == 1:
+		if du.selected == 2:
 			until = c.until_end_of_next(int(t.id))
-		elif du.selected == 2 and c.current_id() >= 0:
+		elif du.selected == 3 and c.current_id() >= 0:
 			until = c.until_start_of(c.current_id())
-		for ln in c.add_condition(t, n, int(val.value), until, c.current_id()):
+		for ln in c.add_condition(t, n, int(val.value), until, c.current_id(), true):     # the GM sets it as given
 			_log("[b]GM[/b]:" + ln)
+		if du.selected == 0 and t.get("conditions", {}).has(n):
+			t.conditions[n]["keep"] = true      # "until removed": Finish encounter leaves it on
 		_after_combat_change()))
 	# lasting zones (Flame Wall, Spike Field, swarms...)
 	for zi in state.zones.size():

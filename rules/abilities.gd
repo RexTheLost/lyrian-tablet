@@ -545,8 +545,12 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 		t.circuit_used = true
 	if int(r.mana) > 0 or (int(t.get("mana_discount", 0)) > 0 and not has_kw(ab, "Healing") and int(ab.mana) > 0):
 		t.erase("mana_discount")
-	if t.has("mana"):
+	if int(r.mana) > 0 or t.has("mana"):
+		if not t.has("mana"):
+			t.mana = int(c.profile(t).max_mana)      # before the first fight: start from full, then pay
 		t.mana = int(t.mana) - int(r.mana)
+	if str(ab.get("id", "")) == "spiritual-sync" and int(r.mana) > 0:
+		t.sync_temp = 8 * int(r.mana)      # leftover goes back as mana at the encounter conclusion
 	var costs := []
 	if int(r.ap) > 0:
 		costs.append("%d AP" % r.ap)

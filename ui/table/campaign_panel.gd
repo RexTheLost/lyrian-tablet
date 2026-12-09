@@ -220,6 +220,34 @@ func _row() -> HBoxContainer:
 	return h
 
 
+## A row of buttons that wraps onto more lines instead of running off the screen.
+func _flow_row() -> HFlowContainer:
+	var h := HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 6)
+	h.add_theme_constant_override("v_separation", 6)
+	body.add_child(h)
+	return h
+
+
+## A session's log in a fixed-height box under its buttons (the buttons don't move as it grows).
+func _session_log(lines: Array) -> void:
+	if lines.is_empty():
+		return
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size.y = 120
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(vb)
+	for line in lines:
+		vb.add_child(_t("  " + _dim(str(line))))
+	body.add_child(sc)
+	var to_end := func():
+		if is_instance_valid(sc):
+			sc.scroll_vertical = int(sc.get_v_scroll_bar().max_value)
+	to_end.call_deferred()
+
+
 func _edit(text: String, placeholder: String, cb: Callable) -> LineEdit:
 	var e := LineEdit.new()
 	e.text = text
@@ -1177,7 +1205,7 @@ func _craft_tab() -> void:
 			str(o.difficulty), int(o.hp), int(o.np), int(o.lp), int(o.yield), str(o.material),
 			(", lucky %d %s" % [int(o.lucky_yield), str(o.lucky_material)]) if int(o.lucky_yield) > 0 else "",
 			vt, (": " + str(Crafting.VARIATION_TEXT.get(vt, ""))) if vt != "Normal" else ""]))
-		var r := _row()
+		var r := _flow_row()
 		for t in mine:
 			var key2 := key_of_token(t)
 			var done := int((o.get("attempts", {}) as Dictionary).get(key2, -1)) == int(v.get("session", 0))
@@ -1205,12 +1233,13 @@ func _craft_session_ui(key: String, s: Dictionary) -> void:
 	body.add_child(_t("[b]Crafting %s[/b] (%s, crafting bonus %+d): [b]%d / %d[/b] points, %d dice left%s" % [str(s.name), str(s.type), int(s.bonus),
 		int(s.points), int(s.hp), int(s.dice), ("  mods: " + ", ".join(s.mods)) if not (s.mods as Array).is_empty() else ""]))
 	body.add_child(bar)
-	for line in s.log:
-		body.add_child(_t("  " + _dim(str(line))))
 	if bool(s.ended):
 		body.add_child(tb._button("Done", func(): craft_op(key, "craft_clear", {})))
+		_session_log(s.log)
 		return
-	var r := _row()
+	if int(s.dice) <= 0:
+		body.add_child(_t(_dim("No dice left: add a mod if one still applies, then End crafting.")))
+	var r := _flow_row()
 	for id in Crafting.CRAFT_ACTIONS:
 		var a: Dictionary = Crafting.CRAFT_ACTIONS[id]
 		var aid: String = id
@@ -1230,17 +1259,17 @@ func _craft_session_ui(key: String, s: Dictionary) -> void:
 	r2.add_child(tb._button("Other class ability...", _ability_dialog.bind(key)))
 	r2.add_child(tb._button("Add a mod...", _mod_dialog.bind(key)))
 	r2.add_child(tb._button("End crafting", func(): craft_op(key, "craft_end", {})))
+	_session_log(s.log)
 
 
 func _gather_session_ui(key: String, s: Dictionary) -> void:
 	body.add_child(_t("[b]Gathering at %s[/b] (bonus %+d%s): NP [b]%d / %d[/b], LP [b]%d / %d[/b], %d strike dice left" % [str(s.name), int(s.bonus),
 		(", focus +%d" % int(s.focus)) if int(s.focus) > 0 else "", int(s.np), int(s.need_np), int(s.lp), int(s.need_lp), int(s.dice)]))
-	for line in s.log:
-		body.add_child(_t("  " + _dim(str(line))))
 	if bool(s.ended):
 		body.add_child(tb._button("Done", func(): craft_op(key, "gather_clear", {})))
+		_session_log(s.log)
 		return
-	var r := _row()
+	var r := _flow_row()
 	for id in Crafting.GATHER_ACTIONS:
 		var a: Dictionary = Crafting.GATHER_ACTIONS[id]
 		var aid: String = id
@@ -1265,6 +1294,7 @@ func _gather_session_ui(key: String, s: Dictionary) -> void:
 			b.tooltip_text = str(a.get("note", ""))
 			ra.add_child(b)
 	body.add_child(tb._button("Stop gathering", func(): craft_op(key, "gather_end", {})))
+	_session_log(s.log)
 
 
 func _craft_pick_dialog(key: String) -> void:
