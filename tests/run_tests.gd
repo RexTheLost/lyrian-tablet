@@ -4120,6 +4120,17 @@ func test_picture_minis() -> void:
 	opaque.fill(Color(0, 0, 0, 0))
 	opaque.fill_rect(Rect2i(10, 5, 20, 30), Color(0.2, 0.6, 0.2))
 	check(PictureMini._has_alpha(opaque) and not PictureMini._has_alpha(img), "a picture with transparency keeps its own alpha")
+	# online services get a 1024 square with the figure centred (Hunyuan refused narrow cut-outs)
+	var sq := Image.new()
+	sq.load_png_from_buffer(PictureMini.service_png(cut))
+	check(sq.get_size() == Vector2i(PictureMini.SERVICE_SIDE, PictureMini.SERVICE_SIDE), "service picture is a %d px square (%s)" % [PictureMini.SERVICE_SIDE, sq.get_size()])
+	check(sq.get_pixel(2, 2).a < 0.1 and sq.get_pixel(512, int(1024 * 0.8)).a > 0.9, "service picture: see-through margin, figure in the middle")
+	# a picture whose background removal leaves nothing is still shrunk and RGBA8
+	var flat_bg := Image.create(3000, 200, false, Image.FORMAT_RGB8)
+	flat_bg.fill(Color.WHITE)
+	var pc := PictureMini.cutout(flat_bg)
+	check(maxi(pc.get_width(), pc.get_height()) <= PictureMini.MAX_SIDE and pc.get_format() == Image.FORMAT_RGBA8, "all-background picture: kept whole but shrunk to %d px (%s)" % [PictureMini.MAX_SIDE, pc.get_size()])
+	check(maxi(PictureMini.cutout(img, 1024).get_width(), 1) >= cut.get_width(), "cut-out can be asked for at a bigger size")
 	# standee: a .glb that loads back with a textured card on a base
 	var sc := PictureMini.standee_scene(cut)
 	var bytes := PictureMini.scene_to_glb(sc)

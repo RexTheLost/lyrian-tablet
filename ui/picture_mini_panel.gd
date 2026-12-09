@@ -17,7 +17,8 @@ const ROUTES := ["standee", "forge", "remote", "tripo", "meshy", "sorceress"]
 const BODIES := ["static", "biped", "quad"]
 
 var src_img: Image
-var pic: Image             # cut out
+var pic: Image             # cut out (at most PictureMini.MAX_SIDE)
+var pic_hi: Image          # the same cut-out up to SERVICE_SIDE, for the online services
 var route := "standee"
 var body := "static"
 var title := ""
@@ -266,10 +267,11 @@ func _pick_dialog() -> void:
 	fd.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Pictures"])
 	fd.use_native_dialog = true
 	add_child(fd)
+	# deferred: the native dialog may answer from its own thread; touch the scene only on the main one
 	fd.file_selected.connect(func(p):
-		load_picture(p)
-		fd.queue_free())
-	fd.canceled.connect(func(): fd.queue_free())
+		load_picture.call_deferred(p)
+		fd.queue_free.call_deferred())
+	fd.canceled.connect(func(): fd.queue_free.call_deferred())
 	fd.popup_centered_ratio(0.6)
 
 
@@ -280,7 +282,12 @@ func load_picture(path: String) -> bool:
 		status.text = "That picture couldn't be opened."
 		return false
 	src_img = img
-	pic = PictureMini.cutout(img)
+	pic_hi = PictureMini.cutout(img, PictureMini.SERVICE_SIDE)
+	pic = pic_hi.duplicate() as Image
+	var big := maxi(pic.get_width(), pic.get_height())
+	if big > PictureMini.MAX_SIDE:
+		var k := float(PictureMini.MAX_SIDE) / big
+		pic.resize(maxi(1, int(pic.get_width() * k)), maxi(1, int(pic.get_height() * k)), Image.INTERPOLATE_LANCZOS)
 	thumb.texture = ImageTexture.create_from_image(pic)
 	if name_edit.text == "":
 		name_edit.text = path.get_file().get_basename().replace("_", " ").replace("-", " ").capitalize()
@@ -338,9 +345,9 @@ func _make() -> void:
 	job.finished.connect(func(r): _job_done(r), CONNECT_ONE_SHOT)
 	match route:
 		"forge": job.start_forge(pic)
-		"tripo": job.start_tripo(pic, key_edit.text.strip_edges())
-		"meshy": job.start_meshy(pic, key_edit.text.strip_edges())
-		"sorceress": job.start_sorceress(pic, key_edit.text.strip_edges())
+		"tripo": job.start_tripo(pic_hi, key_edit.text.strip_edges())
+		"meshy": job.start_meshy(pic_hi, key_edit.text.strip_edges())
+		"sorceress": job.start_sorceress(pic_hi, key_edit.text.strip_edges())
 
 
 func _on_progress(text: String, frac: float) -> void:

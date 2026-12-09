@@ -247,7 +247,7 @@ func start_meshy(pic: Image, key: String) -> void:
 	var name := "Meshy"
 	var auth := PackedStringArray(["Authorization: Bearer " + key, "Content-Type: application/json"])
 	var body := {
-		"image_url": "data:image/png;base64," + Marshalls.raw_to_base64(pic.save_png_to_buffer()),
+		"image_url": "data:image/png;base64," + Marshalls.raw_to_base64(PictureMini.service_png(pic)),
 		"ai_model": "latest", "should_texture": true, "texture_model": "meshy-6-lite", "enable_pbr": false,
 		"should_remesh": true, "topology": "triangle", "target_polycount": TARGET_TRIS,
 	}
@@ -292,7 +292,7 @@ func start_tripo(pic: Image, key: String) -> void:
 	var boundary := "----lyrian" + str(Time.get_ticks_usec())
 	var body := PackedByteArray()
 	body.append_array(("--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"picture.png\"\r\nContent-Type: image/png\r\n\r\n" % boundary).to_utf8_buffer())
-	body.append_array(pic.save_png_to_buffer())
+	body.append_array(PictureMini.service_png(pic))
 	body.append_array(("\r\n--%s--\r\n" % boundary).to_utf8_buffer())
 	progress.emit("Sending the picture to Tripo...", -1.0)
 	var up := await _req(TRIPO + "/files", HTTPClient.METHOD_POST, PackedStringArray(["Authorization: Bearer " + key, "Content-Type: multipart/form-data; boundary=" + boundary]), body)
@@ -343,7 +343,7 @@ func start_sorceress(pic: Image, key: String) -> void:
 	if int(u.code) != 200 or put_url == null or pub == null:
 		_fail_http(name, u)
 		return
-	var p := await _req(str(put_url), HTTPClient.METHOD_PUT, PackedStringArray(["Content-Type: image/png"]), pic.save_png_to_buffer())
+	var p := await _req(str(put_url), HTTPClient.METHOD_PUT, PackedStringArray(["Content-Type: image/png"]), PictureMini.service_png(pic))
 	if int(p.code) < 200 or int(p.code) >= 300:
 		_fail_http(name, p)
 		return

@@ -12,7 +12,7 @@ const BG_TOLERANCE := 0.16     # colour distance (0-1.7) still counted as the pl
 ## The picture with its background made transparent and cropped to the subject.
 ## A picture that already has see-through pixels keeps its own alpha; otherwise every pixel joined
 ## to the border that is close to the border's usual colour is removed (flood fill).
-static func cutout(src: Image) -> Image:
+static func cutout(src: Image, max_side := MAX_SIDE) -> Image:
 	var img := src.duplicate() as Image
 	if img.is_compressed():
 		img.decompress()
@@ -25,15 +25,39 @@ static func cutout(src: Image) -> Image:
 		_remove_background(img)
 	var used := img.get_used_rect()
 	if used.size.x < 4 or used.size.y < 4:
-		return src.duplicate() as Image       # nothing left: keep the whole picture
+		# nothing left: keep the whole picture (still RGBA8 and no bigger than max_side)
+		img = src.duplicate() as Image
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		used = Rect2i(0, 0, w, h)
 	var pad := int(maxf(used.size.x, used.size.y) * 0.02)
 	used = used.grow(pad).intersection(Rect2i(0, 0, w, h))
 	img = img.get_region(used)
 	var big := maxi(img.get_width(), img.get_height())
-	if big > MAX_SIDE:
-		var k := float(MAX_SIDE) / big
+	if big > max_side:
+		var k := float(max_side) / big
 		img.resize(maxi(1, int(img.get_width() * k)), maxi(1, int(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
 	return img
+
+
+## The cut-out as online 3D services want it: a SERVICE_SIDE px square PNG, the figure centred
+## with a margin on a see-through background. (Sorceress' Hunyuan refused the small, narrow
+## cut-out: "could not start generation".)
+const SERVICE_SIDE := 1024
+
+
+static func service_png(pic: Image) -> PackedByteArray:
+	var img := pic.duplicate() as Image
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var inner := int(SERVICE_SIDE * 0.86)
+	var k := float(inner) / maxf(1.0, maxf(img.get_width(), img.get_height()))
+	img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
+	var sq := Image.create_empty(SERVICE_SIDE, SERVICE_SIDE, false, Image.FORMAT_RGBA8)
+	sq.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), (Vector2i(SERVICE_SIDE, SERVICE_SIDE) - img.get_size()) / 2)
+	return sq.save_png_to_buffer()
 
 
 static func _has_alpha(img: Image) -> bool:
