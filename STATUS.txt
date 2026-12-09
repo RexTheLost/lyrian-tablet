@@ -1,6 +1,6 @@
 LYRIAN TABLET - FEATURES AND STATE OF DEVELOPMENT
 =================================================
-As of 2026-12-06, version 0.28.11 released
+As of 2026-12-08, version 0.28.12 released
 Platforms: Windows PC, Android phone / tablet, Meta Quest (VR)
 Rules: Angel's Sword RPG 0.13.3 (the official site's latest version on 2026-11-25)
 Download page: https://rexthelost.github.io/lyrian-tablet-builds/

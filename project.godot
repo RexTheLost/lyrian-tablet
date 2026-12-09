@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Lyrian Tablet"
-config/version="0.28.11"
+config/version="0.28.12"
 config/description="3D virtual tabletop for the Angel's Sword RPG."
 config/features=PackedStringArray("4.7", "Mobile")
 run/main_scene="res://ui/menu/menu.tscn"
