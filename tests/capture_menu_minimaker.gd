@@ -1,6 +1,6 @@
 extends SceneTree
-## Main menu "Make a mini from a picture": the button opens the maker in a popup that fits the
-## screen, a standee is made and saved, the popup closes and the menu says where it went.
+## Main menu "Make a mini from a picture": the button opens the maker in an overlay that fits the
+## screen and survives the picture dialog; a standee is made and saved, the overlay closes and the menu says where it went.
 ## Run on the hidden desktop (add --phone for the phone layout):
 ##   python D:/AI/scratch/tmp/gquiet.py D:/AI/lyrian-tablet --script res://tests/capture_menu_minimaker.gd -- [--phone] <out_dir>
 
@@ -44,11 +44,16 @@ func _run() -> void:
 	await shot("menu")
 	btn.pressed.emit()
 	await frames(4)
-	var pop: PopupPanel = menu.find_child("PictureMaker", true, false)
-	ok(pop != null and pop.visible, "button opens the maker popup")
+	var pop: Control = menu.find_child("PictureMaker", true, false)
+	ok(pop != null and pop.is_visible_in_tree(), "button opens the maker")
 	var panel: PictureMiniPanel = pop.find_children("*", "PictureMiniPanel", true, false)[0]
 	var vp := menu.get_viewport().get_visible_rect().size
-	ok(pop.size.x <= vp.x + 1 and pop.size.y <= vp.y + 1, "popup fits the screen (%s in %s)" % [pop.size, vp])
+	var box: Control = pop.find_children("*", "PanelContainer", true, false)[0]
+	ok(box.size.x <= vp.x + 1 and box.size.y <= vp.y + 1, "maker fits the screen (%s in %s)" % [box.size, vp])
+	# the picture dialog is another window that takes focus: the maker must stay open (0.28.13 bug)
+	# the native picture dialog takes focus from the game window, which closes any Popup
+	# (0.28.13 bug): the maker must sit in the main window, not in a popup window
+	ok(panel.get_window() == root, "maker is in the main window, not a popup (picture dialog can't close it)")
 	ok(panel.load_picture(ProjectSettings.globalize_path("res://tests/pictures/ranger.jpg")), "picture loaded")
 	var i := panel._routes_shown.find("standee")
 	panel.route_opt.select(i)
@@ -65,11 +70,24 @@ func _run() -> void:
 	panel._save()
 	await frames(4)
 	ok(made[0].begins_with("user:") and UserMinis.list().size() == before + 1, "standee saved to My minis (%s)" % made[0])
-	ok(not is_instance_valid(pop) or pop.is_queued_for_deletion(), "popup closed after saving")
+	ok(not is_instance_valid(pop) or pop.is_queued_for_deletion(), "maker closed after saving")
 	var note: Label = menu.find_child("MiniNote", true, false)
 	ok(note != null and note.text.contains("My minis"), "menu says where the mini went")
 	await shot("after")
 	if made[0].begins_with("user:"):
 		UserMinis.delete(made[0])
+	# the character creator's mini choice (MiniPicker -> From picture) also in the main window
+	sess.go("res://ui/creator/creator.tscn")
+	await frames(10)
+	var cr: Node = current_scene
+	cr._choose_mini()
+	await frames(4)
+	var pks := cr.find_children("*", "MiniPicker", true, false)
+	ok(pks.size() == 1, "creator: mini choice opens the picker")
+	if pks.size() == 1:
+		var p2: PictureMiniPanel = pks[0].open_picture_panel()
+		await frames(3)
+		ok(p2.get_window() == root and p2.is_visible_in_tree(), "creator: From picture opens in the main window (picture dialog can't close it)")
+		await shot("creator_maker")
 	print("DONE fails=%d" % fails)
 	quit(1 if fails else 0)

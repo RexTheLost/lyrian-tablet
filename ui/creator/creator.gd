@@ -1527,34 +1527,36 @@ func _step_review() -> void:
 
 
 ## Pick the character's 3D mini (kept with the campaign keys, so it's saved and survives edits).
+## Mini choice in an overlay inside the window (a PopupPanel would close when the picture
+## maker's file dialog takes focus).
 func _choose_mini() -> void:
-	var pop := PopupPanel.new()
-	add_child(pop)
 	var v := VBoxContainer.new()
-	pop.add_child(v)
 	v.add_child(_heading("Choose a 3D mini"))
+	var shade: ColorRect
 	if Session.sheet_maker:
 		var panel := PictureMiniPanel.new()
 		v.add_child(panel)
+		shade = UiTheme.overlay(self, v)
 		panel.made.connect(func(id: String):
 			keep["mini"] = id
-			pop.queue_free()
+			shade.queue_free()
 			_rebuild())
-		panel.closed.connect(func(): pop.queue_free())
-		pop.popup_hide.connect(func(): pop.queue_free())
-		pop.popup_centered()
+		panel.closed.connect(func(): shade.queue_free())
 		return
 	var pk := MiniPicker.new(str(keep.get("mini", "")))
 	v.add_child(pk)
+	var cancel := Button.new()
+	cancel.text = "Cancel"
+	v.add_child(cancel)
+	shade = UiTheme.overlay(self, v)
+	cancel.pressed.connect(func(): shade.queue_free())
 	pk.picked.connect(func(id: String):
 		if id == "":
 			keep.erase("mini")
 		else:
 			keep["mini"] = id
-		pop.queue_free()
+		shade.queue_free()
 		_rebuild())
-	pop.popup_hide.connect(func(): pop.queue_free())
-	pop.popup_centered()
 
 
 # ================================================================ save / load

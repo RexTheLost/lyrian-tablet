@@ -156,17 +156,10 @@ func _ready() -> void:
 	_check_updates()
 
 
-## The picture-to-mini maker in a popup. A made mini joins "My minis" (pick it in the
+## The picture-to-mini maker in an overlay (not a PopupPanel: the file dialog would close it). A made mini joins "My minis" (pick it in the
 ## table's or the creator's mini picker). Scrolls when the screen is short (phones).
 func open_picture_maker() -> PictureMiniPanel:
-	var pop := PopupPanel.new()
-	pop.name = "PictureMaker"
-	add_child(pop)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	pop.add_child(scroll)
 	var v := VBoxContainer.new()
-	scroll.add_child(v)
 	var head := Label.new()
 	head.text = "Make a mini from a picture"
 	head.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
@@ -174,15 +167,12 @@ func open_picture_maker() -> PictureMiniPanel:
 	v.add_child(head)
 	var panel := PictureMiniPanel.new()
 	v.add_child(panel)
-	var room := get_viewport_rect().size * 0.92
-	var want := v.get_combined_minimum_size() + Vector2(16, 8)
-	scroll.custom_minimum_size = Vector2(minf(want.x, room.x), minf(want.y, room.y))
+	var shade := UiTheme.overlay(self, v)
+	shade.name = "PictureMaker"
 	panel.made.connect(func(_id: String):
-		pop.queue_free()
+		shade.queue_free()
 		_menu_note("Saved to My minis. Pick it for a token in the table or the character creator."))
-	panel.closed.connect(func(): pop.queue_free())
-	pop.popup_hide.connect(func(): if is_instance_valid(pop): pop.queue_free())
-	pop.popup_centered()
+	panel.closed.connect(func(): shade.queue_free())
 	return panel
 
 

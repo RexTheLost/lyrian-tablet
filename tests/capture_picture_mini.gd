@@ -52,6 +52,7 @@ func _make(t: Node, pic: String, route: String, body: String, label: String) -> 
 	var pk: MiniPicker = t.modal.find_children("*", "MiniPicker", true, false)[0]
 	var panel := pk.open_picture_panel()
 	await frames(2)
+	ok(panel.get_window() == root, "%s: maker is in the main window (picture dialog can't close it)" % label)
 	ok(panel.load_picture(ProjectSettings.globalize_path("res://tests/pictures/%s.jpg" % pic)), "%s: picture loaded and cut out" % label)
 	_route(panel, route)
 	_body(panel, body)

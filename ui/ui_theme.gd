@@ -346,6 +346,32 @@ static func screen(host: Control, title: String, icon_name: String, width := 560
 	return v
 
 
+## A modal window drawn INSIDE the game window: a dark shade over everything with one centred
+## parchment panel that scrolls when the screen is short. Use it instead of PopupPanel when the
+## content opens a native file dialog: a PopupPanel closes as soon as that dialog takes focus.
+## Returns the shade (free it to close) and fills it with `content`.
+static func overlay(host: Control, content: Control) -> ColorRect:
+	var shade := ColorRect.new()
+	shade.name = "Overlay"
+	shade.color = Color(0, 0, 0, 0.5)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	host.add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _tex("parchment.png", 40, 34))   # opaque even where screens restyle panels
+	center.add_child(panel)
+	var scroll := ScrollContainer.new()
+	panel.add_child(scroll)
+	scroll.add_child(content)
+	var room := host.get_viewport_rect().size * 0.92 - Vector2(24, 24)
+	var want := content.get_combined_minimum_size() + Vector2(16, 8)
+	scroll.custom_minimum_size = Vector2(minf(want.x, room.x), minf(want.y, room.y))
+	return shade
+
+
 ## A small section heading inside a panel.
 static func heading(text: String) -> Label:
 	var l := Label.new()

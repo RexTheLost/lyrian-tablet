@@ -78,6 +78,9 @@ func _run() -> void:
 	ok(panels.size() == 1, "Sheet Maker: \"From picture…\" opens the picture panel")
 	if panels.size() == 1:
 		ok(not ("remote" in panels[0]._routes_shown), "Sheet Maker: no \"PC at the table\" route outside a table")
+		# the native picture dialog takes focus from the game window, which closes any Popup
+		# (0.28.13 bug): the maker must sit in the main window, not in a popup window
+		ok(panels[0].get_window() == root, "maker is in the main window, not a popup (picture dialog can't close it)")
 		root.get_texture().get_image().save_png(OUT + "/picture_panel.png")
 		panels[0].closed.emit()
 	print("sheetmaker capture: %d failed" % fails)
