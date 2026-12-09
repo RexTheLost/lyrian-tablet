@@ -4196,6 +4196,20 @@ func test_bug_list_lt() -> void:
 	eq(c.cond_value(hero, "burning"), 3, "LT-17 Burning 1 doesn't replace Burning 3")
 	c.add_condition(hero, "burning", 1, {}, -1, true)
 	eq(c.cond_value(hero, "burning"), 1, "LT-17 ... unless set outright (the GM, Adapt)")
+	# LT-16 Block against burning (user, 2026-12-09: offer it, as the rulebook allows)
+	hero.conditions.erase("burning")
+	c.add_condition(hero, "burning", 20)
+	hero.rp = 3
+	var bo := c.burn_block_option(hero)
+	check(bool(bo.ok) and int(bo.blocked) == maxi(0, 20 - c.block_of(hero)), "LT-16 burning can be Blocked")
+	var hp_b := int(hero.hp)
+	c.take_burn_block(hero)
+	eq(int(hero.rp), 2, "LT-16 the Block costs 1 RP")
+	c._end_of_turn(hero)
+	eq(hp_b - int(hero.hp), maxi(0, 20 - c.block_of(hero)), "LT-16 a Blocked burn loses Block's Guard")
+	hp_b = int(hero.hp)
+	c._end_of_turn(hero)
+	eq(hp_b - int(hero.hp), 20, "LT-16 without a Block it burns in full")
 	# LT-18 "until removed" set by the GM outlasts Finish encounter
 	c.add_condition(hero, "slow", 2)
 	hero.conditions["slow"]["keep"] = true

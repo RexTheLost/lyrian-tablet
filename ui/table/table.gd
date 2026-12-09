@@ -4048,6 +4048,21 @@ func _end_turn() -> void:
 		busy = true
 		await _swim_check(emt)      # a ridden mount in deep water treads water on its rider's turn
 		busy = false
+	if not et.is_empty() and not was_interrupt:
+		var bo := cmb().burn_block_option(et)
+		if bo.get("ok", false):
+			var block := false
+			if _auto_for(et):
+				block = int(bo.blocked) < int(bo.damage)      # enemies Block when it saves them HP
+			else:
+				busy = true
+				block = await _ask_for(et, "Burning", "[b]%s[/b] burns for %d at the end of the turn. Block it (%s) and take %d instead?" % [
+					et.name, int(bo.damage), "free: Defend" if int(bo.rp) == 0 else "1 RP", int(bo.blocked)],
+					[{"id": "block", "label": "Block (take %d)" % int(bo.blocked)}, {"id": "no", "label": "Take %d" % int(bo.damage)}]) == "block"
+				busy = false
+			if block:
+				for l in cmb().take_burn_block(et):
+					_log(l)
 	for l in cmb().end_turn():
 		_log(l)
 	if state.terrain_dirty:

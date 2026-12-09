@@ -1765,7 +1765,16 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 	lines.append_array(zone_trigger(t, "end"))
 	if has_cond(t, "burning") and alive(t):
 		var b := cond_value(t, "burning")
-		lines.append("   %s burns for %d." % [t.name, b])
+		if bool(t.get("burn_block", false)):
+			# Block against non-attack damage (rulebook: "you may use the Block reaction in general when
+			# taking damage even if the damage didn't come from an attack"): Block's Guard comes off,
+			# and a Block can bring it to 0
+			var bg := block_of(t)
+			lines.append("   %s Blocks the flames (Guard %d): %d of %d burning damage." % [t.name, bg, maxi(0, b - bg), b])
+			b = maxi(0, b - bg)
+		else:
+			lines.append("   %s burns for %d." % [t.name, b])
+		t.erase("burn_block")
 		lines.append_array(apply_damage(t, b, true))
 	if injured(t, "Laceration Injury") and alive(t) and t.has("ap") and int(t.ap) <= 0:
 		var ld := int(dice.roll(1, 6).total)      # "If you use all of your available AP in a turn you immediately receive 1d6 true damage"
@@ -1934,6 +1943,27 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 		elif flag(t, "prone"):
 			extra = "  (prone: Stand for 1 AP, or Crawl)"
 		lines.append("— [b]%s[/b]'s turn: %d AP, %d RP.%s" % [t.name, int(t.ap), rp_now(t), extra])
+	return lines
+
+
+## Can `t` Block the burning that lands at the end of its turn? {ok, rp, damage, blocked}
+func burn_block_option(t: Dictionary) -> Dictionary:
+	if not has_cond(t, "burning") or not alive(t) or flag(t, "downed") or flag(t, "mortal"):
+		return {"ok": false}
+	var cost := 0 if flag(t, "defend") else 1
+	var b := cond_value(t, "burning")
+	return {"ok": rp_now(t) >= cost and b > 0, "rp": cost, "damage": b, "blocked": maxi(0, b - block_of(t))}
+
+
+## Pays for a Block against end-of-turn burning (Defend makes it free); _end_of_turn applies it.
+func take_burn_block(t: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if flag(t, "defend"):
+		t.erase("defend")
+	else:
+		t.rp = int(t.get("rp", 0)) - 1
+		lines.append_array(rp_spent(t))
+	t.burn_block = true
 	return lines
 
 

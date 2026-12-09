@@ -1162,8 +1162,7 @@ THIRD-PARTY BUG LIST FOR 0.28.11 (fixed 2026-12-09; tests/run_tests.gd test_bug_
   outlast Finish encounter (the GM menu also has "end of the encounter"); a second GM Rest with no
   fight since asks first ("Rest again anyway"); walking onto low cover keeps costing 10 ft.
   Rules as written (told to the user, no change): Sure Hit has no accuracy roll, so no critical
-  (the log no longer says "natural 20!" for it); burning is not reduced by Guard, and the rulebook
-  allows a Block against non-attack damage (asked the user whether to add the prompt).
+  (the log no longer says "natural 20!" for it); burning is not reduced by Guard; user, 2026-12-09: offer the Block the rulebook allows against non-attack damage - at the end of a burning turn the player is asked (1 RP, free with Defend), enemies Block when it saves HP, and Block's Guard comes off the burn (can reach 0) (Combat.burn_block_option / take_burn_block).
 - Map picture: placed over the map's squares (TableState.bg_rect) and stays on them when the map
   is resized ("Stretch it over the whole map" re-fits it); see-through PNG parts stay see-through;
   difficult ground is striped so it shows on a busy picture. New map dialog: real labels, the 6-100
