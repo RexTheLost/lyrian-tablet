@@ -1174,6 +1174,14 @@ THIRD-PARTY BUG LIST FOR 0.28.11 (fixed 2026-12-09; tests/run_tests.gd test_bug_
   write to AppData): every message and error, flushed per line. A run that doesn't end normally is
   kept as last-crash.log; the menu says so once, and a bug report sends its last lines along.
 
+TESTERS' FIXES-V2 PATCH FOR 0.28.15 (applied 2026-12-10, commit e159d8e)
+Their package lyrian-tablet-0.28.15-fixes-v2.zip (gameplay + 8 regression suites, 215 checks). User's rulings on its choices:
+- a Stunned character is never offered Block against burning, not even Defend's free one
+- an untrained Thrown weapon keeps its 30/60 ft throw (like an untrained bow)
+- 'one of the following' skill points (Ranger's Journey, Hydromancer) may be split
+- kept: Set of Missiles ranged only at 30 ft; a GM 'until removed' sticks to stronger copies; old Pixie/Greatshield/Gunslinger sheets repaired on load when they match the old formula; Random character clears injuries/materials/crafted and the file link; loading a library or generated map starts a new table file
+Open from their audit: report dialog doesn't say it attaches log lines; two running copies share one log file; log paths can show account names.
+
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]
