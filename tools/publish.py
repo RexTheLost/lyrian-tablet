@@ -13,8 +13,16 @@ source D:/AI/lyrian-tablet-site) with fixed names LyrianTablet-windows.zip / Lyr
 so the page's .../releases/latest/download/<name> links always get the newest. Code stays private.
 The relay admin key is ANGELS_TABLE_ADMIN_KEY in D:/AI/.env (never printed).
 """
-import json, re, shutil, subprocess, sys, urllib.request, zipfile
+import json, os, re, shutil, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
+
+# Builds run with APPDATA pointed at D: (so Godot writes nothing to C:), but gh keeps its login in
+# %APPDATA%/GitHub CLI: point gh at the real folder, or every "gh release" fails with exit 4
+# ("not logged in") after the relay uploads already went out (0.28.15 and 0.28.16).
+if "GH_CONFIG_DIR" not in os.environ:
+    _gh = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "AppData" / "Roaming" / "GitHub CLI"
+    if (_gh / "hosts.yml").exists():
+        os.environ["GH_CONFIG_DIR"] = str(_gh)
 
 ROOT = Path(__file__).resolve().parent.parent
 GODOT = r"D:\AI\tools\godot\Godot_v4.7.2-stable_win64_console.exe"
@@ -121,6 +129,9 @@ def main() -> None:
     args = sys.argv[1:]
     if not args or args[0].startswith("--"):
         sys.exit(__doc__)
+    # check GitHub before building/uploading anything, so a missing login can't leave a half release
+    if subprocess.run(["gh", "auth", "status"], capture_output=True).returncode != 0:
+        sys.exit("gh is not logged in (GH_CONFIG_DIR=%s) - nothing was built or uploaded" % os.environ.get("GH_CONFIG_DIR", "?"))
     notes = args[0]
     # Windows only since 0.24.0 (Quest and Android paused until the user resumes them)
     only = args[args.index("--only") + 1] if "--only" in args else "windows"
