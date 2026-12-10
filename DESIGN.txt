@@ -1180,7 +1180,7 @@ Their package lyrian-tablet-0.28.15-fixes-v2.zip (gameplay + 8 regression suites
 - an untrained Thrown weapon keeps its 30/60 ft throw (like an untrained bow)
 - 'one of the following' skill points (Ranger's Journey, Hydromancer) may be split
 - kept: Set of Missiles ranged only at 30 ft; a GM 'until removed' sticks to stronger copies; old Pixie/Greatshield/Gunslinger sheets repaired on load when they match the old formula; Random character clears injuries/materials/crafted and the file link; loading a library or generated map starts a new table file
-Open from their audit: report dialog doesn't say it attaches log lines; two running copies share one log file; log paths can show account names.
+Their audit's crash-log points, fixed 2026-12-10: paths are scrubbed to <home>/<user>/<app>, each running copy has its own log slot (heartbeat .pid), and the report box shows a ticked, untickable 'also send the log' box with Show what's sent.
 
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
