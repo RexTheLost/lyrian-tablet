@@ -4102,6 +4102,30 @@ func test_passive_ability_bonuses() -> void:
 	eq(Character.from_dict(old.to_dict()).max_hp(), hp, "and it isn't added twice on the next load")
 
 
+## Crash log privacy (testers' audit D, 2026-12-10): folders and the account name are hidden.
+func test_app_log_privacy() -> void:
+	AppLog._build_scrub()
+	var home := OS.get_environment("USERPROFILE")
+	if home == "":
+		home = OS.get_environment("HOME")
+	var user := OS.get_environment("USERNAME")
+	if home != "":
+		var s := AppLog.scrub("open " + home + "\\Downloads\\map.png and " + home.replace("\\", "/") + "/x.json")
+		check(not s.contains(home) and not s.contains(home.replace("\\", "/")), "home folder hidden in both slash styles: " + s)
+		check(s.contains("<home>"), "home folder becomes <home>")
+	if user.length() >= 2:
+		check(not AppLog.scrub("D:/games/" + user + "/lt.exe").contains(user), "account name hidden in a path")
+	eq(AppLog.scrub("max_hp " + user.to_lower() + "_count"), "max_hp " + user.to_lower() + "_count", "ordinary words are left alone")
+	var app := ProjectSettings.globalize_path("res://").trim_suffix("/")
+	eq(AppLog.scrub(app + "/rules/combat.gd"), "<app>/rules/combat.gd", "the program folder becomes <app>")
+	check(AppLog._slot_free(99), "a slot with no .pid file is free")
+	var pf := FileAccess.open(AppLog.pid_path(7), FileAccess.WRITE)
+	pf.store_string("999999")
+	pf.close()
+	check(not AppLog._slot_free(7), "a fresh .pid file of another copy holds the slot")
+	DirAccess.remove_absolute(AppLog.pid_path(7))
+
+
 ## The third-party bug list for 0.28.11 (docs: LT-01 ... LT-35): one check per fixed entry.
 func test_bug_list_lt() -> void:
 	var rd := RulesData.open()

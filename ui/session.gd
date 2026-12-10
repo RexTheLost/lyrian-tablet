@@ -18,6 +18,11 @@ var vr: Node = null       # the Quest rig (vr/vr_rig.gd) while running in VR or 
 
 func _ready() -> void:
 	AppLog.start(Updater.current_version())      # logs/lyrian-tablet.log next to the exe
+	var beat := Timer.new()                       # keeps this copy's log slot marked as taken
+	beat.wait_time = AppLog.HEARTBEAT
+	beat.autostart = true
+	beat.timeout.connect(AppLog.heartbeat)
+	add_child(beat)
 	_move_old_data()
 	load_settings()
 	sheet_maker = OS.has_feature("sheetmaker") or OS.get_cmdline_user_args().has("--sheetmaker")

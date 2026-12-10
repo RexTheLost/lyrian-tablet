@@ -8,6 +8,7 @@ var kind := OptionButton.new()
 var text := TextEdit.new()
 var msg := Label.new()
 var where := ""
+var crash_box := CheckBox.new()     # only shown after a crash: send the end of that run's log?
 
 
 ## Open the box on `parent` (a full-screen Control). `screen` names where it was opened.
@@ -54,6 +55,25 @@ func _ready() -> void:
 	note.add_theme_font_size_override("font_size", 13)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(note)
+	if AppLog.crash_tail() != "":
+		crash_box.text = "Also send the end of the log from the last run, which closed unexpectedly"
+		crash_box.button_pressed = true
+		crash_box.tooltip_text = "The last 60 lines of %s: engine messages and errors only.\nYour home folder, account name and the program folder are replaced by <home>, <user> and <app>." % AppLog.crash_path().get_file()
+		v.add_child(crash_box)
+		var shown := TextEdit.new()      # exactly what would be sent, read-only
+		shown.editable = false
+		shown.text = AppLog.crash_tail()
+		shown.custom_minimum_size = Vector2(0, 140)
+		shown.add_theme_font_size_override("font_size", 11)
+		shown.visible = false
+		var peek := Button.new()
+		peek.text = "Show what's sent"
+		peek.flat = true
+		peek.pressed.connect(func():
+			shown.visible = not shown.visible
+			peek.text = "Hide the log lines" if shown.visible else "Show what's sent")
+		v.add_child(peek)
+		v.add_child(shown)
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(msg)
 	var row := HBoxContainer.new()
@@ -95,7 +115,7 @@ func _send() -> void:
 		info.net = "%s, room %s, %s, peer %d, %d players, tokens %d: %s" % [net.role, net.link.code,
 			"open" if net.link.open else "NOT open", int(net.link.my_id), net.peers.size(),
 			n.state.tokens.size(), str(net.status_text).left(160)]
-	var crash := AppLog.crash_tail()
+	var crash := AppLog.crash_tail() if crash_box.button_pressed else ""
 	if crash != "":
 		info.last_crash_log = crash      # the last run closed unexpectedly: the end of its log
 	var body := JSON.stringify({"kind": "suggestion" if kind.selected == 1 else "bug", "text": t, "info": info,

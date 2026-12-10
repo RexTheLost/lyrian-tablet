@@ -4,14 +4,26 @@ extends Logger
 ## logs/lyrian-tablet.log next to the exe (saves/logs while developing; the app's own folder on
 ## Android). Every engine message and error goes in, flushed line by line, so a crash still leaves
 ## the last lines behind. A clean exit ends the file with CLEAN_END; if the old file has no such
-## line at the next start, the last run crashed: it's kept as last-crash.log and a report sends
-## its tail along (report_box.gd).
+## line at the next start, the last run crashed: it's kept as last-crash.log and the report box
+## offers to send its tail along (report_box.gd; the player can untick it).
+## Privacy: the user's home folder, account name and the program folder are replaced by <home>,
+## <user> and <app> before anything is written (scrub()).
+## Two copies running at once: each takes its own slot (lyrian-tablet.log, lyrian-tablet-2.log ...)
+## marked by a .pid file that the running copy refreshes every HEARTBEAT seconds (Session's timer
+## calls heartbeat()); a marker older than STALE seconds is free. (OS.is_process_running can't be
+## used: on Windows it only knows processes this one started.) So the second copy never empties the
+## first one's log or calls it a crash.
 
 const CLEAN_END := "=== closed normally"
 const MAX_LINES := 4000      # a runaway error loop can't fill the disk
+const SLOTS := 8
+const HEARTBEAT := 10.0
+const STALE := 30
 
 static var instance: AppLog = null
 static var crashed_last_time := false
+static var slot := 1
+static var _scrub: Array = []      # [[text, replacement], ...] longest first
 
 var _file: FileAccess
 var _lines := 0
@@ -26,12 +38,40 @@ static func dir() -> String:
 	return ProjectSettings.globalize_path("res://saves/logs")
 
 
+static func _name(n: int) -> String:
+	return "lyrian-tablet" if n == 1 else "lyrian-tablet-%d" % n
+
+
 static func path() -> String:
-	return dir().path_join("lyrian-tablet.log")
+	return dir().path_join(_name(slot) + ".log")
+
+
+static func pid_path(n := slot) -> String:
+	return dir().path_join(_name(n) + ".pid")
 
 
 static func crash_path() -> String:
 	return dir().path_join("last-crash.log")
+
+
+## A slot is free when no running copy has refreshed its .pid file lately.
+static func _slot_free(n: int) -> bool:
+	var p := pid_path(n)
+	if not FileAccess.file_exists(p):
+		return true
+	if FileAccess.get_file_as_string(p).strip_edges().to_int() == OS.get_process_id():
+		return true
+	return int(Time.get_unix_time_from_system()) - FileAccess.get_modified_time(p) > STALE
+
+
+## Rewrites this copy's .pid file so another copy starting now sees the slot is taken.
+static func heartbeat() -> void:
+	if instance == null:
+		return
+	var pf := FileAccess.open(pid_path(), FileAccess.WRITE)
+	if pf:
+		pf.store_string(str(OS.get_process_id()))
+		pf.close()
 
 
 ## Starts logging (once). Called by the Session autoload at start-up.
@@ -39,21 +79,28 @@ static func start(version: String) -> void:
 	if instance != null:
 		return
 	DirAccess.make_dir_recursive_absolute(dir())
+	_build_scrub()
+	slot = 1
+	for n in range(1, SLOTS + 1):
+		if _slot_free(n):
+			slot = n
+			break
 	var old := path()
 	if FileAccess.file_exists(old):
 		var txt := FileAccess.get_file_as_string(old)
 		if txt.strip_edges() != "" and not txt.strip_edges().ends_with(CLEAN_END):
 			crashed_last_time = true
 			DirAccess.copy_absolute(old, crash_path())
-		DirAccess.copy_absolute(old, dir().path_join("lyrian-tablet.old.log"))
+		DirAccess.copy_absolute(old, dir().path_join(_name(slot) + ".old.log"))
 	instance = AppLog.new()
 	instance._file = FileAccess.open(old, FileAccess.WRITE)
-	instance._write("=== Lyrian Tablet %s, %s %s, started %s" % [version, OS.get_name(), OS.get_version(),
-		Time.get_datetime_string_from_system(false, true)])
+	instance._write("=== Lyrian Tablet %s, %s %s, started %s%s" % [version, OS.get_name(), OS.get_version(),
+		Time.get_datetime_string_from_system(false, true), "" if slot == 1 else " (copy %d running at once)" % slot])
 	OS.add_logger(instance)
+	heartbeat()
 
 
-## Writes the clean-exit line (the next start then knows this run didn't crash).
+## Writes the clean-exit line (the next start then knows this run didn't crash) and frees the slot.
 static func finish() -> void:
 	if instance == null:
 		return
@@ -64,18 +111,59 @@ static func finish() -> void:
 		instance._file.close()
 		instance._file = null
 	instance._lock.unlock()
+	DirAccess.remove_absolute(pid_path())
 
 
-## The last `n` lines of the crashed run's log ("" when the last run ended normally).
+## The last `n` lines of the crashed run's log ("" when the last run ended normally). Scrubbed
+## again here, for logs written by 0.28.15 before scrubbing existed.
 static func crash_tail(n := 60, max_chars := 4000) -> String:
 	if not crashed_last_time or not FileAccess.file_exists(crash_path()):
 		return ""
+	if _scrub.is_empty():
+		_build_scrub()
 	var lines := FileAccess.get_file_as_string(crash_path()).split("\n")
 	var tail := "\n".join(lines.slice(maxi(0, lines.size() - n)))
-	return tail.right(max_chars)
+	return scrub(tail).right(max_chars)
+
+
+## What gets hidden: the program folder, the user's home folder and the account name, in both
+## slash styles (Windows paths show up with either).
+static func _build_scrub() -> void:
+	var pairs := []
+	var bs := char(92)
+	var add := func(p: String, rep: String) -> void:
+		p = p.strip_edges().trim_suffix("/").trim_suffix(bs)
+		if p.length() < 3:
+			return
+		for v in [p, p.replace(bs, "/"), p.replace("/", bs)]:
+			pairs.append([v, rep])
+	if OS.has_feature("template"):
+		add.call(OS.get_executable_path().get_base_dir(), "<app>")
+	add.call(ProjectSettings.globalize_path("res://"), "<app>")
+	add.call(OS.get_user_data_dir(), "<userdata>")
+	for env in ["USERPROFILE", "HOME"]:
+		add.call(OS.get_environment(env), "<home>")
+	pairs.sort_custom(func(a, b): return str(a[0]).length() > str(b[0]).length())
+	for env in ["USERNAME", "USER"]:
+		var u := OS.get_environment(env).strip_edges()
+		if u.length() >= 2:
+			# last, and only as a path piece (".../Max/..."), so "max_hp" is left alone
+			pairs.append(["/" + u, "/<user>", true])
+			pairs.append([bs + u, bs + "<user>", true])
+	_scrub = pairs
+
+
+static func scrub(s: String) -> String:
+	for p in _scrub:
+		if p.size() > 2:
+			s = s.replace(str(p[0]), str(p[1]))       # the account name: exact case
+		else:
+			s = s.replacen(str(p[0]), str(p[1]))      # folders: Windows ignores case
+	return s
 
 
 func _write(line: String) -> void:
+	line = scrub(line)
 	_lock.lock()
 	if _file and _lines < MAX_LINES:
 		_file.store_line("[%s] %s" % [Time.get_time_string_from_system(), line])
