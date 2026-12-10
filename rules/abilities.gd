@@ -1056,7 +1056,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			lines.append("   The astra level rises to %d (Astra Poisoning rules)." % int(c.state.combat.astra))
 		if ef.has("mark_self"):
 			# Vital Flurry: the user remembers this target
-			lines.append_array(c.add_condition(user, str(ef.mark_self), int(target.id), {}, int(user.id)))
+			lines.append_array(c.add_condition(user, str(ef.mark_self), int(target.id), {}, int(user.id), true))
 		if ef.has("cond_add"):
 			# a stacking modifier (Focused Gaze: -1 Agility each time)
 			var add := int(eval_expr(str(ef.get("value", "1")), user, vars).value)

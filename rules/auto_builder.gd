@@ -210,7 +210,7 @@ func _classes() -> void:
 					for x in kg.allowed:
 						if not pref.has(x):
 							pref.append(x)
-					_spread(e.key_skills, pref, int(kg.points), 5)
+					_spread(e.key_skills, pref, int(kg.points), 5, false)
 			if s >= 3 and e.skills.is_empty():
 				_class_skills(id, e)
 			if s >= 5 and str(e.heart) == "":
@@ -235,25 +235,29 @@ func _best_stat(opts: Array) -> String:
 ## The class's Skills step: its points into the role's skills it allows (5 per skill at most).
 func _class_skills(id: String, e: Dictionary) -> void:
 	var cd := b.class_data(id)
-	var cap := CharacterBuilder.class_skill_points(cd)
-	var allowed: Array = CharacterBuilder.class_skill_grant(cd).allowed
+	var grant := CharacterBuilder.class_skill_grant(cd)
+	if grant.has("discipline_points"):
+		var opts := b.discipline_options(id)
+		if not opts.is_empty():
+			e.discipline = opts[0]
+		return
+	var cap: int = grant.points
+	var allowed: Array = grant.allowed
 	if cap <= 0:
 		return
-	if allowed.is_empty():
-		allowed = role.skills.duplicate()
 	var pref: Array = role.skills.filter(func(s): return allowed.has(s))
 	for s in allowed:
 		if not pref.has(s):
 			pref.append(s)
-	_spread(e.skills, pref, cap, 5)
+	_spread(e.skills, pref, cap, 5, false)
 	if not _valid(["skills"]):         # over the skill cap: spread thinner
 		e.skills = {}
-		_spread(e.skills, pref, cap, 2)
+		_spread(e.skills, pref, cap, 2, false)
 
 
 ## Puts `points` into `into` over `skills`, at most `each` per skill per pass, never past the skill
 ## cap counting what the character already has there (race, class, breakthroughs).
-func _spread(into: Dictionary, skills: Array, points: int, each: int) -> void:
+func _spread(into: Dictionary, skills: Array, points: int, each: int, any_overflow := true) -> void:
 	var ch := b.build()
 	var cap := ch.skill_cap()
 	var left := points
@@ -271,6 +275,8 @@ func _spread(into: Dictionary, skills: Array, points: int, each: int) -> void:
 			left -= n
 			moved = true
 		if not moved:
+			if not any_overflow:
+				break
 			# every preferred skill is full: any other skill with room
 			for s in RulesConst.SKILLS:
 				if left <= 0:

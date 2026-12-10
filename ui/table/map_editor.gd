@@ -239,9 +239,12 @@ func refresh() -> void:
 	nr.add_child(ne)
 	nr.add_child(tb._button("Save map", func():
 		var nm := (lib_name if lib_name.strip_edges() != "" else m.name).strip_edges()
+		if not await tb.confirm_library_save(map_save_path(nm)):
+			return
 		m.name = nm
 		var p := save_map(nm)
-		tb._log("Map saved: %s" % p.get_file())
+		if p != "":
+			tb._log("Map saved: %s" % p.get_file())
 		refresh()))
 	for f in list_maps():
 		var fr := HBoxContainer.new()
@@ -561,7 +564,8 @@ func _random_section() -> void:
 ## Builds a random map in place (the old one is kept until Keep / Cancel).
 func generate(seed_value: int) -> void:
 	if _gen_before.is_empty():
-		_gen_before = _snap()
+		_gen_before = _snap(true)
+	tb.table_path = ""      # even a preview can be saved before Keep
 	gen_seed = seed_value
 	var m := MapGen.build(gen_kind, clampi(gen_size.x, 10, BattleMap.MAX_SIZE), clampi(gen_size.y, 10, BattleMap.MAX_SIZE), gen_density, seed_value, tb.prop_catalog())
 	tb.state.map = m
@@ -593,13 +597,13 @@ func cancel_generated() -> void:
 	var before := _gen_before
 	_gen_before = {}
 	_restore(before)
-	_refit_tokens(tb.state.map)
-	tb._rebuild_tokens()
 
 
 ## Tokens that no longer fit (off the map, in a wall) move to the nearest free square.
-func _refit_tokens(m: BattleMap) -> void:
+func _refit_tokens(m: BattleMap, restored_cells := {}) -> void:
 	for t in tb.state.tokens:
+		if restored_cells.has(int(t.id)):
+			continue
 		var c := TableState.cell_of(t)
 		if not m.in_bounds(c) or not m.fits(c, BattleMap.size_cells(t.size)) or not tb.state.can_place(int(t.id), c, BattleMap.size_cells(t.size)):
 			c = tb.state.free_cell_near(Vector2i(clampi(c.x, 0, m.width - 1), clampi(c.y, 0, m.height - 1)), BattleMap.size_cells(t.size))
@@ -919,8 +923,16 @@ func shape(a: Vector2i, b: Vector2i) -> Array:
 	return out
 
 
-func _snap() -> Dictionary:
-	return {"map": tb.state.map.to_dict().duplicate(true), "fog": tb.state.fog.duplicate()}
+func _snap(generated_map := false) -> Dictionary:
+	var snap := {"map": tb.state.map.to_dict().duplicate(true), "fog": tb.state.fog.duplicate()}
+	if generated_map:
+		snap.table_path = tb.table_path
+		snap.heights = tb.state.heights.duplicate()
+		snap.placed = tb.state.placed.duplicate(true)
+		snap.cells = {}
+		for token in tb.state.tokens:
+			snap.cells[int(token.id)] = token.cell.duplicate()
+	return snap
 
 
 ## Records the map as it was before a change.
@@ -933,11 +945,21 @@ func _push(snap: Dictionary) -> void:
 
 func _restore(s: Dictionary) -> void:
 	tb.state.map = BattleMap.from_dict(s.map)
+	if s.has("table_path"):
+		tb.table_path = str(s.table_path)
+		tb.state.heights = s.heights.duplicate()
+		tb.state.placed = s.placed.duplicate(true)
+		for token in tb.state.tokens:
+			if s.cells.has(int(token.id)):
+				token.cell = s.cells[int(token.id)].duplicate()
+		_refit_tokens(tb.state.map, s.cells)  # tokens added after the snapshot still need a legal square
 	tb.state.fog = (s.fog as Dictionary).duplicate()
 	edit_cell = Vector2i(-1, -1)
 	area = Rect2i()
 	_preview([])
 	_map_changed()
+	if s.has("table_path"):
+		tb._rebuild_tokens()
 	tb._rebuild_fog()
 	refresh()
 
@@ -945,7 +967,7 @@ func _restore(s: Dictionary) -> void:
 func undo() -> bool:
 	if undo_stack.is_empty():
 		return false
-	redo_stack.append(_snap())
+	redo_stack.append(_snap(undo_stack.back().has("table_path")))
 	_restore(undo_stack.pop_back())
 	return true
 
@@ -953,7 +975,7 @@ func undo() -> bool:
 func redo() -> bool:
 	if redo_stack.is_empty():
 		return false
-	undo_stack.append(_snap())
+	undo_stack.append(_snap(redo_stack.back().has("table_path")))
 	_restore(redo_stack.pop_back())
 	return true
 
@@ -1050,18 +1072,35 @@ static func maps_dir() -> String:
 	return ProjectSettings.globalize_path("res://saves/maps")
 
 
-func save_map(nm: String) -> String:
-	DirAccess.make_dir_recursive_absolute(maps_dir())
+## Windows reserves these device names even with an extension or in a different case.
+static func usable_basename(base: String, fallback: String) -> String:
+	if base.replace(".", "").strip_edges().is_empty():
+		return fallback
+	var stem := base.get_slice(".", 0).strip_edges().to_lower()
+	if stem in ["con", "prn", "aux", "nul", "conin$", "conout$"] or (stem.length() == 4 and stem.left(3) in ["com", "lpt"] and stem.right(1) in "123456789¹²³"):
+		return fallback + "-" + base
+	return base
+
+
+static func map_save_path(nm: String) -> String:
 	var slug := nm.to_lower().strip_edges().replace(" ", "-")
 	var re := RegEx.create_from_string("[^a-z0-9_-]")
 	slug = re.sub(slug, "", true)
-	if slug == "":
-		slug = "map"
-	var path := maps_dir().path_join(slug + ".map.json")
+	slug = usable_basename(slug, "map")
+	return maps_dir().path_join(slug + ".map.json")
+
+
+func save_map(nm: String) -> String:
+	DirAccess.make_dir_recursive_absolute(maps_dir())
+	var path := map_save_path(nm)
 	var d: Dictionary = tb.state.map.to_dict()
 	d.bg = tb.state.bg
+	d.bg_rect = tb.state.bg_rect
 	d.heights = tb.state.heights
 	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		tb._log("Could not save map %s: %s." % [path.get_file(), error_string(FileAccess.get_open_error())])
+		return ""
 	f.store_string(JSON.stringify(d))
 	f.close()
 	return path
@@ -1089,8 +1128,11 @@ func load_map(path: String) -> void:
 		return
 	var m := BattleMap.from_dict(d)
 	tb.state.map = m
+	tb.table_path = ""
 	clear_history()
+	_gen_before = {}
 	tb.state.bg = str(d.get("bg", ""))
+	tb.state.bg_rect = d.bg_rect if typeof(d.get("bg_rect")) == TYPE_ARRAY and d.bg_rect.size() == 4 else []
 	tb.state.heights = {}
 	for k in d.get("heights", {}):
 		tb.state.heights[str(k)] = int(d.heights[k])

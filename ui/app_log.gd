@@ -57,9 +57,10 @@ static func start(version: String) -> void:
 static func finish() -> void:
 	if instance == null:
 		return
-	instance._write(CLEAN_END)
 	instance._lock.lock()
 	if instance._file:
+		# The final marker has its own slot, even after ordinary messages hit MAX_LINES.
+		instance._file.store_line("[%s] %s" % [Time.get_time_string_from_system(), CLEAN_END])
 		instance._file.close()
 		instance._file = null
 	instance._lock.unlock()

@@ -11,7 +11,9 @@ var tb: Node3D
 var panel: PanelContainer
 var body: VBoxContainer
 var tab := "Encounter"
-var rested_recently := false      # a Rest since the last fight: the next one asks first
+var rested_recently: bool:
+	get: return tb.state.rested_recently
+	set(value): tb.state.rested_recently = value
 var scroll: ScrollContainer
 # encounter builder
 var q := ""
@@ -317,8 +319,15 @@ func _make_enemy_tab() -> void:
 			tb.add_custom_enemy(m)
 		refresh()))
 	c.add_child(tb._button("Save to my bestiary", func():
+		var basename := MapEditor.usable_basename(str(m.name).strip_edges().to_lower().replace(" ", "-").validate_filename(), "enemy")
+		var path := _my_dir().path_join(basename + ".json")
+		if not await tb.confirm_library_save(path):
+			return
 		DirAccess.make_dir_recursive_absolute(_my_dir())
-		var f := FileAccess.open(_my_dir().path_join(str(m.name).to_lower().replace(" ", "-") + ".json"), FileAccess.WRITE)
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f == null:
+			tb._log("Could not save %s to the custom bestiary: %s." % [m.name, error_string(FileAccess.get_open_error())])
+			return
 		f.store_string(JSON.stringify(m, "\t"))
 		f.close()
 		tb._log("[b]GM[/b] saved %s to the custom bestiary." % m.name)

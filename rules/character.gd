@@ -15,6 +15,8 @@ var skills := {}
 var expertises := {}
 ## Bonuses to skills that ignore the cap (race grants, items): {"Magic": 5}
 var skill_bonus := {}
+## Optional bonus only when a Transmuter ability is used in a craft of this discipline.
+var transmuter_points := {}
 var spirit_core := 0          # total EXP spent
 var armor_guard := 0          # Equipment value added to Guard
 var armor_block := 0          # Armour block value used by Block
@@ -122,6 +124,10 @@ func skill_cap() -> int:
 	return RulesConst.SKILL_CAP
 
 
+static func expertise_value(entry: Dictionary) -> int:
+	return int(entry.points) * RulesConst.EXPERTISE_MULT + int(entry.get("flat", 0))
+
+
 ## Best expertise bonus that applies to a roll with `skill`. If `expertise` is given, only that
 ## one is considered (the player says which specialty they are using).
 func expertise_bonus(skill: String, expertise := "") -> int:
@@ -130,7 +136,7 @@ func expertise_bonus(skill: String, expertise := "") -> int:
 		var e: Dictionary = expertises[key]
 		if e.skill != skill or (expertise != "" and key != expertise):
 			continue
-		best = maxi(best, int(e.points) * RulesConst.EXPERTISE_MULT)
+		best = maxi(best, expertise_value(e))
 	return best
 
 
@@ -169,14 +175,14 @@ func creation_errors() -> Array[String]:
 		var e: Dictionary = expertises[key]
 		if not RulesConst.SKILLS.has(e.skill):
 			errs.append("expertise %s has unknown skill %s" % [key, e.skill])
-		if int(e.points) * RulesConst.EXPERTISE_MULT > skill_cap():
+		if expertise_value(e) > skill_cap():
 			errs.append("expertise %s is over the cap" % key)
 	return errs
 
 
 func to_dict() -> Dictionary:
 	return {"name": name, "ruleset": ruleset, "main": main, "sub": sub, "stat_bonus": stat_bonus,
-		"skills": skills, "expertises": expertises, "skill_bonus": skill_bonus,
+		"skills": skills, "expertises": expertises, "skill_bonus": skill_bonus, "transmuter_points": transmuter_points,
 		"spirit_core": spirit_core, "armor_guard": armor_guard, "armor_block": armor_block,
 		"has_shield": has_shield, "guard_bonus": guard_bonus, "is_grunt": is_grunt,
 		"armor_penalty": armor_penalty, "abilities": abilities, "race_name": race_name,
@@ -195,7 +201,7 @@ static func from_dict(d: Dictionary) -> Character:
 		if k in c:
 			c.set(k, d[k])
 	# JSON numbers come back as floats
-	for dict_name in ["main", "sub", "stat_bonus", "skills", "skill_bonus", "armor_penalty", "extra",
+	for dict_name in ["main", "sub", "stat_bonus", "skills", "skill_bonus", "transmuter_points", "armor_penalty", "extra",
 			"class_steps", "items", "materials"]:
 		var dd: Dictionary = c.get(dict_name)
 		for k in dd:
@@ -227,7 +233,52 @@ static func from_dict(d: Dictionary) -> Character:
 		for id in c.abilities:
 			if "in-combat burden capacity increases by" in CharacterBuilder.ability_text(rd.by_index(str(id))).to_lower():
 				c.burden_limit += 1
+	if int(d.get("extra", {}).get("v", 0)) == 2 and not c.extra.has("derived_02815"):
+		c._migrate_v2_derived()
 	return c
+
+
+## Only replace fields that still equal the old builder's value for the saved choices.
+## Keep v2 so combat continues to apply its legacy movement-speed adjustment.
+func _migrate_v2_derived() -> void:
+	if not creation.has("race_id") or ruleset == "" or not FileAccess.file_exists("res://data/rules/%s/manifest.json" % ruleset):
+		return
+	var is_pixie := str(creation.get("subrace_id", "")) == "pixie"
+	var has_gunslinger := class_steps.has("gunslinger")
+	var greatshield := "shield--great-"
+	var has_great := int(creation.get("items", {}).get(greatshield, 0)) > 0 and int(items.get(greatshield, 0)) > 0
+	if not (is_pixie or has_gunslinger or has_great):
+		return
+	if not _rules_cache.has(ruleset):
+		_rules_cache[ruleset] = RulesData.open(ruleset)
+	var b := CharacterBuilder.from_dict(creation, _rules_cache[ruleset])
+	var fresh := b.build()
+	extra = extra.duplicate()
+	if is_pixie and b.has_true_ability("tiny-pixie"):
+		stat_bonus = stat_bonus.duplicate()
+		for pair in [["agility", 2], ["toughness", -2]]:
+			var stat_name: String = pair[0]
+			var target := int(fresh.stat_bonus.get(stat_name, 0))
+			if int(stat_bonus.get(stat_name, 0)) == target - int(pair[1]):
+				stat_bonus[stat_name] = target
+	if has_gunslinger and int(extra.get("initiative", 0)) == int(b.bt_totals().initiative):
+		extra.initiative = fresh.extra.initiative
+	if has_great:
+		# Old Greatshields contributed neither has_shield nor shield_block. An ordinary
+		# shield (or the old Shielding Potion prefix match) could set those independently.
+		var old_has_shield := false
+		var old_block := RulesConst.SHIELD_BLOCK_BONUS
+		for item_id in b.items:
+			var it := b.item(item_id)
+			var nm := str(it.get("name", ""))
+			if not Proficiency.is_greatshield(nm) and nm.to_lower().begins_with("shield"):
+				old_has_shield = true
+				if Proficiency.needed_for_item(b.rd, it) == "Shields" and not proficiencies.has("Shields"):
+					old_block = RulesConst.SHIELD_BLOCK_BONUS - 1
+		if has_shield == old_has_shield and shield_block == old_block:
+			has_shield = fresh.has_shield
+			shield_block = fresh.shield_block
+	extra.derived_02815 = 1
 
 
 static var _traits := {}

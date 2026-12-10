@@ -93,10 +93,12 @@ static func sheet_data(b: CharacterBuilder, keep := {}) -> Dictionary:
 		for sk in ch.skills:
 			if not RulesConst.SKILLS.has(sk):
 				d.other_skills.append([str(sk), str(ch.skills[sk])])
+		for discipline in ch.transmuter_points:
+			d.other_skills.append(["Transmuter: " + str(discipline), "+%d (Transmuter abilities only)" % int(ch.transmuter_points[discipline])])
 	d.expertises = []
 	if ch:
 		for k in ch.expertises:
-			d.expertises.append([str(k), "+%d" % (int(ch.expertises[k].points) * RulesConst.EXPERTISE_MULT)])
+			d.expertises.append([str(k), "+%d" % Character.expertise_value(ch.expertises[k])])
 	d.classes = []
 	d.breakthroughs = []
 	d.items = []

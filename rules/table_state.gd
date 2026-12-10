@@ -12,6 +12,7 @@ var roll_log: Array = []     # {"text": bbcode, "time": unix}
 var next_id := 1
 ## Combat engine state (rules/combat.gd); empty when no fight is running.
 var combat := {}
+var rested_recently := false      # the GM asks before a second Rest without an intervening fight
 ## Skill-encounter events (rules/combat.gd) and the GM's fog of war ("x,y" -> true).
 var events: Array = []
 var next_event_id := 1
@@ -488,7 +489,7 @@ func to_dict() -> Dictionary:
 	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
 		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats,
 		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "bg_rect": bg_rect, "zones": zones, "heights": heights,
-		"light": light, "environment": environment, "cold": cold, "sun": sun}
+		"light": light, "environment": environment, "cold": cold, "sun": sun, "rested_recently": rested_recently}
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -505,6 +506,7 @@ static func from_dict(d: Dictionary) -> TableState:
 	s.next_id = int(d.get("next_id", s.tokens.size() + 1))
 	s.rng_seed = int(d.get("seed", 0))
 	s.combat = d.get("combat", {})
+	s.rested_recently = bool(d.get("rested_recently", false))
 	s.events = d.get("events", [])
 	for ev in s.events:
 		for k in ["id", "hp", "max_hp", "hazard", "max_hazard", "dc", "initiative"]:

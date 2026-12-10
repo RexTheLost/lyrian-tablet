@@ -1062,52 +1062,63 @@ func _class_detail(box: VBoxContainer, cd: Dictionary) -> void:
 
 func _class_skill_editor(v: VBoxContainer, cd: Dictionary, e: Dictionary) -> void:
 	var grant := CharacterBuilder.class_skill_grant(cd)
+	if grant.has("discipline_points"):
+		_show_invalid_skill_choices(v, grant, e.skills, e.expertises)
+		v.add_child(_label("Choose the crafting discipline for %d Transmuter points:" % grant.discipline_points, 14, C_ACCENT))
+		var select := _option(b.discipline_options(e.id), e.get("discipline", ""))
+		select.item_selected.connect(func(n): e.discipline = select.get_item_metadata(n); _rebuild())
+		v.add_child(select)
+		return
+	_skill_grant_editor(v, grant, e.skills, e.expertises)
+
+
+func _key_skill_editor(v: VBoxContainer, cd: Dictionary, e: Dictionary) -> void:
+	_skill_grant_editor(v, b.key_skill_grant(cd), e.key_skills, e.key_expertises)
+
+
+func _show_invalid_skill_choices(v: VBoxContainer, grant: Dictionary, picks: Dictionary, expertises: Dictionary) -> void:
+	var allocation := CharacterBuilder.resolve_skill_grant(grant, picks, expertises)
+	if allocation.problem == "":
+		return
+	v.add_child(_label(allocation.problem, 14))
+	var reset := Button.new()
+	reset.text = "Reset this step's skill choices"
+	reset.pressed.connect(func(): picks.clear(); expertises.clear(); _rebuild())
+	v.add_child(reset)
+
+
+func _skill_grant_editor(v: VBoxContainer, grant: Dictionary, picks: Dictionary, expertises: Dictionary) -> void:
+	_show_invalid_skill_choices(v, grant, picks, expertises)
 	for s in grant.fixed:
-		v.add_child(_label("+%d %s (given)" % [grant.fixed[s], s], 14, C_OK))
-	var allowed: Array = grant.allowed
+		if s == grant.exchange_skill:
+			v.add_child(_label("%d %s points. Each point spent on an expertise below replaces one of these points." % [grant.fixed[s], s], 14, C_ACCENT))
+		else:
+			v.add_child(_label("+%d %s (given)" % [grant.fixed[s], s], 14, C_OK))
+	for k in grant.flat_expertises:
+		v.add_child(_label("+%d %s (expertise bonus, given)" % [grant.flat_expertises[k].flat, k], 14, C_OK))
+	if grant.exchange_skill != "":
+		_expertise_editor(v, expertises, [grant.exchange_skill])
+		return
 	var total: int = grant.points
 	if total <= 0:
 		return
-	v.add_child(_label("Spend %d points (an expertise point counts as 2):" % total, 14, C_ACCENT))
+	var note := " (each point exchanged gives +2 expertise)" if grant.allows_expertise else ""
+	v.add_child(_label("Spend %d skill points%s:" % [total, note], 14, C_ACCENT))
 	var grid := GridContainer.new()
 	grid.columns = 6
 	v.add_child(grid)
-	for s in allowed:
+	for s in grant.allowed:
 		grid.add_child(_label(s, 14))
-		var sp := _spin(int(e.skills.get(s, 0)), 0, total)
+		var sp := _spin(int(picks.get(s, 0)), 0, total)
 		sp.value_changed.connect(func(val):
 			if int(val) == 0:
-				e.skills.erase(s)
+				picks.erase(s)
 			else:
-				e.skills[s] = int(val)
+				picks[s] = int(val)
 			_refresh())
 		grid.add_child(sp)
-	_expertise_editor(v, e.expertises, allowed)
-
-
-## The key ability's skill points (Ranger's Journey: "5 points in one of the following ...").
-func _key_skill_editor(v: VBoxContainer, cd: Dictionary, e: Dictionary) -> void:
-	var g := b.key_skill_grant(cd)
-	for s in g.fixed:
-		v.add_child(_label("+%d %s (given)" % [g.fixed[s], s], 14, C_OK))
-	if int(g.points) <= 0:
-		return
-	if not e.has("key_skills"):
-		e["key_skills"] = {}
-	v.add_child(_label("Spend %d skill points:" % int(g.points), 14, C_ACCENT))
-	var grid := GridContainer.new()
-	grid.columns = 6
-	v.add_child(grid)
-	for s in g.allowed:
-		grid.add_child(_label(s, 14))
-		var sp := _spin(int(e.key_skills.get(s, 0)), 0, int(g.points))
-		sp.value_changed.connect(func(val):
-			if int(val) == 0:
-				e.key_skills.erase(s)
-			else:
-				e.key_skills[s] = int(val)
-			_refresh())
-		grid.add_child(sp)
+	if grant.allows_expertise:
+		_expertise_editor(v, expertises, grant.allowed)
 
 
 func _expertise_editor(v: VBoxContainer, exps: Dictionary, allowed: Array) -> void:
@@ -1546,7 +1557,7 @@ func _step_review() -> void:
 			sk.append("%s +%d" % [name_, t])
 	s.add_child(_rich("[b]Trained skills:[/b] " + (", ".join(sk) if not sk.is_empty() else "none")))
 	if not ch.expertises.is_empty():
-		s.add_child(_rich("[b]Expertises:[/b] " + ", ".join(ch.expertises.keys().map(func(k): return "%s +%d" % [k, int(ch.expertises[k].points) * 2]))))
+		s.add_child(_rich("[b]Expertises:[/b] " + ", ".join(ch.expertises.keys().map(func(k): return "%s +%d" % [k, Character.expertise_value(ch.expertises[k])]))))
 	var cls := b.classes.map(func(c): return "%s %d/8" % [b.class_data(c.id).name, c.steps])
 	s.add_child(_rich("[b]Classes:[/b] " + (", ".join(cls) if not cls.is_empty() else "none")))
 	var bts := b.breakthroughs.map(func(id): return b.breakthrough(id).get("name", id))
@@ -1628,18 +1639,37 @@ func _save() -> void:
 	data.merge(keep, true)      # campaign state (injuries, materials...) isn't the creator's to drop
 	data["complete"] = b.is_complete()
 	UserMinis.embed(data)       # its own mini goes in the file (another PC, or Sheet Maker -> Tablet)
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string(JSON.stringify(data, "\t"))
-	f.close()
+	var err := _write_character(path, data)
+	if err != OK:
+		status_msg = ""
+		error_label.text = "[color=#%s]Could not save %s: %s.[/color]" % [C_BAD.to_html(false), path.get_file(), error_string(err)]
+		return
 	file_path = path
 	status_msg = "Saved %s%s → %s" % [b.name, "" if b.is_complete() else " (draft)", path]
 	_rebuild()      # the Review "still to do" box is rebuilt too (a name typed just now)
 
 
+## Write beside the destination so a failed save cannot truncate the previously saved character.
+static func _write_character(path: String, data: Dictionary) -> Error:
+	var pending := "%s.%d-%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
+	var file := FileAccess.open(pending, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	var written := file.store_string(JSON.stringify(data, "\t"))
+	file.flush()
+	var err := file.get_error() if written else ERR_FILE_CANT_WRITE
+	file.close()
+	if err == OK:
+		err = DirAccess.rename_absolute(pending, path)
+	if err != OK:
+		DirAccess.remove_absolute(pending)
+	return err
+
+
 ## Where a save goes: the file it came from if the name still matches it, else <name>.json, or
 ## <name>-2.json ... when that file holds another character (never overwrite someone else).
 func save_path_for(nm: String) -> String:
-	var base := _slug(nm)
+	var base := MapEditor.usable_basename(_slug(nm), "character")
 	if file_path != "":
 		var own := file_path.get_file().get_basename()
 		if own == base or (own.begins_with(base + "-") and own.trim_prefix(base + "-").is_valid_int()):
@@ -1901,6 +1931,8 @@ func make_random(role: String, race := "", seed_value := -1) -> void:
 	if seed_value < 0:
 		seed_value = randi()
 	b = AutoBuilder.make(b.rd, role, seed_value, race, "", extra)
+	keep = {}
+	file_path = ""
 	selected_class = ""
 	status_msg = "Made %s, a %s %s. Change anything you like, then save." % [b.name, str(b.race().get("name", "")), AutoBuilder.ROLES[role].label.to_lower()]
 	_show_step(STEPS.size() - 1)

@@ -109,7 +109,8 @@ static func craft_skill_names() -> Array:
 ## skill points to spend in Athletics, Stealth ...", "You gain 5 points in one of the following: ...").
 ## {"fixed": {skill: n}, "points": n to spend, "allowed": [skills for them], "found": any grant read}
 static func skill_grant(text: String) -> Dictionary:
-	var out := {"fixed": {}, "points": 0, "allowed": [], "found": false}
+	var out := {"fixed": {}, "points": 0, "allowed": [], "found": false, "exchange_skill": "",
+		"allows_expertise": "exchange any skill point" in text.to_lower(), "flat_expertises": {}}
 	var low := text.to_lower().replace("expert knowledge", "common knowledge")
 	var all := RulesConst.SKILLS.keys() + craft_skill_names()
 	var re := RegEx.create_from_string("\\+?(\\d+) (?:skill )?points? (?:in|to spend (?:in|on)|on)\\b|\\+(\\d+) to (?=[a-z])")
@@ -118,16 +119,23 @@ static func skill_grant(text: String) -> Dictionary:
 		var m: RegExMatch = hits[i]
 		var stop := hits[i + 1].get_start() if i + 1 < hits.size() else low.length()
 		var rest := low.substr(m.get_end(), stop - m.get_end())
-		var dot := rest.find(". ")
-		if dot >= 0:
-			rest = rest.substr(0, dot)
+		rest = rest.get_slice("\n", 0).get_slice(".", 0)
+		var n := int(m.get_string(1) + m.get_string(2))
+		if rest.strip_edges() == "art: calligraphy expertise skill" and "not doubled" in low:
+			out.flat_expertises["Art: Calligraphy"] = {"skill": "Art", "points": 0, "flat": n}
+			out.found = true
+			continue
 		var named := []
 		for s in all:
 			if RegEx.create_from_string("\\b%s\\b" % s.to_lower()).search(rest):
 				named.append(s)
+		if "category skill" in rest:
+			var categories := stats_in(rest)
+			for skill in RulesConst.SKILLS:
+				if RulesConst.SKILLS[skill] in categories and not named.has(skill):
+					named.append(skill)
 		if named.is_empty():
 			continue
-		var n := int(m.get_string(1) + m.get_string(2))
 		out.found = true
 		if named.size() == 1 and not "one of the following" in rest:
 			out.fixed[named[0]] = int(out.fixed.get(named[0], 0)) + n
@@ -136,22 +144,83 @@ static func skill_grant(text: String) -> Dictionary:
 			for s in named:
 				if not out.allowed.has(s):
 					out.allowed.append(s)
+	if out.allows_expertise and out.points == 0 and out.fixed.size() == 1:
+		out.exchange_skill = out.fixed.keys()[0]
 	return out
 
 
 ## A class's Skills step grant (its "skills" text).
 static func class_skill_grant(cd: Dictionary) -> Dictionary:
-	var g := skill_grant(text_of(cd, "skills"))
+	var rule := text_of(cd, "skills")
+	var g := skill_grant(rule)
+	# These points only apply when using a Transmuter ability in a craft.
+	var transmutation := RegEx.create_from_string("You gain (\\d+) Transmuter points").search(rule)
+	if transmutation:
+		g.discipline_points = int(transmutation.get_string(1))
+		g.found = true
 	if not g.found:      # unreadable text: the old reading, 5 points in the skills it names
 		g.points = 5
 		g.allowed = skills_in(text_of(cd, "skills"))
+	# Points a player spends by hand in the Skills step may go to an expertise of an allowed skill
+	# (rules: "Instead of choosing a main skill, a player may instead opt to expertise"; Saboteur's
+	# text names "Stealth Expertise"). A fixed single-skill grant still needs the exchange sentence.
+	if int(g.points) > 0:
+		g.allows_expertise = true
 	return g
 
 
 ## A class's key ability's skill grant (Rogue's Journey: +5 Roguecraft and +5 to spend ...).
 func key_skill_grant(cd: Dictionary) -> Dictionary:
 	var ka := rd.by_index(str(cd.get("keyAbility", "")))
-	return skill_grant(ability_text(ka)) if not ka.is_empty() else {"fixed": {}, "points": 0, "allowed": [], "found": false}
+	return skill_grant(ability_text(ka))
+
+
+## Read the same allocation for both the sheet and its validation. A single named skill
+## defaults to the whole grant, less points exchanged for a specialty of that skill.
+static func resolve_skill_grant(g: Dictionary, picks: Dictionary, specialties: Dictionary) -> Dictionary:
+	var skills: Dictionary = g.fixed.duplicate()
+	var exps: Dictionary = g.flat_expertises.duplicate(true)
+	var exchange: String = g.exchange_skill
+	var budget: int = int(g.fixed[exchange]) if exchange != "" else int(g.points)
+	var invested := 0
+	var chosen := {}
+	var earned := {}
+	var problem := ""
+	for skill in picks:
+		var n := int(picks[skill])
+		if n == 0:
+			continue
+		if g.fixed.has(skill) and n > 0 and n <= int(g.fixed[skill]):
+			continue  # Older saves explicitly assigned the already granted skill.
+		if not g.allowed.has(skill) or n < 0 or n > budget:
+			problem = "Invalid skill allocation for %s." % skill
+			continue
+		chosen[skill] = n
+		invested += n
+	for key in specialties:
+		var e: Dictionary = specialties[key]
+		var skill := str(e.get("skill", ""))
+		var n := int(e.get("points", 0))
+		if not g.allows_expertise or (skill != exchange and not g.allowed.has(skill)) or n <= 0 or n > budget:
+			problem = "Invalid expertise allocation for %s." % key
+			continue
+		earned[key] = {"skill": skill, "points": n}
+		invested += n
+	if invested > budget:
+		problem = "Allocated more than the %d granted points." % budget
+	else:
+		if exchange != "":
+			skills[exchange] -= invested
+		skills.merge(chosen)
+		exps.merge(earned)
+	return {"skills": skills, "expertises": exps, "spent": invested, "problem": problem}
+
+
+func discipline_options(id: String) -> Array:
+	var options := Crafting.CRAFT_TYPES.duplicate()
+	if id == "alkahest":
+		options.erase(str(class_entry("transmuter").get("discipline", "")))
+	return options
 
 
 static func leading_int(v) -> int:
@@ -666,13 +735,14 @@ func set_class_steps(id: String, steps: int) -> void:
 		classes = classes.filter(func(c): return c.id != id)
 		return
 	if e.is_empty():
-		e = {"id": id, "steps": 0, "req_ok": false, "skills": {}, "key_skills": {}, "expertises": {},
+		e = {"id": id, "steps": 0, "req_ok": false, "skills": {}, "key_skills": {}, "expertises": {}, "key_expertises": {},
 			"heart": "", "soul": ""}
 		classes.append(e)
 	e.steps = clampi(steps, 1, 8)
 	if e.steps < 3:
 		e.skills = {}
 		e.expertises = {}
+		e.erase("discipline")
 	if e.steps < 5:
 		e.heart = ""
 	if e.steps < 7:
@@ -1271,17 +1341,21 @@ func class_errors() -> Array[String]:
 			elif st.status == "gm":
 				e.append("%s: your GM must confirm its requirement (%s)." % [cd.name, st.why])
 		var kg := key_skill_grant(cd)
-		if c.steps >= 1 and int(kg.points) > 0:
-			var ks := 0
-			for s in c.get("key_skills", {}):
-				ks += int(c.key_skills[s])
-			if ks != int(kg.points):
-				e.append("%s: spend the key ability's %d skill points (%d spent)." % [cd.name, kg.points, ks])
+		var key := resolve_skill_grant(kg, c.get("key_skills", {}), c.get("key_expertises", {}))
+		if c.steps >= 1:
+			if key.problem != "":
+				e.append("%s: %s" % [cd.name, key.problem])
+			if int(kg.points) > 0 and key.spent != kg.points:
+				e.append("%s: spend the key ability's %d skill points (%d spent)." % [cd.name, kg.points, key.spent])
 		if c.steps >= 3:
-			var cap := class_skill_points(cd)
-			if cap > 0 and class_skill_points_spent(c) != cap:
-				e.append("%s: spend all %d class skill points (%d spent)." % [cd.name, cap,
-					class_skill_points_spent(c)])
+			var cg := class_skill_grant(cd)
+			var choice := resolve_skill_grant(cg, c.get("skills", {}), c.get("expertises", {}))
+			if choice.problem != "":
+				e.append("%s: %s" % [cd.name, choice.problem])
+			if int(cg.points) > 0 and choice.spent != cg.points:
+				e.append("%s: spend all %d class skill points (%d spent)." % [cd.name, cg.points, choice.spent])
+			if cg.has("discipline_points") and not discipline_options(c.id).has(c.get("discipline", "")):
+				e.append("%s: choose a crafting discipline for Transmuter points." % cd.name)
 		if c.steps >= 5 and c.heart == "":
 			e.append("%s: choose the Heart stat." % cd.name)
 		if c.steps >= 7 and c.soul == "":
@@ -1299,7 +1373,7 @@ func skill_errors() -> Array[String]:
 		if int(c.skills[s]) > c.skill_cap():
 			e.append("%s has %d points; the cap is %d." % [s, c.skills[s], c.skill_cap()])
 	for k in c.expertises:
-		if int(c.expertises[k].points) * RulesConst.EXPERTISE_MULT > c.skill_cap():
+		if Character.expertise_value(c.expertises[k]) > c.skill_cap():
 			e.append("Expertise %s is over the cap." % k)
 	for k in free_expertises:
 		if str(k).split(":")[0].strip_edges() == "" or not ":" in str(k):
@@ -1456,26 +1530,30 @@ func build() -> Character:
 				exps[k] = bce[k].duplicate()
 	for c in classes:
 		var cd := class_data(c.id)
-		if int(c.steps) >= 1:      # key ability: its fixed skills and the points you spent
-			var kg := key_skill_grant(cd)
-			for s in kg.fixed:
-				skills[s] = int(skills.get(s, 0)) + int(kg.fixed[s])
-			for s in c.get("key_skills", {}):
-				if kg.allowed.has(s):
-					skills[s] = int(skills.get(s, 0)) + int(c.key_skills[s])
-		var cg := class_skill_grant(cd)
-		if int(c.steps) >= 3:      # Skills step: "+5 skill points in Alchemy" is given outright
-			for s in cg.fixed:
-				skills[s] = int(skills.get(s, 0)) + int(cg.fixed[s])
-		for s in c.get("skills", {}):
-			if cg.allowed.has(s):
-				skills[s] = int(skills.get(s, 0)) + int(c.skills[s])
-		for k in c.get("expertises", {}):
-			var e: Dictionary = c.expertises[k]
-			if exps.has(k):
-				exps[k].points = int(exps[k].points) + int(e.points)
-			else:
-				exps[k] = e.duplicate()
+		var grants := []
+		if int(c.steps) >= 1:
+			grants.append(resolve_skill_grant(key_skill_grant(cd), c.get("key_skills", {}), c.get("key_expertises", {})))
+		if int(c.steps) >= 3:
+			var cg := class_skill_grant(cd)
+			grants.append(resolve_skill_grant(cg, c.get("skills", {}), c.get("expertises", {})))
+			var discipline := str(c.get("discipline", ""))
+			if cg.has("discipline_points") and discipline_options(c.id).has(discipline):
+				ch.transmuter_points[discipline] = int(ch.transmuter_points.get(discipline, 0)) + int(cg.discipline_points)
+				var original := class_entry("transmuter")
+				if c.id == "alkahest" and int(original.get("steps", 0)) >= 3 and Crafting.CRAFT_TYPES.has(original.get("discipline", "")):
+					var first: String = original.discipline
+					ch.transmuter_points[first] = int(ch.transmuter_points.get(first, 0)) + 5
+		for grant in grants:
+			for skill in grant.skills:
+				skills[skill] = int(skills.get(skill, 0)) + int(grant.skills[skill])
+			for k in grant.expertises:
+				var entry: Dictionary = grant.expertises[k]
+				if not exps.has(k):
+					exps[k] = entry.duplicate()
+				else:
+					exps[k].points = int(exps[k].points) + int(entry.points)
+					if entry.has("flat"):
+						exps[k].flat = int(exps[k].get("flat", 0)) + int(entry.flat)
 	for s in skills.keys():
 		if int(skills[s]) == 0:
 			skills.erase(s)
@@ -1503,10 +1581,11 @@ func build() -> Character:
 			ch.shield_block = 7
 			ch.armor_penalty = {"initiative": int(ch.armor_penalty.get("initiative", 0)) + 1,
 				"evasion": int(ch.armor_penalty.get("evasion", 0)) + 2 + (1 if unskilled else 0)}
-		elif nm.to_lower().begins_with("shield"):
+		elif need == "Shields":
+			var block := RulesConst.SHIELD_BLOCK_BONUS - (1 if unskilled else 0)
+			ch.shield_block = maxi(ch.shield_block, block) if ch.has_shield else block
 			ch.has_shield = true
 			if unskilled:
-				ch.shield_block = RulesConst.SHIELD_BLOCK_BONUS - 1   # +3 instead of +4 when Blocking
 				ch.armor_penalty = {"initiative": int(ch.armor_penalty.get("initiative", 0)),
 					"evasion": int(ch.armor_penalty.get("evasion", 0)) + 1}
 	ch.proficiencies = profs
@@ -1581,6 +1660,10 @@ static func from_dict(src: Dictionary, rules: RulesData = null) -> CharacterBuil
 			c["key_skills"] = {}
 		for k in c.key_skills:
 			c.key_skills[k] = int(c.key_skills[k])
+		if not c.has("key_expertises"):
+			c.key_expertises = {}
+		for k in c.key_expertises:
+			c.key_expertises[k].points = int(c.key_expertises[k].points)
 		for k in c.get("expertises", {}):
 			c.expertises[k].points = int(c.expertises[k].points)
 	for k in ["exp", "ip", "clim"]:

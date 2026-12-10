@@ -3359,10 +3359,7 @@ func add_character_file(path: String) -> Dictionary:
 		return {}
 	UserMinis.adopt(d)          # a mini made in the Sheet Maker / on another PC travels in the file
 	d.erase("mini_file")
-	if typeof(d.get("creation")) == TYPE_DICTIONARY and not (d.creation as Dictionary).is_empty() and str(d.get("name", "")) == "":
-		var built := CharacterBuilder.from_dict(d.creation, rd).build().to_dict()     # only the Creator's choices: build it
-		built.merge(d, true)
-		d = built
+	d = _built_sheet(d)
 	var ch := Character.from_dict(d)
 	if ch.name.strip_edges() == "":
 		_log("[color=#%s]That file has no character in it (no name): %s[/color]" % [C_BAD.to_html(false), path.get_file()])
@@ -3379,6 +3376,17 @@ func add_character_file(path: String) -> Dictionary:
 	_select(int(t.id))
 	_log("[b]%s[/b] joins the table." % ch.name)
 	return t
+
+
+## A Creator file can contain just the build choices and its campaign extras.
+func _built_sheet(d: Dictionary) -> Dictionary:
+	if str(d.get("name", "")).strip_edges() != "" or typeof(d.get("creation")) != TYPE_DICTIONARY or d.creation.is_empty():
+		return d
+	var built := CharacterBuilder.from_dict(d.creation, rd).build().to_dict()
+	var built_name: String = built.name
+	built.merge(d, true)
+	built.name = built_name
+	return built
 
 
 func add_monster(monster_id: String, side := "enemy") -> Dictionary:
@@ -3485,6 +3493,9 @@ func save_table(path := "") -> String:
 	if path == "":
 		path = table_path_for(state.map.name)
 	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		_log("[color=#%s]Could not save table %s: %s.[/color]" % [C_BAD.to_html(false), path.get_file(), error_string(FileAccess.get_open_error())])
+		return ""
 	f.store_string(JSON.stringify(state.to_dict(), "\t"))
 	f.close()
 	table_path = path
@@ -3499,7 +3510,7 @@ var table_path := ""      # the file this table was loaded from / last saved to 
 func table_path_for(map_name: String) -> String:
 	if table_path != "":
 		return table_path
-	var base := map_name.to_lower().replace(" ", "-").validate_filename()
+	var base := MapEditor.usable_basename(map_name.strip_edges().to_lower().replace(" ", "-").validate_filename(), "table")
 	var path := tables_dir().path_join(base + ".json")
 	var n := 2
 	while FileAccess.file_exists(path):
@@ -3523,7 +3534,10 @@ func _map_bg_texture() -> Texture2D:
 	if int(_bg_cache.key) != key:
 		var img := Image.new()
 		var raw := Marshalls.base64_to_raw(b64)
-		if img.load_jpg_from_buffer(raw) != OK and img.load_png_from_buffer(raw) != OK:
+		# Map saves contain PNG (alpha) or JPEG. Calling the JPEG decoder on a PNG logs a spurious error.
+		var is_png := raw.size() >= 8 and raw.slice(0, 8) == PackedByteArray([137, 80, 78, 71, 13, 10, 26, 10])
+		var err := img.load_png_from_buffer(raw) if is_png else img.load_jpg_from_buffer(raw)
+		if err != OK:
 			return null
 		_bg_cache = {"key": key, "tex": ImageTexture.create_from_image(img)}
 	return _bg_cache.tex
@@ -3585,7 +3599,16 @@ func _map_image_dialog() -> void:
 
 func _save_table() -> void:
 	var p := save_table()
-	_log("[color=#%s]Table saved → %s[/color]" % [C_OK.to_html(false), p])
+	if p != "":
+		_log("[color=#%s]Table saved → %s[/color]" % [C_OK.to_html(false), p])
+
+
+## Library saves may replace an entry deliberately, after a choice showing its filename.
+func confirm_library_save(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return true
+	return await _ask("Replace saved entry?", "%s already exists in your library." % path.get_file(), [
+		{"id": "cancel", "label": "Keep existing entry"}, {"id": "replace", "label": "Replace entry"}]) == "replace"
 
 
 func load_table(path: String) -> void:
@@ -3623,11 +3646,13 @@ func reload_characters() -> void:
 		var path := str(t.get("character", ""))
 		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if path != "" and FileAccess.file_exists(path) else null
 		if typeof(d) == TYPE_DICTIONARY:
+			d = _built_sheet(d)
+		if typeof(d) == TYPE_DICTIONARY and str(d.get("name", "")).strip_edges() != "":
 			characters[int(t.id)] = Character.from_dict(d)       # the file is newest (edited in the Creator)
 		elif typeof(t.get("sheet")) == TYPE_DICTIONARY:
-			characters[int(t.id)] = Character.from_dict(t.sheet)
+			characters[int(t.id)] = Character.from_dict(_built_sheet(t.sheet))
 			if path != "":
-				_log("[color=#%s]%s: its character file is gone (%s); using the copy saved with the table.[/color]" % [C_BAD.to_html(false), t.name, path])
+				_log("[color=#%s]%s: its character file is missing or unreadable (%s); using the copy saved with the table.[/color]" % [C_BAD.to_html(false), t.name, path])
 		elif path != "":
 			_log("[color=#%s]%s: its character file is missing (%s), so it has no sheet. Add the character again from Tokens > Character.[/color]" % [C_BAD.to_html(false), t.name, path])
 
@@ -4604,7 +4629,8 @@ func attack(att: Dictionary, def: Dictionary, kind: String, amods := {}) -> void
 				busy = false
 				_after_combat_change()
 				return
-	if str(chk.cover) == "low" and "bow" in str(w.get("name", "")).to_lower() and state.height_of(att) >= state.height_of(def) + 10:
+	if str(chk.cover) == "low" and chk.ranged and w.get("high_ground", false) and not w.get("improvised", false) \
+			and not kind.begins_with("thrown") and state.height_of(att) >= state.height_of(def) + 10:
 		chk.cover = "none"      # Bow High Ground: shooting down from 10 ft or more, low cover doesn't count
 	var roll := cmb().roll_attack(att, kind, w, amods)
 	var tr := await _attack_tricks(att, def, roll, str(chk.cover))
@@ -7016,7 +7042,7 @@ func _adapt(user: Dictionary) -> void:
 		_log("   Adapt: no room to shift (stats stay 3-9).")
 		return
 	c.add_condition(user, from + "_up", c.cond_value(user, from + "_up") - n, {}, int(user.id), true)
-	c.add_condition(user, to + "_up", c.cond_value(user, to + "_up") + n, {}, int(user.id))
+	c.add_condition(user, to + "_up", c.cond_value(user, to + "_up") + n, {}, int(user.id), true)
 	_log("   %s adapts: %d %s -> %s." % [user.name, n, from.capitalize(), to.capitalize()])
 
 
@@ -7930,7 +7956,7 @@ func _condition_tools(t: Dictionary) -> void:
 			until = c.until_end_of_next(int(t.id))
 		elif du.selected == 3 and c.current_id() >= 0:
 			until = c.until_start_of(c.current_id())
-		for ln in c.add_condition(t, n, int(val.value), until, c.current_id(), true):     # the GM sets it as given
+		for ln in c.add_condition(t, n, int(val.value), until, c.current_id(), true, false):     # the GM sets value and duration as given
 			_log("[b]GM[/b]:" + ln)
 		if du.selected == 0 and t.get("conditions", {}).has(n):
 			t.conditions[n]["keep"] = true      # "until removed": Finish encounter leaves it on
@@ -8472,15 +8498,23 @@ func sheet_of(t: Dictionary) -> Dictionary:
 	if path != "" and FileAccess.file_exists(path):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if typeof(d) == TYPE_DICTIONARY:
-			return d
+			var from_file := _built_sheet(d)
+			if str(from_file.get("name", "")).strip_edges() != "":
+				return from_file
 	if t.has("sheet") and typeof(t.sheet) == TYPE_DICTIONARY:
-		return t.sheet
+		var embedded := _built_sheet(t.sheet)
+		if str(embedded.get("name", "")).strip_edges() != "":
+			return embedded
 	return ch.to_dict()
 
 
 ## Saves a changed sheet everywhere it lives: the token, its file, the campaign's copy, and the
 ## player's own device (online).
 func store_sheet(t: Dictionary, out: Dictionary) -> void:
+	out = _built_sheet(out)
+	if str(out.get("name", "")).strip_edges() == "":
+		_log("[color=#%s]Could not update %s: the character sheet has no name.[/color]" % [C_BAD.to_html(false), t.get("name", "character")])
+		return
 	characters[int(t.id)] = Character.from_dict(out)
 	if typeof(out.get("injuries")) == TYPE_ARRAY:
 		t.injuries = (out.injuries as Array).duplicate()      # Recover / Heal Injury lift the effects

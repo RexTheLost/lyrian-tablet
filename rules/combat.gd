@@ -365,8 +365,20 @@ static func weapons_for(ch: Character, data: RulesData) -> Array:
 				w.reach = 5
 				w.reach_min = 5
 				w.name = "%s (not proficient: improvised)" % w.name
-			out.append(w)
-	out.append({"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false})
+			if w.has("switch_range"):
+				# Two ordinary attack modes, one physical weapon. A generic Thrown Attack is separate.
+				w.switch_slot = out.size()
+				var missile := w.duplicate()
+				missile.ranged = true
+				missile.range = w.switch_range
+				out.append(w)
+				out.append(missile)
+			else:
+				out.append(w)
+	# Older hand-authored sheets without a proficiency list retain their original damage.
+	var untrained := not ch.proficiencies.has(Proficiency.UNARMED) and (not ch.creation.is_empty() or not ch.proficiencies.is_empty())
+	out.append({"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5,
+		"two_handed": false, "untrained_unarmed": untrained})
 	return out
 
 
@@ -389,19 +401,28 @@ static func is_weapon(it: Dictionary) -> bool:
 
 static func weapon_info(it: Dictionary) -> Dictionary:
 	var nm := str(it.name)
-	var txt := str(it.get("description_text", ""))
+	# Mods are optional purchases. Their text is not part of the base weapon's range.
+	var txt := str(it.get("description_text", "")).get_slice("\nMods", 0)
 	var w := {"name": nm, "ranged": false, "range": 5, "reach": 5, "reach_min": 5,
 		"two_handed": ("two-handed" in nm.to_lower() and not ("one-handed" in nm.to_lower())) or ("/two-handed" in nm.to_lower())}
 	var rm := RegEx.create_from_string("(?i)range(?::| of)\\s*(\\d+)\\s*ft").search(txt)
-	var thrown := nm.begins_with("Thrown") or nm.begins_with("Set of Missiles")
-	if rm and not thrown:
+	w.high_ground = txt.begins_with("High Ground:")
+	var wired := RegEx.create_from_string("(?i)throw this weapon up to\\s*(\\d+)\\s*ft").search(txt)
+	if rm and nm.begins_with("Thrown"):
+		# Switch Hit leaves the normal attacks available in melee.
+		w.switch_range = int(rm.get_string(1))
+	elif rm:
 		w.ranged = true
 		w.range = int(rm.get_string(1))
+	elif wired:
+		# Wired Weapon (Saboteur Thread Daggers): "You may throw this weapon up to 30ft as if it
+		# was a throwing weapon." The melee attacks stay; the throw is a second, ranged mode.
+		w.switch_range = int(wired.get_string(1))
 	elif "Refractor" in nm:
 		w.ranged = true
 		w.range = 60
 	if not w.ranged:
-		if RegEx.create_from_string("(?i)\\+5\\s*ft range on your weapon attacks").search(txt) \
+		if "counts as a polearm" in txt.to_lower() or RegEx.create_from_string("(?i)\\+5\\s*ft range on your weapon attacks").search(txt) \
 				or RegEx.create_from_string("(?i)threatened range becomes (5-)?10\\s*ft").search(txt):
 			w.reach = 10
 			w.reach_min = 5
@@ -427,6 +448,8 @@ func dual_wield_index(t: Dictionary, used: Dictionary, kind: String) -> int:
 		var w: Dictionary = ws[i]
 		if bool(w.get("two_handed", false)) or str(w.get("name", "")) == "Unarmed" or bool(w.get("improvised", false)):
 			continue
+		if used.has("switch_slot") and w.get("switch_slot", -1) == used.switch_slot:
+			continue      # melee/ranged modes belong to the same item
 		if not seen_used and w == used:
 			seen_used = true       # the weapon that just attacked (a second copy of it still counts)
 			continue
@@ -672,7 +695,7 @@ func until_text(u: Dictionary) -> String:
 	return " until the %s of %s's %sturn" % [u.when, who, "next " if nxt else ""]
 
 
-func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := -1, replace := false) -> Array[String]:
+func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := -1, replace := false, inherit_keep := true) -> Array[String]:
 	var lines: Array[String] = []
 	var c: Dictionary = t.get("conditions", {})
 	if not replace and c.has(n) and absi(int(c[n].get("value", 0))) > absi(value) and not STACKING_CONDS.has(n):
@@ -744,7 +767,12 @@ func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := 
 		return lines
 	if n == "play_dead":
 		t.play_dead = true
+	var keep := inherit_keep and bool(c.get(n, {}).get("keep", false))
+	if keep:
+		until = {}
 	c[n] = {"value": value, "until": until, "source": source}
+	if keep:
+		c[n].keep = true
 	t.conditions = c
 	if n != "daze":
 		lines.append("   %s: %s%s." % [t.name, cond_label(n, value), until_text(until)])
@@ -1948,11 +1976,12 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 
 ## Can `t` Block the burning that lands at the end of its turn? {ok, rp, damage, blocked}
 func burn_block_option(t: Dictionary) -> Dictionary:
-	if not has_cond(t, "burning") or not alive(t) or flag(t, "downed") or flag(t, "mortal"):
+	if not has_cond(t, "burning") or not alive(t) or flag(t, "downed") or flag(t, "mortal") or has_cond(t, "stun"):
 		return {"ok": false}
 	var cost := 0 if flag(t, "defend") else 1
 	var b := cond_value(t, "burning")
-	return {"ok": rp_now(t) >= cost and b > 0, "rp": cost, "damage": b, "blocked": maxi(0, b - block_of(t))}
+	var blocked := maxi(0, b - block_of(t))
+	return {"ok": rp_now(t) >= cost and blocked < b, "rp": cost, "damage": b, "blocked": blocked}
 
 
 ## Pays for a Block against end-of-turn burning (Defend makes it free); _end_of_turn applies it.
@@ -2482,6 +2511,8 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 	if w.get("improvised", false) and base in ["heavy", "light", "precise"]:
 		# improvised weapons: Heavy 2d6+Power, Light 2d4 (no Power)
 		expr = ("2d6+%d" % int(p.power)) if base == "heavy" else "2d4"
+	if w.get("untrained_unarmed", false) and base in ["light", "heavy", "precise"]:
+		expr = "1"
 	if injured(att, "Eye Injury"):
 		acc_bonus -= 3
 	if mods.get("no_focus", false):
