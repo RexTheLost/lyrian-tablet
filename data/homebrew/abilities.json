@@ -1,0 +1,47 @@
+[
+ {
+  "id": "hb-venom-stinger",
+  "indexId": "hb-venom-stinger",
+  "trueAbilityId": "venom-stinger",
+  "name": "Venom Stinger",
+  "description": "<p>[Homebrew] You strike with your tail, making a Light attack against the target. If it deals damage, the target is Poisoned with Scorpion Venom: at the end of its next turn it takes 1d8 full pierce Poison damage. Scorpion Venom does not stack. You are considered proficient in unarmed attacks for this attack.</p>",
+  "description_text": "[Homebrew] You strike with your tail, making a Light attack against the target. If it deals damage, the target is Poisoned with Scorpion Venom: at the end of its next turn it takes 1d8 full pierce Poison damage. Scorpion Venom does not stack. You are considered proficient in unarmed attacks for this attack.",
+  "manaCost": "1",
+  "apCost": "2",
+  "rpCost": "",
+  "keywords": "Unarmed Strike",
+  "range": "5ft",
+  "requirement": "",
+  "homebrew": true
+ },
+ {
+  "id": "hb-ground-sense",
+  "indexId": "hb-ground-sense",
+  "trueAbilityId": "ground-sense",
+  "name": "Ground Sense",
+  "description": "<p>[Homebrew] You know where every creature within 30 ft is if it is moving on, or standing on, the same ground or floor as you, even if it is invisible or hidden. Creatures that fly, hover, or have not moved since your last turn cannot be sensed this way. Only works while you are touching the ground.</p>",
+  "description_text": "[Homebrew] You know where every creature within 30 ft is if it is moving on, or standing on, the same ground or floor as you, even if it is invisible or hidden. Creatures that fly, hover, or have not moved since your last turn cannot be sensed this way. Only works while you are touching the ground.",
+  "manaCost": "",
+  "apCost": "",
+  "rpCost": "",
+  "keywords": "",
+  "range": "",
+  "requirement": "",
+  "homebrew": true
+ },
+ {
+  "id": "hb-sand-ambush",
+  "indexId": "hb-sand-ambush",
+  "trueAbilityId": "sand-ambush",
+  "name": "Sand Ambush",
+  "description": "<p>[Homebrew] While standing on sand, soil, snow or similar loose ground, you dig in and become hidden until you move or take an action other than Sand Ambush. Your next attack while hidden this way cannot be Dodged. You cannot use this while engaged in melee.</p>",
+  "description_text": "[Homebrew] While standing on sand, soil, snow or similar loose ground, you dig in and become hidden until you move or take an action other than Sand Ambush. Your next attack while hidden this way cannot be Dodged. You cannot use this while engaged in melee.",
+  "manaCost": "",
+  "apCost": "1",
+  "rpCost": "",
+  "keywords": "Quick",
+  "range": "Self",
+  "requirement": "",
+  "homebrew": true
+ }
+]

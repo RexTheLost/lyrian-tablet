@@ -10684,5 +10684,41 @@
     "act_now": "max"
    }
   ]
+ },
+ "venom-stinger": {
+  "target": "enemy",
+  "range": 5,
+  "range_bt": {
+   "id": "girtablilu--scorpionfolk-",
+   "range": 10
+  },
+  "attack": {
+   "kind": "light",
+   "weapon": "none"
+  },
+  "on_damage": [
+   {
+    "cond": "daze",
+    "until": "target_end_next",
+    "if_cond": "scorpion_venom",
+    "if_bt": "paralytic-venom--scorpionfolk-"
+   },
+   {
+    "cond": "scorpion_venom"
+   }
+  ],
+  "note": "Homebrew. Poison: 1d8 full pierce at the end of the target's next turn (doesn't stack). Paralytic Venom: Dazed if it was already poisoned."
+ },
+ "sand-ambush": {
+  "target": "self",
+  "effects": [
+   {
+    "cond": "hiding"
+   }
+  ],
+  "note": "Homebrew. Only on loose ground and not in melee (GM). The next attack while hidden can't be Dodged (GM)."
+ },
+ "ground-sense": {
+  "note": "Homebrew. Knows where moving or standing creatures within 30 ft on the same ground are (GM)."
  }
 }

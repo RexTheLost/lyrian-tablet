@@ -587,6 +587,8 @@ func range_for(t: Dictionary, ab: Dictionary, w: Dictionary) -> int:
 
 func _range_base(t: Dictionary, ab: Dictionary, w: Dictionary) -> int:
 	var sp := spec(ab)
+	if sp.has("range_bt") and c.has_breakthrough(t, str(sp.range_bt.id)):
+		return int(sp.range_bt.range)      # Girtablilu: Venom Stinger reaches 10 ft
 	if sp.has("range"):
 		return int(sp.range)
 	var atk: Dictionary = sp.get("attack", {})
@@ -908,6 +910,8 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 	for ef in effects:
 		if ef.has("if_cond") and not c.has_cond(target, str(ef.if_cond)):
 			continue      # only if the target has this condition (Bestial Command + Independent Action)
+		if ef.has("if_bt") and not c.has_breakthrough(user, str(ef.if_bt)):
+			continue      # only if the user took this breakthrough (homebrew Paralytic Venom)
 		if ef.get("on_user", false) and int(target.id) != int(user.id):
 			var e1: Dictionary = ef.duplicate()
 			e1.erase("on_user")

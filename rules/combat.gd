@@ -91,6 +91,7 @@ const CONDITIONS := {
 	"burning": "Burning X (X damage at the end of its turn; 1 AP removes it)",
 	"bleeding": "Bleeding (1d6 true damage at the start of its turn)",
 	"toxic": "Toxic (1d6 full-pierce damage at the start of its turn)",
+	"scorpion_venom": "Scorpion Venom (1d8 full-pierce Poison at the end of its turn; doesn't stack)",
 	"regrowth": "Regrowth X (heals X at the start of its turn)",
 	"stun": "Stun (AP, AP recovery and RP are 0)", "weakened": "Weakened (max 2 AP, 1 RP)",
 	"shaken": "Shaken (max AP -1)", "daze": "Dazed (immune to Daze)",
@@ -1323,8 +1324,20 @@ func end_low_flight(t: Dictionary) -> Array[String]:
 	return lines
 
 
+## Whether this token's character took a breakthrough (by breakthroughId).
+func has_breakthrough(t: Dictionary, id: String) -> bool:
+	var ch: Character = characters.get(int(t.get("id", -1)))
+	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has(id)
+
+
+## Escape power needed to break this grappler's hold: 8, or 10 against a Girtablilu's pincers.
+func grapple_escape_for(grappler: Dictionary) -> int:
+	return 10 if not grappler.is_empty() and has_breakthrough(grappler, "girtablilu--scorpionfolk-") else GRAPPLE_ESCAPE
+
+
+## Arachne or Girtablilu: a Large second body that counts as mounted (Character.BIG_FORMS).
 static func is_arachne(ch: Character) -> bool:
-	return ch != null and (ch.creation.get("breakthroughs", []) as Array).has("arachne--spiderfolk-")
+	return Character.has_big_form(ch)
 
 
 func in_deep_water(t: Dictionary) -> bool:
@@ -1791,6 +1804,12 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 	if t.is_empty():
 		return lines
 	lines.append_array(zone_trigger(t, "end"))
+	if has_cond(t, "scorpion_venom") and alive(t):
+		# homebrew Scorpionfolk Venom Stinger: once, at the end of the poisoned creature's next turn
+		remove_condition(t, "scorpion_venom")
+		var r := dice.roll(1, 8)
+		lines.append("   %s takes 1d8 %s Scorpion Venom damage (full pierce)." % [t.name, str(r.rolls)])
+		lines.append_array(apply_damage(t, int(r.total)))
 	if has_cond(t, "burning") and alive(t):
 		var b := cond_value(t, "burning")
 		if bool(t.get("burn_block", false)):
@@ -3500,7 +3519,7 @@ func _attack_type(att: Dictionary, w: Dictionary, mods: Dictionary) -> String:
 
 ## Harmful conditions a cleanse can remove ("mind" = non-physical effects like fear and charm).
 const MIND_CONDS := ["fear", "charm", "shaken", "daze", "decree", "forbid", "dirge", "spirit_stigma", "doom", "anathema"]
-const PHYSICAL_CONDS := ["bleeding", "burning", "toxic", "slow", "root", "stagger", "sunder", "blinded", "unbalanced",
+const PHYSICAL_CONDS := ["bleeding", "burning", "toxic", "scorpion_venom", "slow", "root", "stagger", "sunder", "blinded", "unbalanced",
 	"weakened", "soaked", "static", "illumination", "expose", "calcification", "disarmed", "silenced", "circuit_crash", "anti_shield", "stun"]
 
 
@@ -3680,7 +3699,7 @@ func do_target_action(t: Dictionary, tg: Dictionary, id: String) -> Dictionary:
 			var effs: Array = t.get("effects", [])
 			effs.append({"id": "grapple", "name": "Grapple", "kind": "upkeep", "upkeep": {"ap": 4}})
 			t.effects = effs
-			lines.append("[b]%s[/b] grapples [b]%s[/b] (4 AP): both are rooted, %s can't attack, and attacks on %s hit %s instead (no defence). Escape: 1 AP or 1 RP adds its Power; 8 frees it. Upkeep 4 AP at %s's turn." % [t.name, tg.name, tg.name, tg.name, t.name, t.name])
+			lines.append("[b]%s[/b] grapples [b]%s[/b] (4 AP): both are rooted, %s can't attack, and attacks on %s hit %s instead (no defence). Escape: 1 AP or 1 RP adds its Power; %d frees it. Upkeep 4 AP at %s's turn." % [t.name, tg.name, tg.name, tg.name, t.name, grapple_escape_for(t), t.name])
 		"grab_ally":
 			t.grabbing = int(tg.id)
 			lines.append("[b]%s[/b] grabs [b]%s[/b] (1 AP) and drags them along at half speed. Letting go is free." % [t.name, tg.name])
@@ -3732,9 +3751,10 @@ func escape_grapple(t: Dictionary, use_rp: bool) -> Dictionary:
 	var c: Dictionary = conds(t).get("grappled", {})
 	var power := int(c.get("value", 0)) + maxi(1, int(profile(t).power))
 	c.value = power
-	var lines: Array[String] = ["[b]%s[/b] struggles (%s): escape power %d / %d." % [t.name, "1 RP" if use_rp else "1 AP", power, GRAPPLE_ESCAPE]] as Array[String]
-	if power >= GRAPPLE_ESCAPE:
-		var g := state.token(int(t.grappled_by))
+	var g := state.token(int(t.grappled_by))
+	var need := grapple_escape_for(g)
+	var lines: Array[String] = ["[b]%s[/b] struggles (%s): escape power %d / %d." % [t.name, "1 RP" if use_rp else "1 AP", power, need]] as Array[String]
+	if power >= need:
 		if g.is_empty():
 			t.erase("grappled_by")
 			remove_condition(t, "grappled")

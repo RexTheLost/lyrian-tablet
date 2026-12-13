@@ -1,0 +1,17 @@
+[
+ {
+  "id": "hb-scorpionfolk",
+  "indexId": "hb-scorpionfolk",
+  "ancestryId": "scorpionfolk",
+  "name": "Scorpionfolk",
+  "description": "<p>[Homebrew] Scorpionfolk are a hardy subrace of the Chimera, descended from desert scorpions that mutated into a more humanoid direction. Most are kanolith: a jointed, segmented tail ending in a venom stinger, often with chitin plating over the forearms and shoulders. They are patient by nature, at home in heat and dry ground, and known as guides, prospectors and ambush hunters in badland country. Some can feel a footstep through the floor from across a room, which makes them unnerving to sneak up on. Size: Medium</p>",
+  "description_text": "[Homebrew] Scorpionfolk are a hardy subrace of the Chimera, descended from desert scorpions that mutated into a more humanoid direction. Most are kanolith: a jointed, segmented tail ending in a venom stinger, often with chitin plating over the forearms and shoulders. They are patient by nature, at home in heat and dry ground, and known as guides, prospectors and ambush hunters in badland country. Some can feel a footstep through the floor from across a room, which makes them unnerving to sneak up on. Size: Medium",
+  "primaryRace": "Chimera",
+  "trait1": "hb-venom-stinger",
+  "trait2": "hb-ground-sense",
+  "trait3": "hb-sand-ambush",
+  "imageSmUrl": "",
+  "imageLgUrl": "",
+  "homebrew": true
+ }
+]

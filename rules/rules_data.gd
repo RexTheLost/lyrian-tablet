@@ -3,6 +3,7 @@ extends RefCounted
 ## Loads one imported ruleset from data/rules/<version>/ (written by tools/import_rules.py).
 
 const RULES_DIR := "res://data/rules"
+const HOMEBREW_DIR := "res://data/homebrew"
 
 var version := ""
 var _cache := {}
@@ -70,5 +71,18 @@ func _read(n: String):
 		var path := "%s/%s/%s.json" % [RULES_DIR, version, n]
 		var txt := FileAccess.get_file_as_string(path)
 		assert(txt != "", "missing rules file %s" % path)
-		_cache[n] = JSON.parse_string(txt)
+		var data = JSON.parse_string(txt)
+		if typeof(data) == TYPE_ARRAY:
+			data.append_array(homebrew(n))
+		_cache[n] = data
 	return _cache[n]
+
+
+## House-rule entries from data/homebrew/<collection>.json (e.g. the Scorpionfolk), added after
+## the imported ones. Kept outside data/rules/ so a rules re-import never wipes them.
+static func homebrew(collection: String) -> Array:
+	var path := "%s/%s.json" % [HOMEBREW_DIR, collection]
+	if not FileAccess.file_exists(path):
+		return []
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return data if typeof(data) == TYPE_ARRAY else []

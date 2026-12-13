@@ -215,10 +215,10 @@ static func from_dict(d: Dictionary) -> Character:
 	# Own Mount, Extra Arms, Flight...) so old characters get them without a re-save.
 	var sid := str((c.creation if typeof(c.creation) == TYPE_DICTIONARY else {}).get("subrace_id", ""))
 	if sid != "":
-		var arachne := (c.creation.get("breakthroughs", []) as Array).has("arachne--spiderfolk-")
+		var lost := lost_trait(c.creation.get("breakthroughs", []), sid)
 		for idx in subrace_traits(sid):
-			if not c.abilities.has(idx) and not (arachne and sid == "spiderfolk" and idx == subrace_traits(sid).back()):
-				c.abilities.append(idx)      # (Arachne loses Extra Arms, the Spiderfolk's last trait)
+			if not c.abilities.has(idx) and idx != lost:
+				c.abilities.append(idx)      # (Arachne loses Extra Arms, Girtablilu loses Sand Ambush)
 	# Sheets saved before 0.28.11 missed always-on ability numbers (Fighter's +5 HP, Expanded
 	# Circuits' +2 mana, Stoneskin) and Merchant's +1 burden: add them without a re-save.
 	if not c.extra.has("v") and not c.abilities.is_empty():
@@ -283,13 +283,36 @@ func _migrate_v2_derived() -> void:
 
 static var _traits := {}
 
+## Breakthroughs taken at creation that give a sub-race a Large second body, swapping out one
+## racial trait (by its trait slot): Arachne (Spiderfolk) and the homebrew Girtablilu (Scorpionfolk).
+## Both count as mounted and take -10 to swimming.
+const BIG_FORMS := {
+	"arachne--spiderfolk-": {"subrace": "spiderfolk", "loses": "trait2"},
+	"girtablilu--scorpionfolk-": {"subrace": "scorpionfolk", "loses": "trait3"},
+}
+
+
+static func has_big_form(ch: Character) -> bool:
+	return ch != null and (ch.creation.get("breakthroughs", []) as Array).any(func(b): return BIG_FORMS.has(str(b)))
+
+
+## The trait id a big-form breakthrough takes away from this sub-race, or "".
+static func lost_trait(bts: Array, subrace_id: String) -> String:
+	for b in bts:
+		var f: Dictionary = BIG_FORMS.get(str(b), {})
+		if not f.is_empty() and f.subrace == subrace_id:
+			var ids := subrace_traits(subrace_id)
+			var slot := int(str(f.loses).trim_prefix("trait")) - 1
+			return str(ids[slot]) if slot < ids.size() else ""
+	return ""
+
 
 ## A sub-race's trait ability ids (Traits I-III) from the newest imported rules.
 static func subrace_traits(ancestry_id: String) -> Array:
 	if _traits.is_empty():
 		_traits["_loaded"] = []
 		var v := RulesData.latest_version()
-		var list = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules/%s/ancestries.json" % v)) if v != "" else null
+		var list = RulesData.open(v).get_list("ancestries") if v != "" else null
 		if typeof(list) == TYPE_ARRAY:
 			for a in list:
 				var ids := []

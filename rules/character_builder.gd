@@ -1116,6 +1116,9 @@ func race_requirement_mismatch(req: String) -> String:
 				if mine_sub == "spiderfolk" and low.contains("arachne") and not breakthroughs.has("arachne--spiderfolk-"):
 					continue
 				return ""
+			# house rule (homebrew Scorpionfolk): a Girtablilu qualifies wherever an Arachne does
+			if n == "Spiderfolk" and low.contains("arachne") and breakthroughs.has("girtablilu--scorpionfolk-"):
+				return ""
 		return "a " + " or ".join(subs.map(func(n): return "Arachne Spiderfolk" if n == "Spiderfolk" and low.contains("arachne") else n))
 	if not prims.is_empty():
 		var mine_race := str(race().get("name", "")).to_lower()
@@ -1467,8 +1470,8 @@ func abilities() -> Array:
 		out.append(clan_entry().ability)
 	for k in ["trait1", "trait2", "trait3"]:   # Traits I-III (the site's sub-race page lists all three)
 		if str(subrace().get(k, "")) != "":
-			# Arachne: "You lose your extra arms racial ability."
-			if breakthroughs.has("arachne--spiderfolk-") and str(rd.by_index(str(subrace()[k])).get("name", "")) == "Extra Arms":
+			# Arachne: "You lose your extra arms racial ability." (Girtablilu: Sand Ambush)
+			if str(subrace()[k]) == Character.lost_trait(breakthroughs, str(subrace().get("ancestryId", ""))):
 				continue
 			out.append(subrace()[k])
 	for id in breakthroughs:

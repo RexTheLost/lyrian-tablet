@@ -1,0 +1,84 @@
+SCORPIONFOLK - homebrew Chimera sub-race for Angel's Sword (rules 0.13.3)
+Built the same way as Spiderfolk / Arachne. In Lyrian Tablet it loads from
+data/homebrew/ next to the imported rules, so a rules re-import never wipes it.
+Marked [Homebrew] in the Creator.
+
+
+SCORPIONFOLK  (Chimera sub-race)
+Size: Medium
+
+Scorpionfolk are a hardy subrace of the Chimera, descended from desert
+scorpions that mutated into a more humanoid direction. Most are kanolith: a
+jointed, segmented tail ending in a venom stinger, often with chitin plating
+over the forearms and shoulders. They are patient by nature, at home in heat
+and dry ground, and known as guides, prospectors and ambush hunters in badland
+country. Some can feel a footstep through the floor from across a room, which
+makes them unnerving to sneak up on.
+
+As a Chimera they get the Chimera primary race benefits (+1 Toughness,
++1 Awareness, Common plus the Scorpionfolk dialect, +5 skill points).
+
+
+TRAIT I - Venom Stinger
+Cost: 2 AP, 1 Mana    Range: 5 ft    Keywords: Unarmed Strike
+You strike with your tail, making a Light attack against the target. If it
+deals damage, the target is Poisoned with Scorpion Venom: at the end of its
+next turn it takes 1d8 full pierce Poison damage. Scorpion Venom does not
+stack. You are considered proficient in unarmed attacks for this attack.
+
+TRAIT II - Ground Sense
+Passive.
+You know where every creature within 30 ft is if it is moving on, or standing
+on, the same ground or floor as you, even if it is invisible or hidden.
+Creatures that fly, hover, or have not moved since your last turn cannot be
+sensed this way. Only works while you are touching the ground.
+
+TRAIT III - Sand Ambush
+Cost: 1 AP    Range: Self    Keywords: Quick
+While standing on sand, soil, snow or similar loose ground, you dig in and
+become hidden until you move or take an action other than Sand Ambush. Your
+next attack while hidden this way cannot be Dodged. You cannot use this while
+engaged in melee.
+
+
+BREAKTHROUGH - Girtablilu (Scorpionfolk)
+Cost: 0
+Requirements: Must be a scorpionfolk. Can only be taken at character creation.
+You lose your Sand Ambush racial ability. In exchange, your lower body becomes
+that of a great scorpion: you become Large size and your max burden is
+increased by 2. When attempting to move through 5ft wide spaces, it is
+considered difficult terrain for you and many humanoid buildings will struggle
+to accommodate you. You suffer a -10 penalty to swimming and climbing checks.
+Your Venom Stinger has a range of 10 ft instead of 5 ft, and creatures you
+grapple need an escape power of 10 instead of 8 to break free. In addition, you
+count as mounted for the purposes of abilities that require you to be mounted.
+This does not let you be a mount to other creatures.
+
+BREAKTHROUGH - Paralytic Venom (Scorpionfolk)
+Cost: 200
+Requirements: Must be a scorpionfolk.
+If your Venom Stinger deals damage to a target that is already Poisoned by
+Scorpion Venom, it also becomes Dazed until the end of its next turn.
+
+FAST MOVEMENT (official breakthrough, Centaur or Arachne Spiderfolk)
+House rule: a Girtablilu Scorpionfolk also qualifies.
+
+
+DESIGN NOTES
+- Venom Stinger costs the same as Bear Maul (2 AP, 1 Mana). Its venom
+  (1d8, once, no stacking) is weaker than the shop poisons (Weak Spider Poison
+  8 damage, Weak Wyvern Poison 3d6) because it is free and reusable.
+- Girtablilu takes Arachne's full Large-body package. It loses the hiding trait
+  (a Large creature can't dig in), and trades Arachne's faster climbing for
+  10 ft sting reach and a stronger grip. Like Centaurs, it is worse at climbing.
+
+HOW LYRIAN TABLET HANDLES IT
+- Venom Stinger: rolled as a Light attack; Scorpion Venom shows on the token and
+  deals its 1d8 at the end of the target's next turn. Paralytic Venom adds Dazed
+  automatically.
+- Sand Ambush: makes the token Hiding. Checking for loose ground and the
+  no-Dodge attack are left to the GM.
+- Ground Sense: shown on the sheet; the GM tells the player what they sense.
+- Girtablilu: Large size, +2 burden, Sand Ambush removed, counts as mounted,
+  -10 swimming, 10 ft sting, escape 10 - all automatic. The climbing penalty
+  and tight spaces are for the GM.
