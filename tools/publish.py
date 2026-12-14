@@ -16,6 +16,9 @@ The relay admin key is ANGELS_TABLE_ADMIN_KEY in D:/AI/.env (never printed).
 import json, os, re, shutil, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pck_check      # every build is checked for private files before upload
+
 # Builds run with APPDATA pointed at D: (so Godot writes nothing to C:), but gh keeps its login in
 # %APPDATA%/GitHub CLI: point gh at the real folder, or every "gh release" fails with exit 4
 # ("not logged in") after the relay uploads already went out (0.28.15 and 0.28.16).
@@ -77,6 +80,7 @@ def relay_zip(z: Path, exe_name: str, legacy: str) -> Path:
 def build_android() -> Path:
     apk = ROOT / "build" / "LyrianTablet.apk"
     subprocess.run([GODOT, "--headless", "--path", str(ROOT), "--export-debug", "Android", str(apk)], check=True)
+    pck_check.check(apk)      # fails before upload if reports, saves, notes... got packed in
     out = ROOT / "build" / f"LyrianTablet-{version()}.apk"
     out.write_bytes(apk.read_bytes())
     return out
@@ -101,6 +105,7 @@ def build_quest() -> Path:
             sys.exit("Quest export timed out")
     if not apk.exists():
         sys.exit("Quest export failed")
+    pck_check.check(apk)
     out = ROOT / "build" / f"LyrianTablet-{version()}-quest.apk"
     out.write_bytes(apk.read_bytes())
     return out

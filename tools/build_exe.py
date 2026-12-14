@@ -32,6 +32,9 @@ errors = [l for l in (r.stdout + r.stderr).splitlines() if "ERROR" in l]
 if not out.exists() or errors:
     print("\n".join(errors) or "export failed")
     sys.exit(1)
+sys.path.insert(0, str(root / "tools"))
+import pck_check
+pck_check.check(out)      # fails the build if reports, saves, notes... got packed in
 for kind in ["characters", "tables"]:
     src, dst = root / "saves" / kind, out.parent / kind
     dst.mkdir(exist_ok=True)
