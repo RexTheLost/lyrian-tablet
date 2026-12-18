@@ -17,6 +17,7 @@ extends VBoxContainer
 ##   chosen anything the player picked or edited (the picker, "Edit this mini"): never replaced.
 
 const MiniEquip := preload("res://ui/mini_workshop/mini_equip.gd")
+const MiniPackFolder := preload("res://ui/mini_workshop/mini_pack_folder.gd")   # (2026-12-18, code: Opus)
 const DEBOUNCE := 0.25            # seconds of quiet before a changed mini is built (stepping through a list builds once)
 
 var creator: Control
@@ -108,6 +109,8 @@ func _ready() -> void:
 		float_panel.add_child(body_box)
 	else:
 		add_child(body_box)
+	if MiniPackFolder.is_stand_in(dir):
+		body_box.add_child(MiniPackFolder.notice(use_pack, true))      # (2026-12-18) the stand-in says so, with a folder picker
 	caption = Label.new()
 	caption.name = "MiniCaption"
 	caption.theme_type_variation = "Hint"
@@ -138,6 +141,21 @@ func _ready() -> void:
 	set_folded(folded)
 	if pack.is_empty():
 		caption.text = "The parts pack is missing: no preview."
+	refresh()
+
+
+## (2026-12-18, code: Opus) A pack folder was chosen in the stand-in notice: the preview is built again from it.
+func use_pack(new_dir: String) -> void:
+	dir = new_dir
+	pack = MiniAssembler.load_pack(dir)
+	var n := body_box.get_node_or_null("PackNotice") if body_box else null
+	if n:
+		n.queue_free()
+	if caption:
+		caption.text = MiniPackFolder.just_chosen
+	MiniPackFolder.just_chosen = ""
+	_sig = ""
+	_want_sig = ""
 	refresh()
 
 
