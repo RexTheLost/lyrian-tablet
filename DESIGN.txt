@@ -1196,6 +1196,40 @@ HOMEBREW CONTENT
   loses Sand Ambush, counts as mounted, -10 swim, 10 ft sting, escape 10). Paralytic Venom (200).
   House rule: a Girtablilu qualifies for Fast Movement. Big-form breakthroughs: Character.BIG_FORMS.
 
+3D MINIS FROM PARTS (VerboseBard's fork, merged 2026-12-18, commit 7b0193e)
+---------------------------------------------------------------------------
+Built by the user's buddy VerboseBard (github.com/VerboseBard/lyrian-tablet, branch
+minis-handover, release minis-2026-12-18) on top of 0.28.18. His own notes: docs/minis/*.md
+(README first). His code is marked with "PRIVATE BUILD" / "PRIVATE PROTOTYPE" comments.
+- Mini builder (Main menu > Make a mini > Build from parts; also the mini picker and the creator):
+  body, outfit, armour, hair, ears, horns, tail, wings, cloak, hat, back gear, belt, each hand;
+  colour screen (areas, swatches, 15 sets); Try its moves. Code: ui/mini_workshop/
+  (mini_assembler.gd is the core).
+- Automatic mini for every character from race, sub-race, figure, main class and gear, live in
+  the creator (mini_auto.gd + mini_auto.json; a new class needs a line in its "classes" table,
+  e.g. harlequin -> performer, or tests/regress_mini_auto.gd fails). Recipe saved inside the
+  character file (mini_file.recipe); older builds ignore it.
+- On the table: the mini wears the equipped gear and plays moves chosen from what the hands hold;
+  arrows, bolts, bullets, thrown weapons and flasks fly (ui/table/projectiles.gd); height by race
+  (rules/mini_height.gd); nameplates. Built on our person.glb rig and clip names.
+- Inventory: equipped slots (main hand, off hand, shield, armour), hands model, weapon groups and
+  their properties, per-copy items, Inventory panel, weapon cards on the table, Attacks box on
+  the printed sheet (rules/hands.gd, inventory.gd, weapon_groups.gd, equipment_slots.gd).
+- About 43 rules fixes (docs/minis/FIXES.md), incl. Laceration now 1d6 the moment the last AP is
+  spent (once per turn) and Sickened lowering rolls; safe saves (temp file + one .bak,
+  rules/safe_file.gd); less work for the hosting PC; no mini leak at Quit; Start combat window
+  scrolls.
+- Parts pack: ~480 MB of .glb/.png, NOT in git. Found by LYRIAN_MINI_PACK, a folder chosen in the
+  game, or a lyrian-mini-pack folder beside the project/program (dev copy: D:\AI\lyrian-mini-pack).
+  Without it the small stand-in pack in assets/mini_parts/ is used.
+- Tests: python tools/minis/matrix.py <prefix> with GODOT, LYRIAN_MINI_PACK, LT_FIXTURES set
+  (fixtures zip from his release). 2026-12-18 after the merge: 49 jobs, 17941 passed, 0 failed
+  (the two window jobs, start-combat-window and host-keep, not run).
+- Open (decide before a release): how players get the pack (size vs Android, platform parity);
+  online play with minis never tested between two PCs; his 8 rules questions in
+  docs/minis/QUESTIONS-FOR-THE-AUTHOR.md; his next update overwrites ui/mini_workshop/, his
+  tests, tools/minis/ and docs/minis/ (so tell him about the harlequin line).
+
 BUILD ORDER (each step playable before the next)
 ------------------------------------------------
  1. Updater: import 0.13.3 into versioned JSON, plus the diff report.            [x]
