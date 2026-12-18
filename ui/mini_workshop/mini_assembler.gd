@@ -663,10 +663,18 @@ const CHOP := ["axe", "mace", "hammer", "pickaxe", "sickle"]
 const BOWS := ["bow"]
 const SHOOTERS := ["pistol", "hand_crossbow", "wand", "crossbow", "musket", "cannon"]
 const SWINGS := ["flask", "sling"]
+const LIGHTS := ["flask", "lantern"]      # PRIVATE BUILD 2026-12-17 (weapon handling 2): held things that are no weapon
 ## priority 4: two-handed guns shoot from the shoulder; a spear held in both hands thrusts head first
 const SHOULDER_GUNS := ["crossbow", "musket", "cannon"]
 const PISTOLS := ["pistol", "hand_crossbow"]      # ranged holds (2026-12-13): one-hand guns, held low at the side (Idle_Pistol)
 const THRUSTERS := ["spear"]
+## PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): the pole hold of pick_moves' "arm_hold": [clip, share of its length,
+## turns in degrees: "out" = upper arm away from the body, "lean_out" / "lean_fwd" = the pole's top away from the body / forward
+## (the hand turns, the pole keeps the hold's own direction otherwise)]; pole_hold_body: the turns for one body instead.
+## His Idle at its first frame (the pole upright, head up, foot on the ground) with the upper arm 20 degrees out from the body,
+## so the pole stands clear of the leg, the head and a spider body's back legs; see weapon-handling-pictures for the tried holds.
+static var pole_hold := ["Idle", 0.0, {"out": 20.0}]
+static var pole_hold_body := {"heavy_m": {"out": 28.0}, "heavy_bull_m": {"out": 26.0}}     # their longer arms: the foot stays above the ground
 ## 2hsword round 2 (2026-12-17): the two-hand blade's attacks that keep the upper arms low enough for an outfit flagged no_arms_up
 ## (they take turns, in this order); see pick_moves
 const NO_UP_2H := ["Attack_Thrust_Sword_2H", "Attack_Rising_2H"]
@@ -695,8 +703,15 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 	if left_item in SHIELDS:
 		left_item = "shield"
 	var shield := right_item == "shield" or left_item == "shield"
-	var r := "" if right_item == "shield" else right_item
-	var l := "" if left_item == "shield" else left_item
+	# PRIVATE BUILD 2026-12-17 (weapon handling 2; Claude Opus): a flask or lantern is no weapon. Held beside a weapon, the weapon's
+	# hand does the work with that weapon's one-hand move, as beside a shield, and draws it (before: the flask or lantern hand drew,
+	# struck, or joined a two-weapon attack). A bow or gun beside a light gets its move beside a shield (the bash, the one-hand shot).
+	var light := ""
+	for h in [[right_item, left_item, "R"], [left_item, right_item, "L"]]:
+		if h[0] in LIGHTS and h[1] != "" and h[1] != "shield" and not (h[1] in LIGHTS):
+			light = h[2]
+	var r := "" if right_item == "shield" or light == "R" else right_item
+	var l := "" if left_item == "shield" or light == "L" else left_item
 	var one := r if r != "" else l
 	var left := r == "" and l != ""              # the only weapon is in the left hand: mirrored moves
 	var sfx := "_L" if left else ""
@@ -706,7 +721,7 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 			attack = ["Attack_Kick"]
 		else:
 			attack = ["Attack_Punch_L" if right_item == "shield" else "Attack_Punch"]
-	elif shield:
+	elif shield or light != "":
 		if one == "whip":
 			attack = ["Attack_Whip_Lash" + sfx, "Attack_Stab_1H" + sfx]     # weapon-holds 7b: the whip's own lash (older packs: the stab)
 		elif one in STAB_BLADES:
@@ -788,14 +803,14 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 		out["attack_b"] = [NO_UP_2H[1] + sfx, NO_UP_2H[0] + sfx]     # (a pack without the rising cut: the thrust again)
 	var bolt := "Cast_Bolt" if (right_item == "" or right_item in CAST_TOOLS or left_item == "shield") else "Cast_Bolt_L"
 	# the two-arm casts only with empty hands or a casting tool: a blade is never thrown up
-	var two_arm: bool = not shield and not no_up and (r == "" or r in CAST_TOOLS) and (l == "" or l in CAST_TOOLS)
+	var two_arm: bool = not shield and light == "" and not no_up and (r == "" or r in CAST_TOOLS) and (l == "" or l in CAST_TOOLS)
 	out["cast"] = [bolt]
 	out["cast_area"] = ["Cast_Area" if two_arm else bolt]
 	out["cast_self"] = ["Cast_Self" if two_arm else bolt]
 	out["channel"] = ["Cast_Channel" if two_arm else bolt]
 	# 2hsword (2026-12-17): with a two-hand blade the FREE hand casts and the blade stays at the hip, point forward (Cast_Bolt_L let
 	# it hang along the leg); older packs: the plain bolt
-	if not shield and (r == "" or l == "") and one in TWO_HAND_BLADES:
+	if not shield and light == "" and (r == "" or l == "") and one in TWO_HAND_BLADES:     # PRIVATE BUILD 2026-12-18 (weapon handling 2: not beside a light)
 		for ck in ["cast", "cast_area", "cast_self", "channel"]:
 			out[ck] = ["Cast_Bolt_2HB" + sfx] + (out[ck] as Array)
 	if no_up and right_item == "" and left_item == "":
@@ -811,7 +826,9 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 	# priority 4: the throw (thrown weapons, missiles, flasks, a rock: from the weapon hand), the draw, the off-hand's strike
 	# throws round (2026-12-11): the throw's technique follows what is thrown (THROWS-AUDIT.md Part B); the knife throw is the
 	# fallback for older packs. Flasks and bottles use a FREE hand: the right if it is empty, else the left.
-	var tl := "_L" if (left and right_item != "shield") or (right_item == "shield" and l == "") else ""
+	# PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): a shield in the right hand and a weapon in the left: the LEFT hand
+	# throws its own item (before: the right, shield, hand was given the throw, and its arm is held in the guard, so nobody threw)
+	var tl := "_L" if left or (right_item == "shield" and l == "") else ""
 	var thrown_item := l if tl == "_L" else (r if r != "" else l)
 	var free_l := "_L" if right_item != "" and left_item == "" else ("" if right_item == "" else "_L")
 	out["throw_under"] = ["Attack_Throw_Under" + free_l]                      # arms stay low: fine in every outfit
@@ -834,11 +851,23 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 			out["draw"] = ["Draw_Weapon_2H" + sfx, "Draw_Weapon" + sfx]     # sword fix 2026-12-13: both hands on the handle at the guard (older packs: the one-hand draw)
 		elif r != "" or l != "":
 			out["draw"] = ["Draw_Weapon" + sfx]
+	if light != "" and out.has("draw"):
+		out["draw"] = ["Draw_Weapon" + sfx]       # PRIVATE BUILD 2026-12-17 (weapon handling 2): one hand draws, the other keeps the light
+	if light != "" and one in SHOOTERS and not (one in PISTOLS):
+		# PRIVATE BUILD 2026-12-18 (weapon handling 2; Claude Opus): a gun beside a light shoots one-handed; the light's arm is kept
+		# as his Idle holds it in the shot (the shot was keyed with that hand under the gun). A Dictionary, not a role (see bake_skinned)
+		out["light_keep"] = {"side": light, "roles": ["attack", "attack_b"]}
+	if right_item == "shield" and left_item == "shield":
+		# PRIVATE BUILD 2026-12-17 (weapon handling 2; Claude Opus): a shield in each hand: no hand is free, so there is no throw: the
+		# table falls back to the kick (before: one shield hand cast and the other threw). The casts stay as they were (the right
+		# shield arm casts, the left hangs): both two-arm casts tried (Cast_Bolt_2H, Cast_Bolt_2HB) put one shield through the other
+		for role in ["attack_throw", "throw_lob", "throw_under"]:
+			out.erase(role)
 	if r != "" and l != "" and not (r in STAFF_LIKE) and not (l in STAFF_LIKE):
 		out["attack_offhand"] = ["Attack_Offhand"]
 	# idle hold fix (2026-12-13): a sword in hand is held in a low guard while the mini stands (and walks: the walk takes the
 	# holding arm(s) from this clip, see _hold_walk), never hanging down along the leg. Older packs: his Idle and Walk.
-	if (r == "" or l == "") and one in TWO_HAND_BLADES and not shield:     # (beside a shield: held one-handed, below)
+	if (r == "" or l == "") and one in TWO_HAND_BLADES and not shield and light == "":     # (beside a shield: held one-handed, below) PRIVATE BUILD 2026-12-18 (weapon handling 2): beside a light too
 		out["idle"] = ["Idle_2H" + sfx]
 		out["walk"] = ["Walk_Guard_2H" + sfx]     # 2hsword round 2: our own walk in guard (older packs: his walk + the guard arms, _hold_walk)
 	elif (r in HOLD_SWORDS or r in TWO_HAND_BLADES) and (l in HOLD_SWORDS or l in TWO_HAND_BLADES):
@@ -851,7 +880,7 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 	# muzzle at the ground ahead. The shot clips start and end in these holds. Older packs: his Idle and Walk.
 	elif (r == "" or l == "") and one in BOWS and not shield:
 		out["idle"] = ["Idle_Bow" if l != "" else "Idle_Bow_L"]       # (Idle_Bow holds the bow in the LEFT hand, like the shot)
-	elif (r == "" or l == "") and one in SHOULDER_GUNS and not shield:
+	elif (r == "" or l == "") and one in SHOULDER_GUNS and not shield and light == "":     # PRIVATE BUILD 2026-12-18 (weapon handling 2): not beside a light
 		out["idle"] = ["Idle_Rifle" + sfx]
 	elif r in PISTOLS and not (l in PISTOLS):
 		out["idle"] = ["Idle_Pistol"]
@@ -918,6 +947,19 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 						break
 				lst.append(v)
 			out[role] = lst
+	# PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): a pole (staff, spear, scythe, twinblade) in the right hand beside a
+	# one-hand weapon in the left. The left weapon's moves were keyed with the right arm free, so that arm swung the pole down
+	# through the thigh and knee. Now the right arm (shoulder to fingers) is held from a pole hold in this mini's clips, as the
+	# presented shield's arm is (see bake_skinned; "arm_hold" is a Dictionary, not a role: the role lookup skips it). The pole's own
+	# moves (its throw, and the casts when the pole is a staff) keep their arm; the left hand draws its own weapon.
+	if r in STAFF_LIKE and l != "" and not (l in STAFF_LIKE):
+		var own := ["attack_throw"]
+		if right_item in CAST_TOOLS:
+			own += ["cast", "cast_area", "cast_self", "channel"]
+		if out.has("draw"):
+			out["draw"] = ["Draw_Weapon_L"]
+		out["arm_hold"] = {"side": "R", "from": str(pole_hold[0]), "at": float(pole_hold[1]), "own": own,
+				"turn": pole_hold[2] if pole_hold.size() > 2 else {}}
 	return out
 
 
@@ -976,9 +1018,11 @@ static func _hold_walk(ap: AnimationPlayer, tsk: Skeleton3D, hold_name: String) 
 ## fix round against the standard (2026-12-13): a shield held beside anything but a sword (Guard_Shield / Guard_Buckler). The
 ## clips of that mini were keyed without a shield, so their shield arm would drop to the side: each of them is copied with the
 ## shield arm (shoulder to fingers) of the hold's first key instead. Returns the new name ("" when a clip is missing).
-static func _arm_keep(ap: AnimationPlayer, tsk: Skeleton3D, hold_name: String, clip_name: String) -> String:
+static func _arm_keep(ap: AnimationPlayer, tsk: Skeleton3D, hold_name: String, clip_name: String, side_bone := "") -> String:
 	var short := hold_name.get_slice("|", hold_name.get_slice_count("|") - 1)
 	var side := "Shoulder.R" if short.ends_with("_L") else "Shoulder.L"
+	if side_bone != "":
+		side = side_bone      # PRIVATE BUILD 2026-12-18 (weapon handling 2): the arm named by the caller (a light's arm)
 	var hold: Animation = null
 	var src: Animation = null
 	var lib: AnimationLibrary = null
@@ -1014,6 +1058,103 @@ static func _arm_keep(ap: AnimationPlayer, tsk: Skeleton3D, hold_name: String, c
 			out.track_remove_key(w, k)
 		out.track_insert_key(w, 0.0, hold.track_get_key_value(t, 0))
 	var name := clip_name + "_G"
+	if lib.has_animation(name):
+		lib.remove_animation(name)
+	lib.add_animation(name, out)
+	return name
+
+
+## PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): the turns of the arm under `side` (shoulder to fingers) in `hold` at
+## `at` seconds, track path -> Quaternion, with the extra turns of `turn` (see pole_hold): "out" turns the upper arm away from
+## the body about the body's forward line; the wrist then turns back so the pole keeps the hold's direction, plus "lean_out"
+## (its top away from the body) and "lean_fwd" (its top forward). The directions come from this skeleton in the hold's pose.
+static func _pole_pose(tsk: Skeleton3D, hold: Animation, at: float, side: String, turn: Dictionary) -> Dictionary:
+	var rot := {}
+	var node := ""
+	for t in hold.get_track_count():
+		var b := tsk.find_bone(str(hold.track_get_path(t).get_concatenated_subnames()))
+		if b >= 0 and hold.track_get_type(t) == Animation.TYPE_ROTATION_3D and hold.track_get_key_count(t) > 0:
+			rot[b] = hold.rotation_track_interpolate(t, at)
+			node = str(hold.track_get_path(t)).get_slice(":", 0)
+	var g := {}            # bone -> global Transform3D in the hold's pose (turns only from the hold, places from the rest)
+	for b0 in tsk.get_bone_count():
+		var chain := []
+		var p := b0
+		while p >= 0 and not g.has(p):
+			chain.push_front(p)
+			p = tsk.get_bone_parent(p)
+		for b in chain:
+			var pt: Transform3D = g[tsk.get_bone_parent(b)] if tsk.get_bone_parent(b) >= 0 else Transform3D()
+			var q: Quaternion = rot.get(b, tsk.get_bone_rest(b).basis.get_rotation_quaternion())
+			g[b] = pt * Transform3D(Basis(q), tsk.get_bone_rest(b).origin)
+	var s := side.get_slice(".", 1)
+	var o := "L" if s == "R" else "R"
+	var sh := tsk.find_bone(side)
+	var ua := tsk.find_bone("UpperArm." + s)
+	var la := tsk.find_bone("LowerArm." + s)
+	var wr := tsk.find_bone("Wrist." + s)
+	var arm := {}
+	for b in tsk.get_bone_count():
+		var p2 := b
+		while p2 >= 0:
+			if p2 == sh:
+				arm[b] = true
+				break
+			p2 = tsk.get_bone_parent(p2)
+	var out := {}
+	for b in rot:
+		if arm.has(b):
+			out[node + ":" + tsk.get_bone_name(b)] = rot[b]
+	if turn.is_empty() or min(sh, ua, la, wr) < 0 or tsk.find_bone("Shoulder." + o) < 0 or tsk.find_bone("Head") < 0 or tsk.find_bone("Hips") < 0:
+		return out
+	var sd: Vector3 = ((g[sh] as Transform3D).origin - (g[tsk.find_bone("Shoulder." + o)] as Transform3D).origin).normalized()
+	var up: Vector3 = (g[tsk.find_bone("Head")] as Transform3D).origin - (g[tsk.find_bone("Hips")] as Transform3D).origin
+	up = (up - sd * up.dot(sd)).normalized()
+	var fw := up.cross(sd).normalized()
+	var a := deg_to_rad(float(turn.get("out", 0.0)))
+	var reach: Vector3 = (g[wr] as Transform3D).origin - (g[ua] as Transform3D).origin
+	if (Basis(fw, a) * reach - reach).dot(sd) < 0.0:
+		a = -a                   # the turn that takes the hand away from the body
+	var ra := Basis(fw, a)
+	var lo := deg_to_rad(float(turn.get("lean_out", 0.0)))
+	if (Basis(fw, lo) * up - up).dot(sd) < 0.0:
+		lo = -lo
+	var lf := deg_to_rad(float(turn.get("lean_fwd", 0.0)))
+	if (Basis(sd, lf) * up - up).dot(fw) < 0.0:
+		lf = -lf
+	var rl := Basis(sd, lf) * Basis(fw, lo)
+	var ua_new := ra * (g[ua] as Transform3D).basis.orthonormalized()
+	var la_new := ra * (g[la] as Transform3D).basis.orthonormalized()
+	var wr_new := rl * (g[wr] as Transform3D).basis.orthonormalized()
+	out[node + ":" + tsk.get_bone_name(ua)] = ((g[sh] as Transform3D).basis.orthonormalized().inverse() * ua_new).get_rotation_quaternion()
+	out[node + ":" + tsk.get_bone_name(wr)] = (la_new.inverse() * wr_new).get_rotation_quaternion()
+	return out
+
+
+## PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): like _arm_keep, for a pole held beside a weapon in the other hand: the
+## clip is copied with the arm's turns `pose` (from _pole_pose), all through. Only the turns are taken (the clip keeps its own
+## bone places, already fitted to this body). The copy's name keeps a final "_L" last (Attack_Cut_1H_L -> Attack_Cut_1H_PH_L),
+## because the table reads the acting hand from it. Returns "" when the clip is missing.
+static func _arm_hold(ap: AnimationPlayer, pose: Dictionary, clip_name: String) -> String:
+	var src: Animation = null
+	var lib: AnimationLibrary = null
+	for ln in ap.get_animation_library_list():
+		var L := ap.get_animation_library(ln)
+		if L.has_animation(clip_name):
+			src = L.get_animation(clip_name)
+			lib = L
+	if src == null:
+		return ""
+	var out: Animation = src.duplicate(true)
+	for path in pose:
+		var w := out.find_track(NodePath(path), Animation.TYPE_ROTATION_3D)
+		if w < 0:
+			w = out.add_track(Animation.TYPE_ROTATION_3D)
+			out.track_set_path(w, NodePath(path))
+		for k in range(out.track_get_key_count(w) - 1, -1, -1):
+			out.track_remove_key(w, k)
+		out.track_insert_key(w, 0.0, pose[path])
+	var name := clip_name.trim_suffix("_L") + "_PH_L" if clip_name.ends_with("_L") else clip_name + "_PH"
 	if lib.has_animation(name):
 		lib.remove_animation(name)
 	lib.add_animation(name, out)
@@ -1479,6 +1620,7 @@ static func bake_skinned(src: Node3D, stats := {}, shade := 0.0, target := 0) ->
 	var no_relax := []
 	var roles_out := {}            # role -> full animation name, for the mini's "anims"
 	var want: Dictionary = src.get_meta("moves", {})
+	var hold_src: Animation = null      # PRIVATE BUILD 2026-12-17 (weapon handling): the pole hold, see "arm_hold"
 	var mv_info := {}
 	if ap and not want.is_empty():
 		var mv := moves_scene(str(src.get_meta("pack_dir", "")), str(src.get_meta("body_id", "")), own, mv_info)
@@ -1527,6 +1669,18 @@ static func bake_skinned(src: Node3D, stats := {}, shade := 0.0, target := 0) ->
 							no_relax.append(str(cand))      # our moves are keyed to be right without the empty-arm turn
 						roles_out[role] = stem + str(cand)
 						break
+				# PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): the pole hold of "arm_hold", on this skeleton
+				var ah0 = want.get("arm_hold")
+				if ah0 is Dictionary and have.has(str(ah0.get("from", ""))):
+					hold_src = (have[str(ah0.from)] as Animation).duplicate(true)
+					for t in range(hold_src.get_track_count() - 1, -1, -1):
+						var bn3 := str(hold_src.track_get_path(t).get_concatenated_subnames())
+						if tsk.find_bone(bn3) < 0:
+							bn3 = str(bone_of.get(bn3.replace(".", "_"), ""))
+						if bn3 == "":
+							hold_src.remove_track(t)
+							continue
+						hold_src.track_set_path(t, NodePath(prefix + ":" + bn3))
 		if mv:
 			mv.free()
 	if ap:
@@ -1596,6 +1750,76 @@ static func bake_skinned(src: Node3D, stats := {}, shade := 0.0, target := 0) ->
 				if gn != "":
 					roles_out[role] = gn
 					kept.append(gn.get_slice("|", gn.get_slice_count("|") - 1))
+	# PRIVATE BUILD 2026-12-18 (weapon handling 2; Claude Opus): pick_moves "light_keep": the light's arm in these roles' clips is
+	# kept as his Idle holds it (first key), so the light hand stays at the side in a gun's shot
+	var lk = want.get("light_keep")
+	if ap and lk is Dictionary:
+		var his_idle := ""
+		for ln in ap.get_animation_library_list():
+			for an in ap.get_animation_library(ln).get_animation_list():
+				if str(an).get_slice("|", str(an).get_slice_count("|") - 1) == "Idle":
+					his_idle = str(an)
+		for role in (lk.get("roles", []) as Array):
+			if his_idle != "" and roles_out.get(role) is String:
+				var kn := _arm_keep(ap, tsk, his_idle, str(roles_out[role]), "Shoulder." + str(lk.get("side", "L")))
+				if kn != "":
+					roles_out[role] = kn
+					kept.append(kn.get_slice("|", kn.get_slice_count("|") - 1))
+	# PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): the pole arm held from the pole hold in every clip of this mini but the
+	# pole's own moves (pick_moves "arm_hold"); his Idle, Walk and HitRecieve too when the mini has no hold clip of its own
+	var ah = want.get("arm_hold")
+	if ap and ah is Dictionary and hold_src == null:
+		for ln in ap.get_animation_library_list():
+			for an in ap.get_animation_library(ln).get_animation_list():
+				if str(an).get_slice("|", str(an).get_slice_count("|") - 1) == str(ah.get("from", "")):
+					hold_src = ap.get_animation_library(ln).get_animation(an)      # (one of his clips)
+	if ap and ah is Dictionary and hold_src != null:
+		var his := {"idle": "Idle", "walk": "Walk", "hit": "HitRecieve"}
+		for role in his:
+			if not roles_out.has(role):
+				for ln in ap.get_animation_library_list():
+					for an in ap.get_animation_library(ln).get_animation_list():
+						if str(an).get_slice("|", str(an).get_slice_count("|") - 1) == his[role]:
+							roles_out[role] = str(an)
+		var turn: Dictionary = pole_hold_body.get(str(src.get_meta("body_id", "")), ah.get("turn", {}))
+		var pose := _pole_pose(tsk, hold_src, hold_src.length * float(ah.get("at", 0.5)), "Shoulder." + str(ah.get("side", "R")), turn)
+		# A clip with no turn for a bone of the pole arm (the lamia's Death has no wrist) keeps that bone as the clip before left it:
+		# the hold, whose wrist is turned to keep the pole upright, so the falling pole went through the body. Such a clip gets the
+		# arm as this mini's own idle (before the hold) leaves it, as it was without the hold (a copy; clips with all the arm's tracks
+		# are not touched)
+		var idle0: Animation = hold_src
+		if roles_out.get("idle") is String and ap.has_animation(str(roles_out["idle"])):
+			idle0 = ap.get_animation(str(roles_out["idle"]))
+		var plain := _pole_pose(tsk, idle0, idle0.length * float(ah.get("at", 0.5)), "Shoulder." + str(ah.get("side", "R")), {})
+		for ln in ap.get_animation_library_list():
+			var lib1 := ap.get_animation_library(ln)
+			for an in lib1.get_animation_list():
+				var miss := []
+				for path in plain:
+					# (helper 3, 2026-12-18: the arm only, not the fingers: a finger the clip leaves unturned keeps the grip it had)
+					if not (str(path).get_slice(":", 1).get_slice(".", 0) in ["Shoulder", "UpperArm", "LowerArm", "Wrist"]):
+						continue
+					if lib1.get_animation(an).find_track(NodePath(path), Animation.TYPE_ROTATION_3D) < 0:
+						miss.append(path)
+				if miss.is_empty():
+					continue
+				var fill: Animation = lib1.get_animation(an).duplicate(true)
+				for path in miss:
+					var w2 := fill.add_track(Animation.TYPE_ROTATION_3D)
+					fill.track_set_path(w2, NodePath(path))
+					fill.track_insert_key(w2, 0.0, plain[path])
+					# a second key a hair apart (0.03 degrees): a track whose keys are all the same is left out
+					# when the saved mini is read back, and the clip would keep the bone as the clip before left it again
+					fill.track_insert_key(w2, maxf(fill.length, 0.001), (plain[path] as Quaternion) * Quaternion(Vector3.RIGHT, 0.0005))
+				lib1.remove_animation(an)
+				lib1.add_animation(an, fill)
+		for role in roles_out.keys():
+			if role in (ah.get("own", []) as Array) or not (roles_out[role] is String):
+				continue
+			var pn := _arm_hold(ap, pose, str(roles_out[role]))
+			if pn != "":
+				roles_out[role] = pn
+				kept.append(pn.get_slice("|", pn.get_slice_count("|") - 1))
 	if want_pm:
 		stats["paint"] = {"keys": _paint_keys(pkeys), "surfaces": pmap}
 	stats["tris"] = all_i.size() / 3
