@@ -94,6 +94,15 @@ jobs += [
     ("weapon-hands-2", "regress_weapon_hands_2", [pack]),
     ("edit-mini-hands", "regress_edit_mini_hands", [pack]),
     ("start-combat-window", "shot_start_combat_many", ["-", 17, 40]),   # opens a real window, off the screen
+    # fixes of 2026-12-18
+    ("move-preview-rise", "regress_move_preview_rise", []),
+    ("rules-bugs-1218", "regress_rules_bugs_1218", []),
+    ("safe-saves", "regress_safe_saves", []),
+    ("host-load", "regress_host_load", []),
+    ("host-keep", "shot_host_keep", [out / (prefix + "-host-keep"), "--no-update-check"]),   # opens a real window, off the screen
+    ("pack-folder", "regress_pack_folder", [pack]),
+    ("quit-leak", "regress_quit_leak", ["--no-update-check"]),
+    ("mini-kept", "regress_mini_kept_on_sheet_write", []),
 ]
 EXPECTED_ROWS = {"edge": 54, "battery": None}   # battery: as many rows as files given
 jobs = [j for j in jobs if (not only or j[0] in only) and j[0] not in skip and (project / "tests" / (j[1] + ".gd")).is_file()]
