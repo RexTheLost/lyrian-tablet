@@ -25,7 +25,8 @@ For every system we added, and every change to the author's code, this file give
 - **His build:** the creator ends with an 11-line mini row. A character's mini is a finished `.glb` file. The `mini_file` field in the character file holds that model: a picture standee, a 3D model, or one of his own minis. Nothing knows how a mini was made.
 - **Ours:**
   - The creator has a live mini panel (`ui/mini_workshop/creator_mini.gd`, attached in `ui/creator/creator.gd`). It builds an automatic mini from the race, figure, class and gear (`mini_auto.gd`, with its table in `mini_auto.json`), and redraws it as choices change.
-  - **Edit this mini** opens the builder (`mini_workshop.gd`) on that mini.
+  - **Edit this mini** opens the builder (`mini_workshop.gd`) on that mini, holding the sheet's weapons.
+  - The automatic body follows body-changing breakthroughs named in `mini_auto.json` (a Spiderfolk becomes an Arachne only with the Arachne breakthrough).
   - Saving the character bakes the mini as before, and also writes its recipe into `mini_file.recipe` (`mini_recipe_file.gd`).
   - On the table, a parts mini is dressed in the sheet's equipped gear (`mini_equip.gd`) and plays moves (`token_mini.gd`).
   - The sheet's gear comes from the new equipped-slot data (`rules/equipment_slots.gd`, `rules/inventory.gd`).
@@ -102,3 +103,7 @@ For every system we added, and every change to the author's code, this file give
   - His vendor auto-sold at half price, and gathering tools gave no number.
   - Ours: selling takes the price typed by the GM, there is a GM gathering bonus box (-20 to +30) and a missing-tool warning, a flask's element is fixed when bought, there is a sniper-scope Perception box, and Small Shell making at rest.
   - Why: the item texts give no numbers for these, so the GM decides. We did not invent a rule.
+- **Start combat window** (`ui/table/table.gd`, `_start_combat_dialog`):
+  - His build listed one "surprised" box per token with no height limit, so with many tokens the start button went off the screen.
+  - Ours puts the boxes in a scroll area, at most half the screen high; with few tokens it looks the same.
+  - Why: combat could not be started with 17 or more tokens on a 900-pixel-high screen. A stand-alone patch for his 0.28.18 is in `patches/`.

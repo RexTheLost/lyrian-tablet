@@ -10,7 +10,7 @@ Set these first:
 |---|---|
 | `GODOT` | The Godot 4.7 console program |
 | `LYRIAN_MINI_PACK` | The parts-pack folder |
-| `LT_FIXTURES` | The unpacked `lyrian-test-fixtures` folder (a second zip on the Releases page, about 23 MB). It holds saved characters, tables and the saved minis those tables name, which many of our tests read from `saves/` (git ignores `saves/`). The runner copies them in when missing and never overwrites your own saves |
+| `LT_FIXTURES` | The unpacked `lyrian-test-fixtures` folder (a second zip on the Releases page, about 18 MB). It holds saved characters, tables and the saved minis those tables name, which many of our tests read from `saves/` (git ignores `saves/`). The runner copies them in when missing and never overwrites your own saves |
 | `LT_WORK` | Optional. Where logs and each job's own Godot user data go. Default: `../lt-work` beside the project |
 
 Then run, from the project folder:
@@ -30,7 +30,7 @@ Each job gets its own user-data folder, so tests never share saves and never tou
 
 ## What each job proves, and the totals to expect
 
-These totals come from our last full run (42 jobs: 11,909 passed, 0 failed, with the 81 battery rows included). Counts move when tests are added. What matters is **0 failed** and no job "not ok".
+These totals come from our last full run (44 jobs: 12,009 passed, 0 failed, with the 81 battery rows included). Counts move when tests are added. What matters is **0 failed** and no job "not ok".
 
 **His suites** (his files, unchanged):
 
@@ -77,13 +77,15 @@ These totals come from our last full run (42 jobs: 11,909 passed, 0 failed, with
 | mini-sizing | regress_mini_sizing | 140 | Height by race and size |
 | feet-on-base | regress_feet_on_base | 181 | Every body's feet are on its base, in the preview and on the table |
 | mini-colours | regress_mini_colours | 1,492 | The colour screen, sets, live recolour; plain bakes unchanged byte for byte |
-| mini-auto | regress_mini_auto | 693 | The automatic mini is the same for the same inputs, never uses the name, and never replaces a player's pick |
+| mini-auto | regress_mini_auto | 721 | The automatic mini is the same for the same inputs, never uses the name, and never replaces a player's pick |
 | creator-preview | regress_creator_preview | 42 | The live preview in the creator |
 | mini-moves | regress_mini_moves | 179 | Try its moves |
 | recipe-file | regress_recipe_file | 88 | The recipe in the character file, including damaged and hostile files |
 | hat-fit | regress_hat_fit | 1,018 | Every hat on every hair and body |
 | weapon-handling | regress_weapon_handling | 1,192 | A pole in the right hand is held still while the left hand attacks; beside a shield the left hand throws; a held arm with no track in a move keeps its idle pose |
 | weapon-hands-2 | regress_weapon_hands_2 | 1,035 | A light (torch, lantern, flask) never draws, attacks or throws; a gun beside a light keeps the light arm down; two shields never throw |
+| edit-mini-hands | regress_edit_mini_hands | 54 | "Edit this mini" opens the builder holding the sheet's weapons, through preview, builder, Try its moves, save and edit again |
+| start-combat-window | shot_start_combat_many | 18 | Your Start combat window with 17 and 40 tokens: the buttons stay on the screen, the list scrolls, combat starts. **This job opens a real window**, placed far off the screen (it measures real screen positions, so it cannot run headless) |
 
 A job is "ok" only when its exit code is 0, it failed nothing, and it passed something. Any "Node not inside tree" engine error also fails a job.
 

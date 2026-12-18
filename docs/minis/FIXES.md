@@ -91,7 +91,10 @@ Some fixes came from reading the rulebook text that ships with the game (`data/r
 
 ## Bugs we found in your game, not changed here
 
-1. **Start combat with many tokens.** With 17 tokens on a 1600x900 screen, the Start combat window grows taller than the screen. The "Roll initiative and start" button ends up off the bottom edge, so combat cannot start. Stock 0.28.18 does the same. A small stand-alone fix (a scroll area or a height cap) will follow separately.
+1. **Start combat with many tokens: FIXED in this package.** With 17 tokens on a 1600x900 screen, the Start combat window grew taller than the screen, and the "Roll initiative and start" button ended up off the bottom edge, so combat could not start. Stock 0.28.18 does the same.
+   - Fix (`_start_combat_dialog` in `ui/table/table.gd`, 8 lines added, 1 changed): the "surprised" boxes sit in a scroll area, at most half the screen high. With few tokens the window looks exactly as before.
+   - If you want only this fix: `docs/minis/patches/start-combat-scroll_for-0.28.18.patch` applies to your untouched 0.28.18 (`git apply`, offset -283 lines). It depends on nothing of ours and also adds its window test.
+   - Test: `tests/shot_start_combat_many.gd` (17 and 40 tokens, two screen sizes).
 2. **Renaming a saved hero writes a second file** (`save_path_for` in `ui/creator/creator.gd`). Both files then show in the list. This may be intended.
 3. **18 objects and 16 textures are reported as leaked at Quit** from the main menu. Stock prints the same lines. It is log noise only.
 

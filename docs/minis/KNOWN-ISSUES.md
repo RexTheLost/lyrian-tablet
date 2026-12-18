@@ -13,11 +13,14 @@ This is a working copy. Below is an honest list of what is still wrong or unfini
 | Bull, fighter outfit | All two-hand attacks play the low rising cut for now. This is a stand-in, because the other cuts tore the cloth. | Still being worked on by Verbose Barred |
 | Bull, fighter outfit | In the two-hand guard (about 0.5 s) and the rising cut (0.75-0.8 s), the sleeve ring rises to a red point at the chest. There are small white chips at the top of the skirt slit. The cause is the left arm sitting 25-30 mm inside the chest in those poses. | Still being worked on (sword moves, round 3) |
 | Bull, fighter outfit | A small step in the sleeve ring in the lob and underhand throws (left hand). | Still being worked on |
-| Bear, fighter outfit (older version) | Saw-tooth sleeve tops on both arms in every frame. White shards at the right shoulder in the walk and the sword hit reaction. Small white tears on the chest at idle. This outfit plays no raised-arm moves. | Still being worked on by Verbose Barred |
-| Heavy woman, fighter outfit (older version) | Saw-tooth sleeve tops, a torn shirt hem at the belt, pinholes in the right sleeve, ragged sleeve ends in the area cast and the cheer, and a red wedge at the left chest in the descending two-hand cut. The chest is always covered. | Still being worked on by Verbose Barred |
+| Bear, fighter outfit | The outfit was rebuilt: the old ragged sleeve tops, shoulder shards and chest tears are gone. Thin stepped or saw-tooth rings remain where the red sleeve meets the white shirt: the raised right arm in the cheer, both shoulder fronts in the death move, the left side in the left-hand throw, and small notches at the right shoulder in the cast and the lob throw. | Still being worked on by Verbose Barred |
+| Bear, fighter outfit | In the rising two-hand cut (0.4-0.6 s) a white wedge of shirt cuts into the left sleeve at the armpit, because the left arm sinks into the chest in that move. This outfit still plays no raised-arm moves. | Still being worked on by Verbose Barred |
+| Bear, fighter outfit | The two-hand thrust is swapped for the rising cut, because the knee still pokes a small dark chip through the skirt front. A left-hand sword block is swapped for the shield block. | Still being worked on by Verbose Barred |
+| Heavy woman, fighter outfit | The outfit was rebuilt with no open edges: the old torn hem, pinholes and ragged sleeve ends are gone, and the chest is covered in every frame. Stepped or saw-tooth rings remain where the sleeve meets the shirt on raised arms: both arms in the area cast, the right arm in the cheer, the cast and the lob throw, both shoulders in the death move, and the left side in the left-hand throw. | Still being worked on by Verbose Barred |
+| Heavy woman, fighter outfit | A small grey dimple in the shirt behind the armpit at rest and in the one-hand cut. In the two-hand thrust a small dark knee chip shows through the back of the skirt (0.3-0.4 s). | Still being worked on by Verbose Barred |
 | Heavy man, fighter outfit (older version) | Ragged sleeve tops, a torn hem, gaps above the boots. | Still being worked on by Verbose Barred |
 | Boar, fighter outfit | Beside a shield (light attack with guard, hit reaction), the bare right fist shows behind the cuff, by up to about 5 cm. | Still being worked on (cuff fix ready, not yet in) |
-| All five big bodies | The two-hand thrust now has a shorter step and higher hips, so the knees no longer tear the bull's fighter skirt. A thin pale sliver still shows at the top of the skirt slit above the front knee (right hand, about 0.4 and 0.6 s). With the left hand the guard stance itself pokes the skirt slightly (under 1 cm). Only the bull in the fighter outfit was measured; the other four bodies in their own outfits were not checked with the new thrust. The bull does not play the thrust at present. | Still being worked on by Verbose Barred |
+| All five big bodies | The two-hand thrust now has a shorter step and higher hips, so the knees no longer tear the bull's fighter skirt. A thin pale sliver still shows at the top of the skirt slit above the front knee (right hand, about 0.4 and 0.6 s). With the left hand the guard stance itself pokes the skirt slightly (under 1 cm). The bear and heavy woman rows below say what they show; the heavy man and boar in their own outfits were not checked with the new thrust. The bull does not play the thrust at present. | Still being worked on by Verbose Barred |
 | All five big bodies | In the two-hand guard and every move that starts or ends in it (guard walk, block, hit, draw, two-hand cast, miss, two-hand throw), the left upper arm and forearm sink into the chest and belly by about 3 to 6 cm. The left-hand versions show the same with the right arm. | Still being worked on by Verbose Barred |
 | All five big bodies | In the wind-up of the heavy cut and the sweep (about 0.17-0.42 s), the left forearm passes through the chest. | Still being worked on by Verbose Barred |
 | Bull, fighter outfit | The two-hand sweep, cast, heavy cut, hit and block push the skirt out by about 1 to 1.5 cm (measured only, not looked at). | Still being worked on by Verbose Barred |
@@ -37,7 +40,7 @@ This is a working copy. Below is an honest list of what is still wrong or unfini
 What each big body plays with a two-hand blade in the fighter outfit today:
 
 - Bull: rising cut for every attack.
-- Bear: thrust and rising cut in turn, because the outfit plays no raised-arm moves.
+- Bear: rising cut for every attack, because the outfit plays no raised-arm moves and the thrust is swapped out.
 - Heavy woman, heavy man, boar: descending cut, level cut and thrust.
 
 ## Code and data
@@ -51,8 +54,14 @@ What each big body plays with a two-hand blade in the fighter outfit today:
 | Recipe in his unchanged game | Proven once on an untouched copy of his 0.28.18 (8 checks). That test is not in this branch, because it needs a second copy of his game. | Done; not repeatable from this branch alone |
 | Battery test | The 27-character battery needs character files that are not shipped. Without them the job is skipped. | By design |
 | `ui/mini_workshop/mini_auto.json` | This table is written by one of our scripts from our judging records. Neither the script nor the records are in this branch, so edit the JSON by hand. | Open |
-| Builder: Edit this mini | Opens the builder with both hands empty. The weapon from the sheet is not passed in, so "Try its moves" attacks with fists. After "Use this mini" the creator shows the weapon again. | Being fixed |
-| Automatic mini: Spiderfolk | A plain Spiderfolk, without the Arachne breakthrough, gets the half-spider Arachne body instead of the two-legged spider body. There is no male two-legged spider body yet. | Being fixed |
-| Builder pictures | 25 of the 34 hand parts (great axe, musket, great shield, flask, pistol...) and 2 heavy-armour outfits show only a text name in the grid, with no picture. | Still being worked on by Verbose Barred |
+| Automatic mini: Spiderfolk man | A plain Spiderfolk man (without the Arachne breakthrough) gets the ordinary male body, because there is no two-legged male spider body yet. The builder says so in its notes. A plain Spiderfolk woman gets the two-legged spider body; with the breakthrough both get the Arachne body. | Still being worked on by Verbose Barred |
 | Quit after the table | About 546 objects are reported as leaked at Quit after a table with parts minis was open. No effect was seen in play. It may grow over a long session that goes back and forth to the table. | Open |
 | Online play | Never tested with minis between two computers. The move and shot messages are tested only inside one game. | Not tested |
+
+## Fixed before this hand-over
+
+These were found in our last test sweep and are fixed in this package:
+- "Edit this mini" opened the builder with both hands empty. It now keeps the sheet's weapons (test: edit-mini-hands).
+- A plain Spiderfolk got the half-spider Arachne body. Now only the Arachne breakthrough gives it (test: mini-auto).
+- 29 builder parts (25 hand parts and the four heavy-armour outfit files) had no picture in the grid. The pack now has a picture for each.
+- Your Start combat window could not be clicked with many tokens; see FIXES.md.

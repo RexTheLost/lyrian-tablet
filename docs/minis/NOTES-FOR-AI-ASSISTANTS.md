@@ -25,7 +25,7 @@ python tools/minis/check.py first-import import
 python tools/minis/matrix.py run1
 ```
 
-Expect 0 failed in every job. Our last full run had 42 jobs and 11,909 passed, including the author's suite (`run_tests`: 2,579 passed). The battery job is skipped unless `LT_BATTERY_IN` is set. TESTS.md lists every job.
+Expect 0 failed in every job. Our last full run had 44 jobs and 12,009 passed, including the author's suite (`run_tests`: 2,579 passed). The battery job is skipped unless `LT_BATTERY_IN` is set. TESTS.md lists every job.
 
 ## Current issues Verbose Barred is still working on
 

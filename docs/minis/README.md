@@ -55,5 +55,6 @@ You can build a 3D mini from parts: bodies, outfits, hair, hats, cloaks and weap
 | [QUESTIONS-FOR-THE-AUTHOR.md](QUESTIONS-FOR-THE-AUTHOR.md) | Rules questions only the author can answer |
 | [NOTES-FOR-AI-ASSISTANTS.md](NOTES-FOR-AI-ASSISTANTS.md) | A short briefing for an AI coding assistant |
 | [CREDITS.md](CREDITS.md) | Who made what |
+| [patches/](patches/) | `start-combat-scroll_for-0.28.18.patch`: only the Start combat window fix, for your untouched 0.28.18 |
 
 The test runners and pack tools are in `tools/minis/`.
