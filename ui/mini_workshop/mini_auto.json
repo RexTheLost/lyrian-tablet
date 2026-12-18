@@ -943,11 +943,21 @@
 		},
 		"spiderfolk": {
 			"f": [
-				"arachne_f"
+				"spider_f"
 			],
 			"m": [
-				"arachne_m"
+				"std_m"
 			],
+			"breakthrough": {
+				"arachne--spiderfolk-": {
+					"f": [
+						"arachne_f"
+					],
+					"m": [
+						"arachne_m"
+					]
+				}
+			},
 			"body2": [
 				"#2a2420",
 				"#4a3020",
@@ -978,7 +988,8 @@
 			"iris": [
 				"#a8262a",
 				"#3a3a40"
-			]
+			],
+			"note_m": "male, no Arachne breakthrough: no two-legged male spider body yet (still being worked on); the ordinary male body"
 		},
 		"wolf-folk": {
 			"f": [

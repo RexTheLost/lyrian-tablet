@@ -52,6 +52,7 @@ func _run() -> void:
 	test_table_covers_the_rules()
 	test_every_race_and_class()
 	test_same_and_different_looks()
+	test_spiderfolk_bodies()
 	test_person_stays()
 	test_avoid_list()
 	test_bakes()
@@ -93,6 +94,10 @@ func test_table_covers_the_rules() -> void:
 		for fig in ["f", "m"]:
 			for b in r.get(fig, []):
 				check((pack.bodies as Dictionary).has(str(b)), "race %s: body %s is in the pack" % [k, b])
+			for bt in r.get("breakthrough", {}):          # (bug fix 2026-12-18) a breakthrough's own body
+				check(not rd.find("breakthroughs", "breakthroughId", str(bt)).is_empty(), "race %s: breakthrough %s is in the rules" % [k, bt])
+				for b in r.breakthrough[bt].get(fig, []):
+					check((pack.bodies as Dictionary).has(str(b)), "race %s with %s: body %s is in the pack" % [k, bt, b])
 		for slot in MiniAuto.NOTE_SLOTS:
 			for id in r.get(slot, []):
 				check((pack.parts as Dictionary).has(str(id)), "race %s: part %s is in the pack" % [k, id])
@@ -113,21 +118,27 @@ func test_every_race_and_class() -> void:
 	var t0 := Time.get_ticks_msec()
 	for pr in race_pairs():
 		var rkey := MiniAuto.race_key(pr[0], pr[1])
+		var forms := [[]]           # (bug fix 2026-12-18) and with each breakthrough that changes the body
+		for bt in (MiniAuto.table().races as Dictionary).get(rkey, {}).get("breakthrough", {}):
+			forms.append([bt])
 		for cid in classes:
 			for fig in ["f", "m"]:
-				var ins := {"race": rkey, "class": cid, "figure": fig, "look": 7}
-				var res := MiniAuto.recipe(pack, ins, rd)
-				var rec: Dictionary = res.recipe
-				n += 1
-				var why := _illegal(rec)
-				if why != "":
-					bad += 1
-					if bad <= 20:
-						check(false, "%s/%s %s %s: %s" % [pr[0], pr[1], cid, fig, why])
-				bodies[rec.body] = true
+				for bts in forms:
+					var ins := {"race": rkey, "class": cid, "figure": fig, "look": 7}
+					if not bts.is_empty():
+						ins["breakthroughs"] = bts
+					var res := MiniAuto.recipe(pack, ins, rd)
+					var rec: Dictionary = res.recipe
+					n += 1
+					var why := _illegal(rec)
+					if why != "":
+						bad += 1
+						if bad <= 20:
+							check(false, "%s/%s %s %s %s: %s" % [pr[0], pr[1], cid, fig, bts, why])
+					bodies[rec.body] = true
 	check(bad == 0, "every race x class x figure gives a legal, dressed figure (%d made, %d not)" % [n, bad])
 	print("made %d recipes in %d ms; bodies used: %s" % [n, Time.get_ticks_msec() - t0, ", ".join(bodies.keys())])
-	for b in ["std_f", "std_m", "centaur_f", "lamia_m", "arachne_f", "heavy_bear_m", "heavy_bull_m", "heavy_boar_m", "lizard_m"]:
+	for b in ["std_f", "std_m", "centaur_f", "lamia_m", "arachne_f", "arachne_m", "spider_f", "heavy_bear_m", "heavy_bull_m", "heavy_boar_m", "lizard_m"]:
 		check(bodies.has(b), "some race gets the %s body" % b)
 
 
@@ -178,14 +189,42 @@ func test_same_and_different_looks() -> void:
 	check(str(cen.parts.get("outfit", "")).ends_with("_upper"), "and wears a top-only outfit (%s)" % cen.parts.get("outfit", ""))
 	var yuki: Dictionary = MiniAuto.recipe(pack, {"race": "yuki-onna", "class": "mage", "figure": "m", "look": 3}, rd).recipe
 	eq(str(yuki.body), "std_f", "a Yuki-Onna is always a woman")
-	var ara: Dictionary = MiniAuto.recipe(pack, {"race": "spiderfolk", "class": "rogue", "figure": "f", "look": 3}, rd).recipe
-	eq(str(ara.body), "arachne_f", "spiderfolk stand on the Arachne body")
+	var ara: Dictionary = MiniAuto.recipe(pack, {"race": "spiderfolk", "class": "rogue", "figure": "f", "look": 3, "breakthroughs": ["arachne--spiderfolk-"]}, rd).recipe
+	eq(str(ara.body), "arachne_f", "an Arachne spiderfolk stands on the Arachne body")
 	check(str(ara.parts.get("outfit", "")) != "", "and are dressed (%s)" % ara.parts.get("outfit", ""))
 	var mage := MiniAuto.recipe(pack, {"race": "human", "class": "pyromancer", "figure": "f", "look": 3}, rd)
 	eq(mage.look, "mage", "a pyromancer wears the mage look")
 	check(str(mage.recipe.parts.get("outfit", "")).begins_with("outfit/acolyte"), "in a robe (%s)" % mage.recipe.parts.get("outfit", ""))
 	eq(str(mage.recipe.get("paint", "")), "defaults", "an automatic mini starts in its parts' and set's colours")
 	check((mage.recipe.colours as Dictionary).has("skin"), "with a skin colour from the race")
+
+
+## (bug fix 2026-12-18) Only a Spiderfolk who took the Arachne breakthrough gets the half-spider Arachne body. A plain
+## Spiderfolk woman is the two-legged spider body; a plain man the ordinary male body (no two-legged male spider
+## body yet), which says so. Made through the creator's builder, like a player would; always clothed.
+func test_spiderfolk_bodies() -> void:
+	for c in [["f", false, "spider_f"], ["m", false, "std_m"], ["f", true, "arachne_f"], ["m", true, "arachne_m"]]:
+		var b := CharacterBuilder.new(rd)
+		b.set_race("chimera")
+		b.subrace_id = "spiderfolk"
+		if c[1]:
+			b.add_breakthrough("arachne--spiderfolk-")
+		var what := "a %s spiderfolk %s the Arachne breakthrough" % ["female" if c[0] == "f" else "male", "with" if c[1] else "without"]
+		var ins := MiniAuto.inputs_of(b, c[0], 3)
+		eq(ins.get("breakthroughs", []), ["arachne--spiderfolk-"] if c[1] else [], what + ": the breakthrough is read off the character")
+		var res := MiniAuto.recipe(pack, ins, rd)
+		eq(str(res.recipe.body), c[2], what + ": body")
+		eq(_illegal(res.recipe), "", what + ": a legal, clothed figure (%s)" % res.recipe.parts.get("outfit", ""))
+		eq(FormSize.of_body(str(res.recipe.body), rd) == "Large", c[1], what + ": a Large body only with the breakthrough (rules size)")
+		var said := (res.nearest as Array).any(func(l): return str(l).contains("still being worked on"))
+		eq(said, c[0] == "m" and not c[1], what + ": says when the body is still being worked on")
+	# another breakthrough does not change the body, nor the mini's inputs
+	var other := CharacterBuilder.new(rd)
+	other.set_race("chimera")
+	other.subrace_id = "spiderfolk"
+	other.add_breakthrough("fast-movement--centaur-")
+	check(not MiniAuto.inputs_of(other, "f", 3).has("breakthroughs"), "an unrelated breakthrough is not among what the mini is made from")
+	eq(str(MiniAuto.recipe(pack, MiniAuto.inputs_of(other, "f", 3), rd).recipe.body), "spider_f", "and the body stays two-legged")
 
 
 ## The person (body, skin, hair style and colour, eyes, ears, horns, tail, wings) depends only on the race, the

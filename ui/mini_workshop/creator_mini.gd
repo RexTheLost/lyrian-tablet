@@ -468,6 +468,15 @@ func edit_mini() -> MiniWorkshop:
 		start["name"] = (str(_b().name) + " mini").strip_edges()
 	else:
 		start = MiniWorkshop.recipe_of(str(_keep().get("mini", "")))
+	# (bug fix 2026-12-18) the builder opens with the hands the mini shows: the sheet's weapon, shield or two-handed
+	# weapon, as the preview and the table dress it (the recipe alone has none); saving keeps them in the recipe
+	var g := gear()
+	if not g.is_empty() and start.get("parts") is Dictionary:
+		var held: Dictionary = MiniEquip.dress(pack, start, g).parts
+		for s in ["hand_r", "hand_l"]:
+			start.parts.erase(s)
+			if held.has(s):
+				start.parts[s] = held[s]
 	var ws := MiniWorkshop.new(start)
 	ws.name = "EditMiniWorkshop"
 	var shade := UiTheme.overlay(creator, ws)

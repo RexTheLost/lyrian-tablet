@@ -28,7 +28,13 @@ static func table() -> Dictionary:
 ## What the mini is made from, read off a character being made (CharacterBuilder). `figure` "f"/"m" ("" = let the
 ## look number choose), `look` = the look number.
 static func inputs_of(b: CharacterBuilder, figure := "", look := 0) -> Dictionary:
-	return {"race": race_key(str(b.race_id), str(b.subrace_id)), "class": top_class(b), "figure": figure, "look": look}
+	var ins := {"race": race_key(str(b.race_id), str(b.subrace_id)), "class": top_class(b), "figure": figure, "look": look}
+	# (bug fix 2026-12-18) a breakthrough that changes the body (the Arachne's spider half), by the race's "breakthrough" table
+	var forms: Dictionary = table().get("races", {}).get(str(ins.race), {}).get("breakthrough", {})
+	var bts := b.breakthroughs.filter(func(id): return forms.has(str(id)))
+	if not bts.is_empty():
+		ins["breakthroughs"] = bts
+	return ins
 
 
 ## The table's race entry key: the sub-race (ancestry) when it has one, else the main race.
@@ -85,8 +91,12 @@ static func recipe(pack: Dictionary, inputs: Dictionary, rd: RulesData = null) -
 	var r: Dictionary = races.get(rkey, {})
 	var fig := figure_of(inputs)
 	var bodies: Dictionary = pack.get("bodies", {})
+	var form := r              # (bug fix 2026-12-18) the body list of a body-changing breakthrough, else the race's own
+	for bt in inputs.get("breakthroughs", []):
+		if (r.get("breakthrough", {}) as Dictionary).has(str(bt)):
+			form = r.breakthrough[str(bt)]
 	var body := ""
-	for b in r.get(fig, []) + (["std_f"] if fig == "f" else ["std_m"]):
+	for b in form.get(fig, []) + (["std_f"] if fig == "f" else ["std_m"]):
 		if bodies.has(str(b)):
 			body = str(b)
 			break
@@ -98,6 +108,8 @@ static func recipe(pack: Dictionary, inputs: Dictionary, rd: RulesData = null) -
 	var nearest := []
 	if str(r.get("note", "")) != "":
 		nearest.append(str(r.note))
+	if form == r and str(r.get("note_" + fig, "")) != "":
+		nearest.append(str(r["note_" + fig]))      # (a body still being worked on for this figure)
 	# the race's own pieces: ears, horns, tail, wings
 	for slot in NOTE_SLOTS:
 		var opts: Array = r.get(slot, [])
