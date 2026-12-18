@@ -502,7 +502,8 @@ static func draw_hides(clip: String, t: float) -> bool:
 
 
 static func draw_side(clip: String) -> String:
-	return "L" if clip.ends_with("_L") else "R"
+	# PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): a shield-guard copy ("..._L_G", see MiniAssembler._arm_keep) is still the left hand's
+	return "L" if clip.trim_suffix("_G").ends_with("_L") else "R"
 
 
 func hide_held(side: String, back_after := 0.6) -> int:
