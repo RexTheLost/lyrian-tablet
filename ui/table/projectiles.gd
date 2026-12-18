@@ -196,7 +196,8 @@ static func flight_style(shot: Dictionary) -> String:
 ## Which hand lets it go, from the clip the mini plays ("R", "L" or "both"). His bow clip holds the bow
 ## in the LEFT hand (the arrow leaves from the bow); a clip ending in _L is the mirror.
 static func hand_for(shot: Dictionary, clip: String) -> String:
-	var mirrored := clip.ends_with("_L")
+	# PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): a shield-guard copy ("..._L_G", see MiniAssembler._arm_keep) is still the left hand's
+	var mirrored := clip.trim_suffix("_G").ends_with("_L")
 	var k := str(shot.get("kind", ""))
 	if k == "arrow":
 		return "R" if mirrored else "L"
