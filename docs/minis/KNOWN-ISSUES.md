@@ -39,4 +39,8 @@ What each big body plays with a two-hand blade in the fighter outfit today:
 | Recipe in his unchanged game | Proven once on an untouched copy of his 0.28.18 (8 checks). That test is not in this branch, because it needs a second copy of his game. | Done; not repeatable from this branch alone |
 | Battery test | The 27-character battery needs character files that are not shipped. Without them the job is skipped. | By design |
 | `ui/mini_workshop/mini_auto.json` | This table is written by one of our scripts from our judging records. Neither the script nor the records are in this branch, so edit the JSON by hand. | Open |
+| Builder: Edit this mini | Opens the builder with both hands empty. The weapon from the sheet is not passed in, so "Try its moves" attacks with fists. After "Use this mini" the creator shows the weapon again. | Being fixed |
+| Automatic mini: Spiderfolk | A plain Spiderfolk, without the Arachne breakthrough, gets the half-spider Arachne body instead of the two-legged spider body. There is no male two-legged spider body yet. | Being fixed |
+| Builder pictures | 25 of the 34 hand parts (great axe, musket, great shield, flask, pistol...) and 2 heavy-armour outfits show only a text name in the grid, with no picture. | Still being worked on by Verbose Barred |
+| Quit after the table | About 546 objects are reported as leaked at Quit after a table with parts minis was open. No effect was seen in play. It may grow over a long session that goes back and forth to the table. | Open |
 | Online play | Never tested with minis between two computers. The move and shot messages are tested only inside one game. | Not tested |

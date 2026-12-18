@@ -34,7 +34,12 @@ You can build a 3D mini from parts: bodies, outfits, hair, hats, cloaks and weap
 5. **Open the builder:** Main menu > **Make a mini** > **Build from parts**. You can also reach it from the character creator's mini panel, or from the mini picker on the table.
    - To open the builder alone, run: `godot --path . res://tests/mini_builder_launcher.tscn -- --no-update-check --pack=<pack folder>`
 
-**Without the pack** (a plain F5 in the editor, or no `LYRIAN_MINI_PACK`), the game still runs. The builder then uses a small stand-in pack inside the repository, `assets/mini_parts/`: one body and nine parts. Everything else works as in his game. If you use `tools/private_play.gd` with no pack set, it stops with "The mini parts pack is missing".
+**How to tell it worked:**
+
+- Open the builder. The **Body** list should offer 15 bodies, including the heavy bull, centaur and Arachne. The **Outfit** grid should show over a dozen outfits.
+- If you see only one plain body and two outfits, and the creator shows a bare figure, the game is using the small stand-in pack. That means it was not started through `tools/private_play.gd`, or `LYRIAN_MINI_PACK` does not point at the folder that holds `pack.json`.
+
+**Important: a normal launch does not use the pack.** A plain F5 in the editor, or a start without `LYRIAN_MINI_PACK`, uses the small stand-in pack inside the repository, `assets/mini_parts/`. Everything else works as in his game. If you use `tools/private_play.gd` with no pack set, it stops with "The mini parts pack is missing".
 
 ## The other notes
 

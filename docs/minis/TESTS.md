@@ -90,5 +90,25 @@ These draw sheets or dump poses for a person to look at. They are not pass or fa
 
 - **After every install,** the full matrix ran on the main copy, including his whole suite and his 54 edge-case characters.
 - **Click-throughs** were done by scripts inside Godot that drive the real screens: menu, creator steps, builder, table, fights with every attack type, reactions, save and load. Each one took pictures, and a person checked the pictures at full size.
+- **A click-through bug sweep (2026-12-18)** ran in the real game window on this build and on an untouched copy of 0.28.18, driven by scripted clicks. Everything below was walked through with no fault:
+  - **Main menu:** every main-menu button.
+  - **Ten heroes created, saved and re-saved:** all kinds of gunner, Scorpionfolk, Bullfolk, Centaur, Arachne, Lamia and Pixie, with names containing spaces and apostrophes, Back and re-choosing steps, changing sub-race, and printing to PDF.
+  - **The builder:** the automatic mini for every hero, part and colour changes, every Try its moves button, and two-hand sword moves on the bull and bear.
+  - **Another PC:** every hero reopened in a fresh user folder with its mini.
+  - **The table:**
+    - attacks with bow, wand, musket, crossbow, the Venom Stinger and two-hand melee;
+    - monster attacks with Block, Dodge and Take it;
+    - an opportunity attack;
+    - HP set to 0;
+    - a Healing Potion;
+    - removing a token mid-fight;
+    - End combat;
+    - save, quit, reopen and load: all 12 tokens came back in place.
+  - **Not covered in that sweep:**
+    - Finish encounter;
+    - casting from a spell list;
+    - a thrown-weapon attack on the table;
+    - going down at 0 HP through damage;
+    - four pixies in one square.
 - **A recorded tutorial run** went through getting in, building a character and its mini, and a small fight.
 - **Never tested, by rule:** Play online, Quick Play (the AI GM), the self-updater, online key boxes, the bug-report Send button, and the picture-mini Make button. These reach the internet or someone else's service. Our changes do not touch their code paths, apart from the menu button that leads to them.

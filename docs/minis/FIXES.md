@@ -89,6 +89,12 @@ Some fixes came from reading the rulebook text that ships with the game (`data/r
 34. **Large races** (Arachne, Centaur, Lamia) were placed at their listed size instead of Large.
     - Changed: `rules/form_size.gd` sets the size, and loaded tables grow such tokens.
 
+## Bugs we found in your game, not changed here
+
+1. **Start combat with many tokens.** With 17 tokens on a 1600x900 screen, the Start combat window grows taller than the screen. The "Roll initiative and start" button ends up off the bottom edge, so combat cannot start. Stock 0.28.18 does the same. A small stand-alone fix (a scroll area or a height cap) will follow separately.
+2. **Renaming a saved hero writes a second file** (`save_path_for` in `ui/creator/creator.gd`). Both files then show in the list. This may be intended.
+3. **18 objects and 16 textures are reported as leaked at Quit** from the main menu. Stock prints the same lines. It is log noise only.
+
 ## Earlier fixes he already took
 
 His 0.28.16 (commit e159d8e) already includes our first fix package, about 20 fixes and 8 test files (`tests/regress_*_patch.gd`, `tests/test_basic_attack_fixes.gd`, `tests/test_thrown_ranges.gd`). They are not repeated here.
