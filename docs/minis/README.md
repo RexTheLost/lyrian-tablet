@@ -22,7 +22,7 @@ You can build a 3D mini from parts: bodies, outfits, hair, hats, cloaks and weap
 ## Get it running in ten minutes
 
 1. **Godot 4.7** (the project says `4.7` in `project.godot`; we used 4.7.2 stable). Use the normal or console build for your system.
-2. **Get the parts pack.** This is a folder of about 477 MB that holds `pack.json`. It is too big for the repository, so it comes as a separate zip, `lyrian-mini-pack.zip`. Unzip it anywhere, for example next to this repository.
+2. **Get the parts pack.** It is a folder of about 477 MB that holds `pack.json`. It is too big to keep in git, so it comes as a separate zip, `lyrian-mini-pack.zip` (about 176 MB). Download it from the Releases page of the repository this branch came from; no account is needed. Unzip it anywhere, for example next to this repository. `lyrian-mini-pack.zip.manifest.txt` lists the zip's SHA-256 and every file in it. To check an unzipped copy, run `python tools/minis/pack_release.py check <pack folder>`.
 3. **Tell the game where the pack is.** Set the environment variable `LYRIAN_MINI_PACK` to that folder.
    - Windows: `set LYRIAN_MINI_PACK=D:\games\lyrian-mini-pack`
    - Linux or macOS: `export LYRIAN_MINI_PACK=~/lyrian-mini-pack`
