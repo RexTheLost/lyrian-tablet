@@ -69,6 +69,7 @@ var monster_search := ""
 
 
 var gm: GmTools
+var inv: InventoryPanel      # PRIVATE BUILD: the inventory (ui/table/inventory_panel.gd)
 var editor: MapEditor
 var camp_ui: CampaignPanel       # step 9: scenes, sessions, interludes, log, journal, quests, notes
 var campaign_view := {}          # online player: the campaign as the GM's game shares it
@@ -90,6 +91,8 @@ func _ready() -> void:
 	gm = GmTools.new(self)
 	editor = MapEditor.new(self)
 	add_child(gm)
+	inv = InventoryPanel.new(self)
+	add_child(inv)
 	camp_ui = CampaignPanel.new(self)
 	add_child(camp_ui)
 	ai_gm = AiDirector.new(self)
@@ -579,6 +582,41 @@ func auto_mini(words: String, salt := "") -> String:
 	return str(best[abs(hash(salt)) % best.size()].id)
 
 
+## PRIVATE PROTOTYPE (equip on mini, 2026-12-11): a mini built from parts shows the character's gear.
+const MiniEquip := preload("res://ui/mini_workshop/mini_equip.gd")
+static var _equip_pack := {}       # pack dir -> manifest
+
+
+## What the token's character wears and holds now: {gear, cloak} ({} gear = show the mini as built).
+func _equip_of(t: Dictionary) -> Dictionary:
+	var ch: Character = characters.get(int(t.get("id", -1)))
+	if ch == null or rd == null:
+		return {"gear": {}, "cloak": ""}
+	var held := {}
+	if t.has("hands"):            # (rules/hands.gd: only a fight's changes count; out of a fight, the loadout)
+		held = Combat.Hands.held(cmb(), t)
+	return {"gear": MiniEquip.gear_of(ch, rd, held), "cloak": MiniEquip.cloak_of(sheet_of(t))}
+
+
+## The key of the dressed look (part of the token's signature: a change remakes the token).
+func _dress_key(t: Dictionary, base_id: String) -> String:
+	if not MiniEquip.dressable(base_id):
+		return ""
+	var e := _equip_of(t)
+	return MiniEquip.key(base_id, e.gear, e.cloak)
+
+
+## The mini id to show: the dressed copy of a parts-built mini, else the mini itself.
+func _dressed_mini(t: Dictionary, base_id: String) -> String:
+	if _dress_key(t, base_id) == "":
+		return base_id
+	var dir := str(MiniWorkshop.default_pack)
+	if not _equip_pack.has(dir):
+		_equip_pack[dir] = MiniAssembler.load_pack(dir) if FileAccess.file_exists(dir.path_join("pack.json")) else {}
+	var e := _equip_of(t)
+	return MiniEquip.dressed_id(_equip_pack[dir], dir, base_id, e.gear, e.cloak)
+
+
 func _make_mini(t: Dictionary, n: int) -> TokenMini:
 	if not minis_on():
 		return null
@@ -587,7 +625,7 @@ func _make_mini(t: Dictionary, n: int) -> TokenMini:
 		sw.name = "Mini"
 		sw.setup_swarm(t.swarm, n)
 		return sw
-	var id := mini_for(t)
+	var id := _dressed_mini(t, mini_for(t))
 	var info := mini_info(id)
 	if info.is_empty():
 		return null      # (your own mini not here yet: the standee until the file arrives)
@@ -604,8 +642,28 @@ func _make_mini(t: Dictionary, n: int) -> TokenMini:
 		return null
 	var mini := TokenMini.new()
 	mini.name = "Mini"
-	mini.setup(model, n, 0.08, info.get("anims", {}))
+	var fit := mini_fit(t, id)
+	mini.setup(model, n, 0.08, info.get("anims", {}), fit)
+	mini.set_meta("height_rule", str(fit.get("why", "")))
 	return mini
+
+
+## PRIVATE BUILD 2026-12-15 (mini sizing; Claude Opus): how tall this token's mini stands (rules/mini_height.gd):
+## from its character's race, else the body its parts-built mini was made on, else (no race) the token's size.
+## Its footprint is still the token's size alone.
+const MiniHeight := preload("res://rules/mini_height.gd")
+
+
+func mini_fit(t: Dictionary, shown_id := "") -> Dictionary:
+	var id := shown_id if shown_id != "" else mini_for(t)
+	var meta := UserMinis.meta(UserMinis.hash_of(id)) if id.begins_with("user:") and UserMinis.has(UserMinis.hash_of(id)) else {}
+	var rec = meta.get("recipe", {})
+	var body := str(rec.get("body", "")) if rec is Dictionary else ""
+	var ch = characters.get(int(t.get("id", -1)))
+	var p := MiniHeight.plan(ch if ch is Character else null, body, str(t.get("size", "Medium")), rd)
+	if body != "":
+		p["body_height"] = float(meta.get("body_height", 1.0))
+	return p
 
 
 ## What a token's node is built from: a change means it's made again (else it's just updated).
@@ -614,8 +672,9 @@ func _token_sig(t: Dictionary) -> String:
 	if mid.begins_with("user:") and not UserMinis.has(UserMinis.hash_of(mid)):
 		mid += "?"      # its file hasn't arrived yet: rebuilt once it has
 	var um := UserMinis.meta(UserMinis.hash_of(mid)) if mid.begins_with("user:") else {}
-	return "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [mid, t.get("size", ""), t.get("side", ""), t.get("name", ""), t.has("hp"), JSON.stringify(um.get("anims", {})), JSON.stringify(t.get("swarm", {})),
-		JSON.stringify(t.get("helm", [])), t.get("dead", false)]
+	return "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [mid, t.get("size", ""), t.get("side", ""), t.get("name", ""), t.has("hp"), JSON.stringify(um.get("anims", {})), JSON.stringify(t.get("swarm", {})),
+		JSON.stringify(t.get("helm", [])), t.get("dead", false), _dress_key(t, mid) if minis_on() else "",
+		MiniHeight.key(mini_fit(t)) if minis_on() else ""]      # (mini sizing 2026-12-15: a new race or size remakes the mini)
 
 
 ## The Mini... picker for a token (GM: any token; a player: their own). Online, players ask the GM.
@@ -643,7 +702,29 @@ func set_mini(t: Dictionary, id: String) -> void:
 	var ch = characters.get(int(t.id))
 	if ch != null and "mini" in ch:
 		ch.mini = id
+	_fit_rules_size(t)
 	_rebuild_tokens()
+	_recompute_reach()
+
+
+## The size the rules give this token's form (FormSize): its character's, or the body its parts-built
+## mini shows (an Arachne mini is a Large Arachne). "" when nothing says.
+func rules_size(t: Dictionary) -> String:
+	var ch = characters.get(int(t.get("id", -1)))
+	if ch is Character:
+		return FormSize.of_character(ch)
+	return FormSize.of_body(FormSize.mini_body(str(t.get("mini", ""))), rd)
+
+
+## PRIVATE BUILD 2026-12-13: a token smaller than its form's rules size grows to it (and moves to the
+## nearest free spot if it no longer fits). Never shrinks one: a bigger token is the GM's choice.
+func _fit_rules_size(t: Dictionary) -> void:
+	var want := rules_size(t)
+	if want == "" or FormSize.rank(want) <= FormSize.rank(str(t.get("size", "Medium"))):
+		return
+	var was := str(t.get("size", "Medium"))
+	if state.set_size(t, want):
+		_log("[color=#%s]%s is %s by the rules (was %s on the map).[/color]" % [C_DIM.to_html(false), t.name, want, was])
 
 
 ## The swarm look for a token (GM): kind, how many, colour, material, with a live preview.
@@ -910,22 +991,159 @@ func refresh_minis() -> void:
 	for t in state.tokens:
 		var node: Node3D = token_nodes.get(int(t.id))
 		if node and str(node.get_meta("sig", "")) != _token_sig(t):
+			var mv := _move_of(node)
 			node.queue_free()
 			token_nodes.erase(int(t.id))
 			_make_token(t)
+			_carry_move(int(t.id), mv)
 
 
-## The attacker's mini turns to the target and strikes.
-func mini_attack(att: Dictionary, def: Dictionary) -> void:
+## The attacker's mini turns to the target and plays the first action role it has (else the
+## fallback: the plain attack). The host tells the players' tables to show the same.
+func mini_attack(att: Dictionary, def: Dictionary, roles: Array = [], fallback := "attack") -> void:
+	if net != null and not is_client():
+		net.anim(int(att.id), int(def.id), roles, fallback)
 	var an: Node3D = token_nodes.get(int(att.id))
 	var dn: Node3D = token_nodes.get(int(def.id))
 	if an == null:
 		return
 	var mini: TokenMini = an.get_node_or_null("Mini")
 	if mini:
-		if dn:
+		if dn and dn != an:
 			mini.face(dn.position - an.position)
-		mini.attack()
+		mini.act(roles, fallback)
+
+
+## PRIVATE PROTOTYPE (equip on mini, priority 4): the flying object of an attack or spell (arrow, bolt,
+## bullet, thrown weapon, flask, spell bolt). Only a picture: it starts after the rules have been called
+## (nothing waits for it, nothing reads it back) and only while minis are shown. The host tells the
+## players' tables to show the same. `aim` = the aimed cell of an area (null when there is none).
+const Projectiles := preload("res://ui/table/projectiles.gd")
+var shots_flown: Array = []      # (tests) every shot started on this table: {"kind", "from", "to", "hand"}
+
+
+func fly_shot(att: Dictionary, def: Dictionary, shot: Dictionary, aim = null) -> void:
+	if shot.is_empty() or att.is_empty():
+		return
+	if aim is Vector2i:
+		shot = shot.duplicate()
+		shot["at"] = [aim.x, aim.y]
+	if net != null and not is_client():
+		net.shot(int(att.id), int(def.get("id", att.id)), shot)
+	if not minis_on():
+		return
+	var aid := int(att.id)
+	var did := int(def.get("id", aid))
+	var to_cell: Array = shot.get("at", [])
+	if did == aid and to_cell.is_empty():
+		return                          # on itself: nothing flies
+	var an: Node3D = token_nodes.get(aid)
+	var mini0: TokenMini = an.get_node_or_null("Mini") if an else null
+	var clip := mini0.last_clip if mini0 else ""
+	var wait := Projectiles.release_of(clip)
+	if wait > 0.0:
+		await get_tree().create_timer(wait).timeout
+	an = token_nodes.get(aid)
+	if an == null or not is_instance_valid(an) or not minis_on():
+		return
+	var mini: TokenMini = an.get_node_or_null("Mini")
+	var hand := Projectiles.hand_for(shot, clip)
+	if mini and str(shot.get("kind", "")) == "thrown":
+		mini.hide_held(hand)            # the weapon leaves the hand: only the flying copy shows until the move ends
+	var from := Projectiles.hand_point(mini.model, hand) if mini and mini.model else Vector3.INF
+	var size := mini.model.scale.x if mini and mini.model else 0.95
+	if from == Vector3.INF:
+		from = an.global_position + Vector3.UP * (mini.height * 0.6 if mini else 0.6)
+	var to: Vector3
+	var dn: Node3D = token_nodes.get(did)
+	if not to_cell.is_empty():
+		var c := Vector2i(int(to_cell[0]), int(to_cell[1]))
+		to = map_root.global_transform * Vector3(c.x + 0.5, _stand_y(c) + 0.08, c.y + 0.5)
+	elif dn != null and is_instance_valid(dn):
+		var dm: TokenMini = dn.get_node_or_null("Mini")
+		to = dn.global_position + Vector3.UP * ((dm.height * 0.55) if dm else 0.5)
+	else:
+		return
+	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	if flat.length() > 0.001:
+		from += flat.normalized() * Projectiles.muzzle_of(shot) * size      # from the barrel's end, not the wrist
+	var ground := dn.global_position.y if (to_cell.is_empty() and dn != null and is_instance_valid(dn)) else to.y - 0.08
+	var node := Projectiles.launch(map_root, from, to, shot, str(MiniWorkshop.default_pack), size, ground)
+	if node:
+		shots_flown.append({"kind": str(shot.get("kind", "")), "from": from, "to": to, "hand": hand, "clip": clip, "node": node})
+
+
+## PRIVATE PROTOTYPE (throws round, 2026-12-11): the throw an item use or a throwing ability plays (THROWS-AUDIT.md Part B):
+## flasks, bottles and potions: the overhand lob beyond 10 ft, the underhand toss within; a banana peel, smoke bomb or a
+## handful of pepper: always underhand; a thrown weapon: the weapon's own throw. [] when nothing is thrown.
+func throw_roles(user: Dictionary, ab: Dictionary, others: Array, area_ctx: Dictionary) -> Array:
+	var item := str(ab.get("item", ""))
+	var id := str(ab.get("id", ""))
+	var aim = area_ctx.get("aim", null)
+	if others.is_empty() and not (aim is Vector2i):
+		return []                                   # used on itself: nothing is thrown
+	var tech := ""
+	if item != "" and (Projectiles.FLASKS.has(item) or Projectiles.THROWN_WHEN_ON_OTHERS.has(item)):
+		tech = "lob"
+	elif item == "" and Projectiles.THROW_ABILITIES.has(id):
+		tech = str(Projectiles.THROW_ABILITIES[id].tech)
+	match tech:
+		"weapon":
+			return ["attack_throw"]
+		"under":
+			return ["throw_under"]
+		"lob":
+			return ["throw_under", "throw_lob"] if throw_ft(user, others, aim) <= Projectiles.UNDERHAND_FT else ["throw_lob", "throw_under"]
+	return []
+
+
+## How far the throw goes, in feet: to the aimed cell of an area, else to the first target.
+func throw_ft(user: Dictionary, others: Array, aim) -> int:
+	if aim is Vector2i:
+		var uc := TableState.cell_of(user)
+		return maxi(absi(aim.x - uc.x), absi(aim.y - uc.y)) * BattleMap.FEET
+	return cmb().distance_ft(user, others[0]) if not others.is_empty() else 0
+
+
+## Action roles for a basic attack, most specific first: "heavy_bow", "heavy", "attack_bow".
+static func attack_roles(kind: String, w: Dictionary) -> Array:
+	var base := kind.trim_prefix("opp_")
+	if base.begins_with("thrown") or base == "rock" or (w.get("ranged", false) and (w.has("switch_slot") or w.get("group", "") == "Set of Missiles")):
+		return ["attack_throw"]
+	var g := str(w.get("group", "")).to_lower().replace(" ", "_")
+	if g == "":
+		g = "unarmed" if str(w.get("name", "")) == "Unarmed" else ("ranged" if bool(w.get("ranged", false)) else "")
+	var out := []
+	if base == "heavy":
+		if g != "":
+			out.append("heavy_" + g)
+		out.append("heavy")
+	if g != "":
+		out.append("attack_" + g)
+	return out
+
+
+## Action roles for an ability: a Spell casts (on an area, on itself, or at someone); an attack
+## ability may have its own clip ("attack_<ability id>") before the weapon's.
+static func ability_roles(ab: Dictionary, is_spell: bool, is_attack: bool, has_area: bool, on_others: bool, w: Dictionary) -> Array:
+	var ability_id := str(ab.get("id", ""))
+	var out := ["attack_" + ability_id.replace("-", "_")]
+	if ability_id.begins_with("channel-eidolon--"):
+		# Dispatch on the chosen Eidolon effect. Its parent action only chooses that effect.
+		out.append("channel")
+		if not is_spell:
+			out.append("cast")
+	if is_spell:
+		if has_area:
+			out.append("cast_area")
+		elif not on_others:
+			out.append("cast_self")
+		out.append("cast")
+	elif is_attack:
+		out.append_array(attack_roles("light", w))
+	else:
+		out.append("ability_self" if not on_others else "ability")
+	return out
 
 
 ## Map props (data/props.json; models in assets/props, CC0 Kenney / Poly Pizza, see its CREDITS.txt).
@@ -1324,11 +1542,32 @@ func _initials(n: String) -> String:
 
 func _rebuild_tokens() -> void:
 	_draw_light()
+	# throws round (2026-12-11): a mini in the middle of a move carries on with it in its new node (see TokenMini.carry_on)
+	var carry := {}
+	for id in token_nodes:
+		carry[id] = _move_of(token_nodes[id])
 	for id in token_nodes:
 		token_nodes[id].queue_free()
 	token_nodes.clear()
 	for t in state.tokens:
 		_make_token(t)
+	for id in carry:
+		_carry_move(id, carry[id])
+
+
+## The move a token's mini is in the middle of ([] = none): [clip, position, last clip].
+func _move_of(node: Node3D) -> Array:
+	var m0 = node.get_node_or_null("Mini") if node else null
+	if m0 is TokenMini and m0.anim and m0.anim.is_playing() and m0._busy and str(m0.anim.current_animation) == m0.last_clip:
+		return [str(m0.anim.current_animation), m0.anim.current_animation_position, m0.last_clip]
+	return []
+
+
+## The token made again goes on with that move (throws round: a flask thrown from the sheet remakes the token mid-throw).
+func _carry_move(id: int, mv: Array) -> void:
+	var m1 = token_nodes[id].get_node_or_null("Mini") if (not mv.is_empty() and token_nodes.has(id)) else null
+	if m1 is TokenMini:
+		m1.carry_on(str(mv[0]), float(mv[1]), str(mv[2]))
 	_refresh_token_list()
 	_show_info()
 
@@ -1454,7 +1693,8 @@ func _make_token(t: Dictionary) -> void:
 		helm.material_override = hm
 		root.add_child(helm)
 	# HP bar above the card / mini (world-sized, so neighbours never overlap)
-	var bar_y := maxf(0.08 + 1.03 * n + 0.1, (mini.height + 0.15) if mini else 0.0)
+	# (mini sizing 2026-12-15: over a mini, the bar sits just over the mini itself, as small or tall as it is)
+	var bar_y := (mini.height + 0.15) if mini else 0.08 + 1.03 * n + 0.1
 	var bar_bg := MeshInstance3D.new()
 	var bgq := QuadMesh.new()
 	bgq.size = Vector2(0.76 * n, 0.1)
@@ -1633,12 +1873,23 @@ func _stand_y(c: Vector2i, n := 1) -> float:
 	return 0.0
 
 
+var token_nameplates := preload("res://ui/table/token_nameplates.gd").new()
+
+
 func _process(_delta: float) -> void:
 	_pad_axes(_delta)
 	_sync_mounts()
 	var cp := (face_cam if face_cam else cam).global_position
+	var selected_label: Label3D
+	var hovered_label: Label3D
 	for id in token_nodes:
 		var node: Node3D = token_nodes[id]
+		var label: Label3D = node.get_node("Label")
+		if label.is_visible_in_tree():
+			if int(id) == selected:
+				selected_label = label
+			else:
+				hovered_label = label
 		var face: Node3D = node.get_node("Face")
 		var ts: float = node.get_meta("ts", 1.0)
 		if absf(node.scale.x - ts) > 0.001:
@@ -1672,6 +1923,7 @@ func _process(_delta: float) -> void:
 			_update_camera()
 	if pan != Vector2.ZERO:
 		_pan(pan * _delta * dist * 0.6)
+	token_nameplates.arrange(selected_label, hovered_label, cam if not face_cam else null)
 
 
 func _typing() -> bool:
@@ -2219,6 +2471,12 @@ func _show_hover() -> void:
 	if manual_active():
 		_show_manual(t)
 		return
+	if m.in_bounds(hover_cell):
+		var pointed := _pick_token(hover_cell)
+		var pointed_node: Node3D = token_nodes.get(int(pointed.get("id", -1)))
+		if pointed_node and pointed_node.is_visible_in_tree() and int(pointed.id) != selected:
+			status_label.text = "Select %s." % pointed.name
+			return
 	var hc := move_dest(hover_cell)
 	if reach.has(hc) and hc != TableState.cell_of(t):
 		var path := BattleMap.path_to(reach, hc)
@@ -2342,6 +2600,10 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 			_log("[color=#%s]That move must go toward %s.[/color]" % [C_BAD.to_html(false), tw.name])
 			moving = false
 			return
+	if mode == "free" and fm.has("nimble"):
+		# Nimble: "only provokes attacks of opportunity if that movement would put you out of melee range of the target"
+		var nt := state.token(int(fm.nimble))
+		sidestep = not nt.is_empty() and cmb().distance_ft({"cell": [path[-1].x, path[-1].y], "size": t.size}, nt) <= maxi(BattleMap.FEET, int(cmb().profile(nt).reach))
 	if mode == "free" and (bool(fm.get("sidestep", false)) or bool(fm.get("teleport", false))) and not bool(fm.get("riders", false)) \
 			and not state.mount_of(t).is_empty():
 		# Mounted Combat: "if your ability has you leaping, sidestepping or otherwise moving without
@@ -2423,6 +2685,9 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		# a move from a Stealth ability keeps Hiding like Sneak (cover still needed at the end)
 		for l in cmb().after_move(t, "sneak" if mode == "free" and bool(fm.get("stealth", false)) else mode):
 			_log(l)
+		if not gm:
+			for l in cmb().zone_leave(t, path.slice(0, path.find(end) + 1)):
+				_log(l)
 		for l in cmb().zone_enter(t, from_cell):
 			_log(l)
 		_draw_zones()
@@ -3084,6 +3349,8 @@ func _show_info() -> void:
 	_ship_tools(t)
 	_steer_tools(t)
 	_attachment_tools(t)
+	if t.kind == "pc" and characters.has(int(t.id)) and can_control(t):
+		info_box.add_child(_fit(_button("Inventory…", inv.open.bind(t))))      # PRIVATE BUILD
 	_trade_tools(t)
 	if t.kind == "pc" and characters.has(int(t.id)):
 		_check_tools(t)
@@ -3170,6 +3437,8 @@ func do_check(t: Dictionary, what: String, skill: String, dc: int) -> Dictionary
 				cb += cmb().cond_value(t, "reason_bonus")     # Whisper of the Streets
 				cmb().remove_condition(t, "reason_bonus")
 			for sb in _situational_bonuses(t, skill):
+				if _auto_for(t) and sb.get("ask", false):
+					continue      # (nobody to say how far it is)
 				if _auto_for(t) or await _ask_for(t, "Skill check", "Does [b]%s[/b] apply (+%d)?" % [sb.label, int(sb.value)], [{"id": "yes", "label": "Yes"}, {"id": "no", "label": "No"}]) == "yes":
 					cb += int(sb.value)
 			var r := Checks.skill_check(dice, ch, skill, dc, "", cb)
@@ -3227,6 +3496,9 @@ func _situational_bonuses(t: Dictionary, skill: String) -> Array:
 		var s = abl().spec(cd).get("situational", null)
 		if s is Dictionary and str(s.get("skill", "")) in [skill, "any"]:
 			out.append({"label": str(s.get("label", cd.name)), "value": int(s.get("value", 0))})
+	var scope := cmb().scope_of(t)
+	if skill == "Perception" and not scope.is_empty():
+		out.append({"label": "Sniper scope (looking at something more than %d ft away)" % int(scope.beyond_ft), "value": int(scope.perception), "ask": true})
 	return out
 
 
@@ -3364,10 +3636,10 @@ func add_character_file(path: String) -> Dictionary:
 	if ch.name.strip_edges() == "":
 		_log("[color=#%s]That file has no character in it (no name): %s[/color]" % [C_BAD.to_html(false), path.get_file()])
 		return {}
-	var n := BattleMap.size_cells(ch.size)
+	var n := BattleMap.size_cells(FormSize.of_character(ch))
 	var cell := state.free_cell_near(Vector2i(3, state.map.height / 2), n)
 	var t := state.add_token({"name": ch.name, "kind": "pc", "side": "party", "cell": [cell.x, cell.y],
-		"size": ch.size, "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "character": path,
+		"size": FormSize.of_character(ch), "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "character": path,
 		"sheet": d, "injuries": ch.injuries.duplicate()})      # the sheet rides along: the table still works if the file moves
 	characters[int(t.id)] = ch
 	if Session.campaign and not is_client():
@@ -3630,11 +3902,20 @@ func apply_state_dict(d: Dictionary) -> void:
 	for e in state.roll_log:
 		log_label.append_text(str(e.text) + "\n")
 	_spoken_n = state.roll_log.size()      # a loaded table: its old lines aren't read out
+	if not is_client():
+		for t in state.tokens:
+			_fit_rules_size(t)      # an Arachne, Centaur, Lamia... is Large by the rules (FormSize)
 	_rebuild_map()
 	_rebuild_tokens()
 	_recompute_reach()
 	_refresh_token_list()
 	_show_info()
+	# the turn bar (and the Combat panel) belong to the table just loaded: the old table's names go,
+	# and a loaded fight shows its bar at once (fix 2026-12-13)
+	if combat_box != null:
+		_refresh_combat_panel()
+	else:
+		_refresh_turn_strip()
 
 
 ## The built characters behind the table's character tokens (from the sheet they carry or their file).
@@ -3781,7 +4062,8 @@ const ATTACK_BUTTONS := [["light", "Light"], ["heavy", "Heavy"], ["precise", "Pr
 	["thrown_light", "Thrown (light)"], ["thrown_heavy", "Thrown (heavy)"]]
 const CONDITION_NAMES := {"downed": "Downed", "mortal": "Mortally wounded", "prone": "Prone",
 	"defend": "Defending", "disengage": "Disengaged", "hunker": "Hunkered down",
-	"retreat": "Retreating", "surprised": "Surprised", "play_dead": "Playing dead", "dead": "Dead"}
+	"retreat": "Retreating", "surprised": "Surprised", "play_dead": "Playing dead", "dead": "Dead",
+	"delayed": "Delayed Hit still to land"}
 
 signal choice_made(id: String)
 
@@ -3834,7 +4116,7 @@ func in_combat() -> bool:
 func _conditions(t: Dictionary) -> Array:
 	var out := []
 	for k in CONDITION_NAMES:
-		if bool(t.get(k, false)):
+		if t.get(k, false):      # (a list counts when it isn't empty)
 			out.append(CONDITION_NAMES[k])
 	for n in (t.get("conditions", {}) as Dictionary):
 		if n == "play_dead":
@@ -3977,6 +4259,7 @@ func _after_combat_change() -> void:
 		for t in state.tokens:
 			for l in cmb().check_burden(t):      # items traded / used, starvation, Weight of the World
 				_log(l)
+	refresh_minis()       # (equip-on-mini prototype: a disarm, drop or pick-up shows on the mini)
 	_draw_light()
 	for t in state.tokens:
 		_update_token_label(t)
@@ -4061,6 +4344,7 @@ func _end_turn() -> void:
 		return
 	_cancel_target()
 	move_mode = "move"
+	await reax().triumph()      # (a critical outside a declared attack: offered before the turn is over)
 	var ender := cmb().current_id()
 	var was_interrupt := cmb().interrupting() >= 0
 	var et := state.token(ender)
@@ -4094,6 +4378,7 @@ func _end_turn() -> void:
 		state.terrain_dirty = false
 		_rebuild_map()
 	await _turn_start_marks(cmb().current_id())
+	await _stars_fall()
 	if not was_interrupt:
 		# Shatter Time: act right after another creature's turn with the AP you kept
 		for st in state.tokens:
@@ -4120,7 +4405,7 @@ func _combat_tools(t: Dictionary) -> void:
 		if pending_area.is_empty():
 			info_box.add_child(_rich("[b]%s[/b]: click targets on the map (%d picked)." % [pending_ab.get("name", ""), multi_targets.size()]))
 		else:
-			info_box.add_child(_rich("[b]%s[/b]: %s. Click the map to place it (orange); everyone inside is picked (%d)." % [pending_ab.get("name", ""), _area_text(pending_area), multi_targets.size()]))
+			info_box.add_child(_rich("[b]%s[/b]: %s, affects %s. Click the map to place it (orange). Picked: %d." % [pending_ab.get("name", ""), _area_text(pending_area), _area_who(), multi_targets.size()]))
 		var cb := _button("Confirm targets", _confirm_multi)
 		info_box.add_child(cb)
 		info_box.add_child(_button("Cancel", _cancel_target))
@@ -4147,6 +4432,7 @@ func _combat_tools(t: Dictionary) -> void:
 					for l in c.delay(t, int(ds.value)):
 						_log(l)
 					_after_combat_change()))
+			_hands_tools(t)
 		if not c.active() and can_control(t):
 			_height_tools(t)     # out of combat: dive / climb freely (no AP)
 		_ability_list(t)
@@ -4202,38 +4488,9 @@ func _combat_tools(t: Dictionary) -> void:
 		info_box.add_child(_button("End turn", _end_turn))
 		_ability_list(t)
 		return
-	# weapon
-	var weapons: Array = p.weapons
-	var wi: int = clampi(int(weapon_choice.get(int(t.id), 0)), 0, weapons.size() - 1)
-	var wo := OptionButton.new()
-	for w in weapons:
-		var desc := ("ranged %d ft" % int(w.range)) if w.ranged else ("melee %s ft" % ("5-10" if int(w.reach) > 5 else "5"))
-		wo.add_item("%s (%s%s)" % [w.name, desc, ", two-handed" if w.two_handed else ""])
-	wo.select(wi)
-	wo.fit_to_longest_item = false
-	wo.clip_text = true
-	wo.custom_minimum_size.x = 10
-	wo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wo.item_selected.connect(func(i): weapon_choice[int(t.id)] = i)
-	info_box.add_child(wo)
 	var downed := bool(t.get("downed", false))
-	# attacks
-	var grid := GridContainer.new()
-	grid.columns = 2
-	info_box.add_child(grid)
-	if downed:
-		var rb := _button("Throw Rock (2 AP)", _begin_target.bind("rock"))
-		rb.disabled = int(t.get("ap", 0)) < 2
-		grid.add_child(_fit(rb))
-	else:
-		for a in ATTACK_BUTTONS:
-			var cost: int = Combat.AP_COST[a[0]]
-			var b := _button("%s (%d AP)" % [a[1], cost], _begin_target.bind(a[0]))
-			b.disabled = int(t.get("ap", 0)) < cost
-			if (a[0] in ["light", "thrown_light"] and p.light.get("none", false)) or (a[0] in ["heavy", "thrown_heavy"] and p.heavy.get("none", false)):
-				b.disabled = true
-				b.tooltip_text = "Not in its stat block"
-			grid.add_child(_fit(b))
+	_weapon_cards(t, p)
+	_hands_tools(t)
 	if c.is_vampire(t):
 		# Curse of Vampirism: "You may carry a parasol or similar object in one hand to protect yourself
 		# from the sun and can do so even in combat."
@@ -4343,6 +4600,196 @@ func _height_tools(t: Dictionary) -> void:
 	row.add_child(go)
 
 
+## Expand one weapon at a time. The active weapon is also used for abilities and reactions.
+func _weapon_cards(t: Dictionary, p: Dictionary) -> void:
+	var c := cmb()
+	if bool(t.get("downed", false)):
+		var rock := _button("Throw Rock (2 AP)", _begin_target.bind("rock"))
+		rock.disabled = int(t.get("ap", 0)) < int(c.attack_cost(t, "rock").cost_ap)
+		info_box.add_child(rock)
+		return
+	var weapons: Array = p.weapons
+	var wi := clampi(int(weapon_choice.get(int(t.id), 0)), 0, weapons.size() - 1)
+	info_box.add_child(_heading("Attacks"))
+	for i in weapons.size():
+		var w: Dictionary = weapons[i]
+		var title := str(w.get("wand_name", w.name)) + ((" · ranged" if w.ranged else " · melee") if w.has("switch_slot") else "")
+		var header := _button(title, _choose_attack_weapon.bind(t, i))
+		header.toggle_mode = true
+		header.set_pressed_no_signal(i == wi)
+		header.tooltip_text = str(w.name)
+		info_box.add_child(_fit(header))
+		if i != wi:
+			continue
+		for line in Combat.WeaponGroups.lines(w):
+			# body-text ink, not the pale C_DIM (fix 2026-12-13: it was hard to read on the parchment)
+			info_box.add_child(_rich("[color=#%s]%s[/color]" % [UiTheme.INK_BROWN.to_html(false), line]))
+		if str(w.get("unusable", "")) != "":
+			info_box.add_child(_rich("[color=#%s]%s.[/color]" % [C_BAD.to_html(false), w.unusable]))
+		if w.get("draws_itself", false):
+			info_box.add_child(_rich("[color=#%s]Drawn as part of the attack (needs a free hand).[/color]" % C_DIM.to_html(false)))
+		if (w.get("props", {}) as Dictionary).has("versatile") and w.get("both_hands", false):
+			var to := "one" if w.two_handed else "two"
+			var gb := _button("Versatile: take it in %s" % ("one hand (+4 Block, 4d6 Heavy)" if to == "one" else "two hands (5d6 Heavy, critical +1d4)"), _set_grip.bind(t, to))
+			var gc := c.grip_check(t)
+			gb.disabled = not gc.ok or not can_control(t)
+			gb.tooltip_text = str(gc.why)
+			info_box.add_child(_fit(gb))
+		var elements := c.wand_choices(t, w)
+		if not elements.is_empty():
+			var row := HBoxContainer.new()
+			info_box.add_child(row)
+			row.add_child(_rich("Magic Blast · host sets element" if is_client() else "Magic Blast · 0 AP"))
+			var picker := OptionButton.new()
+			picker.disabled = is_client()
+			row.add_child(picker)
+			var current := c.wand_element(t, w, elements)
+			for el in elements:
+				picker.add_item(str(el).capitalize())
+				if el == current: picker.select(picker.item_count - 1)
+			picker.item_selected.connect(func(n):
+				if is_client() or n < 0 or n >= elements.size() or not c.wand_choices(t, w).has(elements[n]):
+					return
+				var stored := Combat.WandProperty.dictionary(t.get("wand_firing"))
+				stored[w.wand_key] = elements[n]
+				t.wand_firing = stored)
+		for action in ATTACK_BUTTONS:
+			var kind := str(action[0])
+			if str(w.name) == "Unarmed" and kind.begins_with("thrown"):
+				continue
+			if (p.light.get("none", false) and kind in ["light", "thrown_light"]) or (p.heavy.get("none", false) and kind in ["heavy", "thrown_heavy"]):
+				continue
+			var option := c.attack_option(t, kind, w, p)
+			var damage := str(option.damage)
+			if int(option.bonus) != 0:
+				damage += "%+d" % int(option.bonus)
+			var label := "%s  ·  %d AP  ·  %d ft\n%+d to hit  ·  %s damage" % [action[1], option.ap, option.range_ft, option.accuracy, damage]
+			if option.max_one_die:
+				label += " (maximize one die)"
+			var button := _button(label, _begin_target.bind(kind))
+			button.disabled = int(t.get("ap", 0)) < int(option.ap) or (str(w.get("unusable", "")) != "" and kind != "rock")
+			button.tooltip_text = label
+			info_box.add_child(_fit(button))
+
+
+## Versatile: the longsword's grip, chosen before the turn's first attack (a joined player asks the host).
+func _set_grip(t: Dictionary, grip: String) -> void:
+	if is_client():
+		net.intent({"what": "grip", "id": int(t.id), "grip": grip})
+		return
+	for l in cmb().set_grip(t, grip):
+		_log(l)
+	_after_combat_change()
+
+
+## What a character with a sheet holds in this fight, and the actions that change it (rules/hands.gd).
+func _hands_tools(t: Dictionary) -> void:
+	var c := cmb()
+	if not characters.has(int(t.id)) or not can_control(t) or bool(t.get("downed", false)) or bool(t.get("mortal", false)):
+		return
+	var now := Combat.Hands.held(c, t)
+	var stowed := Combat.Hands.stowed(c, t)
+	var ground: Array = t.get("dropped", [])
+	if now.is_empty() and stowed.is_empty():
+		return
+	info_box.add_child(_heading("In hand"))
+	if now.is_empty():
+		info_box.add_child(_rich("[color=#%s]The sheet has no chosen loadout: every carried weapon can be used.[/color]" % C_DIM.to_html(false)))
+	else:
+		info_box.add_child(_rich("[b]%s[/b]%s" % [Combat.Hands.describe(c, now), "" if stowed.is_empty() else "   [color=#%s]Sheathed: %s[/color]" % [C_DIM.to_html(false), ", ".join(stowed.map(func(id): return Combat.Hands.label(c, str(id))))]]))
+	var change := _button("Say what is in hand…" if now.is_empty() else "Draw / sheathe / swap…", _hands_dialog.bind(t))
+	change.disabled = stowed.is_empty() and Combat.Hands.ids(now).is_empty()
+	info_box.add_child(_fit(change))
+	for id in Combat.Hands.ids(now):
+		_hands_button(t, "Drop %s (0 AP)" % Combat.Hands.label(c, id), {"drop": id})
+	for i in ground.size():
+		var ck := Combat.Hands.check(c, t, {"pick": i})
+		_hands_button(t, "Pick up %s (%d AP)" % [Combat.Hands.label(c, str(ground[i].item)), int(ck.ap)], {"pick": i})
+
+
+func _hands_button(t: Dictionary, text: String, act: Dictionary) -> void:
+	var ck := Combat.Hands.check(cmb(), t, act)
+	var b := _button(text, _hands_act.bind(t, act))
+	b.disabled = not ck.ok
+	b.tooltip_text = str(ck.why)
+	info_box.add_child(_fit(b))
+
+
+## Pick what each hand should hold; the cost shown is the one that will be paid.
+func _hands_dialog(t: Dictionary) -> void:
+	var c := cmb()
+	var now := Combat.Hands.ids(Combat.Hands.held(c, t))
+	var v := _open_modal("What %s holds" % t.name)
+	v.add_child(_rich("One Interact (1 AP) draws two weapons or shields, or sheathes one and draws one. Small weapons are drawn for 0 AP; a pistol is drawn or sheathed for 0 AP once per turn. A two-handed weapon needs both hands."))
+	var picks: Array[OptionButton] = []
+	var cost := _rich("")
+	var go := _button("Do it", func(): pass)
+	var want := func() -> Array: return picks.map(func(o): return str(o.get_selected_metadata()))
+	var refresh := func():
+		var ck := Combat.Hands.check(c, t, {"want": want.call()})
+		go.disabled = not ck.ok
+		cost.text = "Cost: %d AP" % int(ck.ap) if ck.ok else str(ck.why)
+	for h in 2:
+		v.add_child(_rich(["Main hand", "Off hand"][h]))
+		var o := OptionButton.new()
+		for id in [""] + now + Combat.Hands.stowed(c, t).filter(func(x): return not now.has(x)):
+			o.add_item("(empty hand)" if id == "" else Combat.Hands.label(c, str(id)))
+			o.set_item_metadata(o.item_count - 1, str(id))
+			if h < now.size() and str(id) == str(now[h]):
+				o.select(o.item_count - 1)
+		o.item_selected.connect(func(_i): refresh.call())
+		picks.append(o)
+		v.add_child(o)
+	v.add_child(cost)
+	go.pressed.connect(func():
+		var list: Array = want.call()
+		_close_modal()
+		_hands_act(t, {"want": list}))
+	v.add_child(go)
+	v.add_child(_button("Cancel", _close_modal))
+	refresh.call()
+
+
+## Draw, sheathe, drop or pick up (a joined player asks the host, who checks the same rules).
+func _hands_act(t: Dictionary, act: Dictionary) -> void:
+	if is_client():
+		net.intent({"what": "hands", "id": int(t.id), "act": act})
+		weapon_choice[int(t.id)] = 0
+		return
+	if busy or moving:
+		return      # an attack is still being resolved with what it holds now
+	var before := str(_weapon_of(t).get("item_id", ""))
+	var r := Combat.Hands.do(cmb(), t, act)
+	for l in r.lines:
+		_log(l)
+	if not r.ok:
+		_log("[color=#%s]%s: %s.[/color]" % [C_BAD.to_html(false), t.name, r.why])
+		return
+	_select_held(t, before)
+	refresh_minis()       # (equip-on-mini prototype: the mini takes up what is now in its hands)
+	if not act.has("drop"):
+		mini_attack(t, t, ["draw"], "")      # only minis that bring such a clip show it
+	if not (r.handled as Array).is_empty():
+		await _snatch_offer(t, r.handled)
+	_after_combat_change()
+
+
+## Keep the chosen attack weapon if it is still held, else take the first one in hand.
+func _select_held(t: Dictionary, item_id: String) -> void:
+	var ws: Array = cmb().profile(t).weapons
+	weapon_choice[int(t.id)] = 0
+	for i in ws.size():
+		if item_id != "" and str(ws[i].get("item_id", "")) == item_id:
+			weapon_choice[int(t.id)] = i
+			return
+
+
+func _choose_attack_weapon(t: Dictionary, wi: int) -> void:
+	weapon_choice[int(t.id)] = wi
+	_cancel_target()
+	_show_info()
+
+
 ## Grid buttons share the panel width and clip long labels instead of widening the panel.
 func _fit(b: Control) -> Control:
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4393,6 +4840,7 @@ func _prepare_dialog(t: Dictionary) -> void:
 		var r := cmb().prepare(t, int(sp.value), le.text.left(200))
 		for l in r.lines:
 			_log(l)
+		await _stars_fall()
 		if not r.ok:
 			_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), r.get("why", "")])
 		_after_combat_change()))
@@ -4416,6 +4864,8 @@ func _basic_action_for(t: Dictionary, id: String) -> void:
 		_rebuild_map()
 	if id == "interact" and r.ok:
 		await _snatch_offer(t)
+	if id == "flee" and r.ok:
+		await _stars_fall()
 	if not r.ok:
 		_log("[color=#%s]%s[/color]" % [C_BAD.to_html(false), r.get("why", "")])
 	_after_combat_change()
@@ -4502,7 +4952,10 @@ func _show_targets() -> void:
 func _target_status() -> String:
 	var att := state.token(selected)
 	if target_mode == "ab" or target_mode == "ab_multi":
-		var base2 := "%s: choose %s (red). Esc / B cancels." % [pending_ab.get("name", ""), "targets, then Confirm (Enter / Y)" if target_mode == "ab_multi" else "a target"]
+		var base2 := "%s: choose a target (red). Esc / B cancels." % pending_ab.get("name", "")
+		if target_mode == "ab_multi":
+			base2 = _area_status() if not pending_area.is_empty() else \
+				"%s: pick the targets (red), then Confirm (Enter / Y). Esc / B cancels." % pending_ab.get("name", "")
 		var ht := _token_here(hover_cell) if state.map.in_bounds(hover_cell) else {}
 		if ht.is_empty() or att.is_empty():
 			return base2
@@ -4533,6 +4986,9 @@ func _target_click(c: Vector2i) -> void:
 	var att := state.token(selected)
 	if target_mode == "ab_multi" and not pending_area.is_empty() and not att.is_empty() and state.map.in_bounds(c):
 		# place the area: everyone inside is picked (click again elsewhere to move it)
+		if not abl().aim_ok(att, pending_ab, _weapon_of(att), c):
+			_log("[color=#%s]Out of range (%d ft).[/color]" % [C_BAD.to_html(false), abl().range_for(att, pending_ab, _weapon_of(att))])
+			return
 		area_aim = c
 		multi_targets = abl().area_hits(att, pending_ab, pending_area, c).filter(
 			func(o): return abl().valid_target(att, o, pending_ab, _weapon_of(att), true).ok or str(abl().target_kind(pending_ab)) == "multi").map(func(o): return int(o.id))
@@ -4603,12 +5059,19 @@ func attack(att: Dictionary, def: Dictionary, kind: String, amods := {}) -> void
 	if is_client():
 		net.intent({"what": "attack", "id": int(att.id), "target": int(def.id), "kind": kind, "weapon": int(weapon_choice.get(int(att.id), 0))})
 		return
-	mini_attack(att, def)
+	# the second weapon's own clip if the mini has one, else its usual attack
+	mini_attack(att, def, (["attack_offhand"] if amods.get("offhand", false) else []) + attack_roles(kind, _weapon_of(att)))
+	fly_shot(att, def, Projectiles.shot_for_attack(kind, _weapon_of(att)))      # (prototype: only a picture)
 	if cmb().active() and cmb().is_current(att):
 		_rewind_snapshot(att)
 	busy = true
 	var w := _weapon_of(att)
+	if not amods.get("free", false) and (att.get("free_move", {}) as Dictionary).has("nimble"):
+		att.erase("free_move")      # Nimble: the step comes right after the Light attack, or not at all
 	var chk := cmb().attack_check(att, def, kind, w, amods)
+	if chk.ok:
+		amods = await _weapon_questions(att, def, kind, w, amods)
+		chk = cmb().attack_check(att, def, kind, w, amods)
 	var wev := {}
 	if chk.ok and in_combat():
 		# reactions first (rulebook: last in, first out); still valid afterwards, or cancelled and refunded
@@ -4620,7 +5083,8 @@ func attack(att: Dictionary, def: Dictionary, kind: String, amods := {}) -> void
 			busy = false
 			_after_combat_change()
 			return
-	if chk.ok and chk.ranged and in_combat():
+	var props := Combat.WeaponGroups.active(w, kind, amods)
+	if chk.ok and chk.ranged and in_combat() and not props.has("point_blank"):
 		for eid in _adjacent_threats(att):
 			await _opportunity(state.token(eid), att, "makes a ranged attack")
 			if not cmb().can_act(att) or bool(att.get("downed", false)):
@@ -4629,8 +5093,7 @@ func attack(att: Dictionary, def: Dictionary, kind: String, amods := {}) -> void
 				busy = false
 				_after_combat_change()
 				return
-	if str(chk.cover) == "low" and chk.ranged and w.get("high_ground", false) and not w.get("improvised", false) \
-			and not kind.begins_with("thrown") and state.height_of(att) >= state.height_of(def) + 10:
+	if str(chk.cover) == "low" and chk.ranged and props.has("high_ground") and state.height_of(att) >= state.height_of(def) + 10:
 		chk.cover = "none"      # Bow High Ground: shooting down from 10 ft or more, low cover doesn't count
 	var roll := cmb().roll_attack(att, kind, w, amods)
 	var tr := await _attack_tricks(att, def, roll, str(chk.cover))
@@ -4642,7 +5105,12 @@ func attack(att: Dictionary, def: Dictionary, kind: String, amods := {}) -> void
 	def = tr.get("target", def)
 	var rr := await _choose_reaction(att, def, roll, str(chk.cover))
 	await _crit_tricks(att, def, roll, rr, str(chk.cover))
+	if str(rr.reaction) in ["block", "dodge"]:
+		mini_attack(def, att, [str(rr.reaction)], "")      # only minis that bring such a clip show it
+	roll.hold_miss = true      # (a missed axe's damage waits for _fix_miss)
 	var res := cmb().resolve(att, def, roll, str(rr.reaction), str(chk.cover), rr.extra)
+	if not bool(res.get("hit", true)) and not (str(rr.reaction) in ["block", "dodge"]):
+		mini_attack(def, att, ["miss"], "")                # a flinch from the blow that missed, if the mini has one
 	for l in res.lines:
 		_log(l)
 	_poison_hit(att, def, res)
@@ -4652,9 +5120,119 @@ func attack(att: Dictionary, def: Dictionary, kind: String, amods := {}) -> void
 	await _past_self_repeat(att, def, kind)
 	await _miss_tricks(att, def, roll, res)
 	await reax().after_attack(att, def, roll, rr, res)
+	var sweeps := await _group_followups(att, def, roll, res)
 	busy = false
 	_after_combat_change()
 	await _dual_wield(att, def, kind, w)
+	if sweeps:
+		await _sweeping_arc(att, def, w)
+
+
+# ---------------------------------------------------------------- weapon group properties
+## The choices a weapon's group offers (data/weapon_groups.json). Whoever decides for the attacker is
+## asked; an automatic party member never spends AP or mana, an automatic enemy does when it can.
+
+## Before the roll: was the dagger drawn this round, does the sling overcharge, is the target armored?
+func _weapon_questions(att: Dictionary, def: Dictionary, kind: String, w: Dictionary, amods: Dictionary) -> Dictionary:
+	var c := cmb()
+	var props := Combat.WeaponGroups.active(w, kind, amods)
+	if props.is_empty() or c.is_opportunity(kind):
+		return amods
+	if props.has("hidden_weapon") and Combat.Hands.hidden_ready(c, att, w):
+		amods = amods.duplicate()
+		amods.trick = true
+		amods.hidden_draw = true      # used up when the attack is really made (Combat.resolve)
+		_log("   Hidden Weapon: %s drew %s this round: Trick Attack (reactions cost double RP), once per combat." % [att.name, w.name])
+	if props.has("giant_killer") and kind == "heavy" and not amods.get("free", false):
+		var extra := int(props.giant_killer.ap)
+		var can := not c.active() or int(att.get("ap", 0)) >= int(c.attack_cost(att, kind, amods).cost_ap) + extra
+		var go: bool = _auto_for(att) and can and str(att.get("side", "")) != "party"
+		if not _auto_for(att) and can:
+			go = await _ask_for(att, "Giant Killer", "Overcharge this Heavy attack for %d more AP: +%d damage?" % [extra, int(props.giant_killer.damage)],
+				[{"id": "no", "label": "No"}, {"id": "yes", "label": "Overcharge (%d AP more)" % extra}]) == "yes"
+		if go:
+			amods = amods.duplicate()
+			amods.extra_ap = extra
+			amods.dmg_bonus = int(amods.get("dmg_bonus", 0)) + int(props.giant_killer.damage)
+			_log("   Giant Killer: %s overcharges the shot (%d AP more, +%d damage)." % [att.name, extra, int(props.giant_killer.damage)])
+	await _ask_armor(props, def)
+	return amods
+
+
+## Shearing: a stat block doesn't list armor, so the GM says it once per target and fight.
+func _ask_armor(props: Dictionary, def: Dictionary) -> void:
+	if not props.has("shearing") or not cmb().armor_unknown(def):
+		return
+	if _auto_for(def) and auto_party:
+		return      # nobody at the table to ask: no bonus
+	def.armor_worn = await _gm_choice("Shearing", "Is [b]%s[/b] wearing armor? Giant Scissors deal +1 damage to unarmored targets. (Kept for this fight.)" % def.name,
+		[{"id": "yes", "label": "Armored"}, {"id": "no", "label": "Unarmored (+1 damage)"}])
+
+
+## A question for the GM, whoever's token it is about.
+func _gm_choice(title: String, body: String, options: Array) -> String:
+	return await _ask(title, body, options)
+
+
+## After an attack (basic, opportunity or an ability's) with a weapon: the staff's push and the light
+## sword's step. True if a Sweeping Arc may follow.
+func _group_followups(att: Dictionary, def: Dictionary, roll: Dictionary, res: Dictionary) -> bool:
+	var c := cmb()
+	var props: Dictionary = roll.get("props", {})
+	if props.is_empty() or not c.can_act(att) or bool(att.get("downed", false)):
+		return false
+	var kind := str(roll.kind).trim_prefix("opp_")
+	var hit := state.token(int(res.get("target_id", int(def.id))))      # (a guard may have taken the blow)
+	if props.has("staff_push") and res.get("hit", false) and int(res.get("damage", 0)) > 0 and not hit.is_empty() and c.alive(hit) and int(att.get("mana", 0)) >= int(props.staff_push.mana):
+		var cost := int(props.staff_push.mana)
+		var feet := int(props.staff_push.feet)
+		var push: bool = _auto_for(att) and str(att.get("side", "")) != "party"
+		if not _auto_for(att):
+			push = await _ask_for(att, "Magic Staff", "Spend %d Mana to push [b]%s[/b] back %d ft? (%d Mana left)" % [cost, hit.name, feet, int(att.mana)],
+				[{"id": "no", "label": "No"}, {"id": "yes", "label": "Push (%d Mana)" % cost}]) == "yes"
+		if push:
+			_log("   Magic Staff: %s spends %d Mana." % [att.name, cost])
+			for l in c.spend_mana(att, cost) + abl()._knockback(att, hit, feet):
+				_log(l)
+			_rebuild_tokens()
+	if props.has("nimble") and str(roll.kind) == "light" and c.active() and c.is_current(att) and Combat.hostile(att, def) \
+			and not c.has_cond(att, "root") and not bool(att.get("prone", false)) and not att.has("grappled_by") \
+			and (not att.has("free_move") or (att.free_move as Dictionary).has("nimble")):
+		att.free_move = {"feet": int(props.nimble.feet), "from": "Nimble", "nimble": int(def.id)}
+		_log("   Nimble: %s may move %d ft now for free (Ability move)." % [att.name, int(props.nimble.feet)])
+	return props.has("sweeping_arc") and kind == "heavy" and c.active() and not bool(att.get("arc_used", false))
+
+
+## Scythe: after a Heavy attack, a Light attack on a different enemy in reach, once until its next turn.
+func _sweeping_arc(att: Dictionary, def: Dictionary, w: Dictionary) -> void:
+	var c := cmb()
+	if not c.active() or bool(att.get("arc_used", false)) or not c.can_act(att) or bool(att.get("downed", false)):
+		return
+	var wi: int = (c.profile(att).weapons as Array).find(w)
+	if wi < 0:
+		return
+	var free := {"free": true, "zero_ap": true}
+	var targets: Array = state.tokens.filter(func(o): return int(o.id) != int(def.id) and Combat.hostile(att, o) and c.alive(o) and c.attack_check(att, o, "light", w, free).ok)
+	if targets.is_empty():
+		return
+	var pick: Dictionary = targets[0]
+	var ap := int(c.attack_cost(att, "light", free).cost_ap)      # (1 while Unbalanced)
+	if not _auto_for(att):
+		var opts := [{"id": "no", "label": "No"}]
+		for o in targets:
+			opts.append({"id": str(o.id), "label": "Light attack on %s" % o.name})
+		var ans := await _ask_for(att, "Sweeping Arc", "%s's Heavy attack sweeps on: a Light attack on a different enemy (%d AP)?" % [att.name, ap], opts)
+		if ans == "no" or ans == "":
+			return
+		pick = state.token(int(ans))
+	att.arc_used = true
+	_log("[b]%s[/b]: Sweeping Arc, a Light attack on %s (%d AP)." % [att.name, pick.name, ap])
+	var keep := int(weapon_choice.get(int(att.id), 0))
+	var was_busy := busy
+	weapon_choice[int(att.id)] = wi
+	await attack(att, pick, "light", free)
+	weapon_choice[int(att.id)] = keep
+	busy = was_busy
 
 
 ## Dual wield: after a basic Light attack with a One-Handed weapon, once on your turn, another
@@ -4668,7 +5246,9 @@ func _dual_wield(att: Dictionary, def: Dictionary, kind: String, used: Dictionar
 	var second: Dictionary = ws[di]
 	var keep := int(weapon_choice.get(int(att.id), 0))
 	weapon_choice[int(att.id)] = di
-	var targets: Array = state.tokens.filter(func(o): return Combat.hostile(att, o) and c.alive(o) and c.attack_check(att, o, "light", second, {"free": true}).ok)
+	var free := {"free": true, "zero_ap": true, "offhand": true}
+	var ap := int(c.attack_cost(att, "light", free).cost_ap)      # (1 while Unbalanced)
+	var targets: Array = state.tokens.filter(func(o): return Combat.hostile(att, o) and c.alive(o) and c.attack_check(att, o, "light", second, free).ok)
 	if targets.is_empty():
 		weapon_choice[int(att.id)] = keep
 		return
@@ -4677,14 +5257,14 @@ func _dual_wield(att: Dictionary, def: Dictionary, kind: String, used: Dictionar
 		var opts := [{"id": "no", "label": "No"}]
 		for o in targets:
 			opts.append({"id": str(o.id), "label": "Light attack on %s" % o.name})
-		var ans := await _ask_for(att, "Dual wield", "%s may make another Light attack with %s (0 AP)." % [att.name, second.name], opts)
+		var ans := await _ask_for(att, "Dual wield", "%s may make another Light attack with %s (%d AP)." % [att.name, second.name, ap], opts)
 		if ans == "no" or ans == "":
 			weapon_choice[int(att.id)] = keep
 			return
 		pick = state.token(int(ans))
 	att.dual_used = true
-	_log("[b]%s[/b] dual wields: a Light attack with %s (0 AP)." % [att.name, second.name])
-	await attack(att, pick, "light", {"free": true})
+	_log("[b]%s[/b] dual wields: a Light attack with %s (%d AP)." % [att.name, second.name, ap])
+	await attack(att, pick, "light", free)
 	weapon_choice[int(att.id)] = keep
 
 
@@ -4710,21 +5290,22 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String, only_cards := f
 	var c := cmb()
 	var opts := [{"id": "skip", "label": "Let them go", "ok": true}]
 	var free := c.has_cond(att, "free_opp") and int(c.conds(att).free_opp.get("source", -1)) == int(def.id)
-	if not only_cards:
+	var weapon := {} if only_cards else c.opportunity_weapon(att, def, _weapon_of(att))
+	if not weapon.is_empty():
 		for k in [["opp_light", "Light (0 RP)"], ["opp_heavy", "Heavy (0 RP, Scorching Reprisal)" if free else "Heavy (1 RP)"], ["opp_precise", "Precise (0 RP, Scorching Reprisal)" if free else "Precise (1 RP)"]]:
 			if free:
 				att.rp = int(att.get("rp", 0)) + 1      # (checked as if the RP were there; taken back below)
-			var chk := c.attack_check(att, def, k[0], {"reach": int(c.profile(att).reach), "reach_min": 0})
+			var chk := c.attack_check(att, def, k[0], weapon)
 			if free:
 				att.rp = int(att.get("rp", 0)) - 1
-			opts.append({"id": k[0], "label": k[1], "ok": chk.ok, "why": chk.why})
+			opts.append({"id": k[0], "label": "%s · %s" % [k[1], weapon.name], "ok": chk.ok, "why": chk.why})
 	var cards := reax().opportunity_cards(att, def, only_cards)
-	if only_cards and not cards.any(func(o): return o.ok):
+	if weapon.is_empty() and not cards.any(func(o): return o.ok):
 		return
 	opts.append_array(cards)
 	var pick := "skip"
 	if _auto_for(att):
-		if only_cards:
+		if weapon.is_empty():
 			var co: Array = cards.filter(func(o): return o.ok)
 			pick = str(co[0].id) if not co.is_empty() and c.rp_now(att) >= int(co[0].cd.rp) + 1 else "skip"
 		else:
@@ -4743,7 +5324,11 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String, only_cards := f
 	if free and pick != "opp_light":
 		att.rp = int(att.get("rp", 0)) + 1      # Scorching Reprisal: this one costs 0 RP
 		c.remove_condition(att, "free_opp")
-	var roll := c.roll_attack(att, pick, {"two_handed": false})
+	mini_attack(att, def, attack_roles(pick, weapon))
+	fly_shot(att, def, Projectiles.shot_for_attack(pick, weapon))      # (prototype: only a picture)
+	await _ask_armor(Combat.WeaponGroups.active(weapon, pick), def)
+	var roll := c.roll_attack(att, pick, weapon)
+	roll.hold_miss = true
 	var tr := await _attack_tricks(att, def, roll, "none")
 	if tr.get("negated", false):
 		return
@@ -4763,7 +5348,10 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String, only_cards := f
 	res = await _fix_miss(att, def, roll, rr, res, "none")
 	await _miss_tricks(att, def, roll, res)
 	await reax().after_attack(att, def, roll, rr, res)
+	var sweeps := await _group_followups(att, def, roll, res)
 	_after_combat_change()
+	if sweeps:
+		await _sweeping_arc(att, def, weapon)
 
 
 # ---------------------------------------------------------------- dice tricks
@@ -4773,6 +5361,8 @@ func _opportunity(att: Dictionary, def: Dictionary, why: String, only_cards := f
 func _trick_label(o: Dictionary) -> String:
 	if o.has("foretold"):
 		return "%s: Foretell (use the stored %d)" % [o.user.name, int(o.value)]
+	if o.get("keep_combo", false):
+		return "%s: %s (%s): this miss doesn't lower Full Combo" % [o.user.name, o.ab.name, _cost_text(o.ab)]
 	return "%s: %s (%s)" % [o.user.name, o.ab.name, _cost_text(o.ab)]
 
 
@@ -4806,6 +5396,9 @@ func _pay_trick(o: Dictionary) -> void:
 		return
 	for l in abl().pay(o.user, o.ab, {}):
 		_log(l)
+	if o.ab.id == "channel-eidolon--draw-luck":
+		# Attack and check reactions bypass the regular ability animation.
+		mini_attack(o.user, o.user, ability_roles(o.ab, false, false, false, false, {}), "")
 
 
 ## Foretell dice held by `roller` or an ally: offered as a replacement for a d20 roll.
@@ -4892,7 +5485,7 @@ func _attack_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, cover: S
 				out.target = nt
 				_log("   Schadenfreude: %s sends the attack at %s." % [def.name, nt.name])
 		"countershot":
-			var r2 := c.roll_attack(o.user, "precise", _weapon_of(o.user))
+			var r2 := c.roll_attack(o.user, "precise", _weapon_of(o.user), {"free": true})
 			var ok := int(r2.accuracy) >= int(roll.accuracy)
 			_log("   %s: %s shoots at the incoming attack — d20 [%d] %+d = [b]%d[/b] vs %d: %s" % [nm, o.user.name, r2.d20, r2.acc_bonus, r2.accuracy, roll.accuracy,
 				"[color=#2f6b2a]shot down, the attack is negated[/color]" if ok else "[color=#9c2a1c]missed[/color]"])
@@ -4905,25 +5498,47 @@ func _attack_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, cover: S
 ## Offbeat Recovery (an ally's missed basic attack gains Lock On, minimum damage; a Dodge becomes a
 ## free Block). The attack is resolved again; returns the new result.
 func _fix_miss(att: Dictionary, def: Dictionary, roll: Dictionary, rr: Dictionary, res: Dictionary, cover: String) -> Dictionary:
+	var out := await _save_miss(att, def, roll, rr, res, cover)
+	for l in cmb().land_miss(att, out):      # still a miss: Wild Swing's damage
+		_log(l)
+	return out
+
+
+func _save_miss(att: Dictionary, def: Dictionary, roll: Dictionary, rr: Dictionary, res: Dictionary, cover: String) -> Dictionary:
 	var c := cmb()
 	if res.get("hit", true) or not c.active() or not c.alive(def):
 		return res
 	var opts := []
 	for o in abl().trick_options("miss", att, def):
-		if str(o.do) == "precise" and int(o.user.id) == int(att.id) and bool(roll.get("ranged", false)) and str(roll.kind).ends_with("light"):
-			opts.append(o)
-		elif str(o.do) == "offbeat" and int(o.user.id) != int(att.id) and not Combat.hostile(o.user, att) and str(roll.get("name", "")) == "":
-			opts.append(o)
+		if str(o.do) == "precise" and int(o.user.id) == int(att.id) and bool(roll.get("ranged", false)) and str(roll.kind).ends_with("light") \
+				and c.preview(att, def, roll.merged({"accuracy": int(roll.accuracy) + int(c.profile(att).focus),
+					"kind": "opp_precise" if c.is_opportunity(str(roll.kind)) else "precise"}, true), str(rr.reaction), cover, rr.extra).hit:
+			opts.append(o)      # (only if the Focus it adds makes it hit, as for Offbeat below: fix 2026-12-13)
+		elif str(o.do) == "offbeat" and int(o.user.id) != int(att.id) and not Combat.hostile(o.user, att) and str(roll.get("name", "")) == "" \
+				and c.preview(att, def, roll.merged({"lock_on": true}, true), str(rr.reaction), cover, rr.extra).hit:
+			opts.append(o)      # (only if ignoring the Dodge bonus makes it hit: after any other miss the RP would buy nothing)
+		elif str(o.do) == "offbeat" and int(o.user.id) != int(att.id) and str(o.user.get("side", "")) == str(att.get("side", "")) \
+				and str(roll.get("name", "")) != "" and not c.miss_sensitive_songs(o.user).is_empty():
+			# its second use (0.13.3): "Can be used when an ally misses an ability to make it not count as a
+			# miss for your Secret Art: Full Combo (but the attack does not actually gain Lock On)"
+			opts.append(o.merged({"keep_combo": true}))
 	if opts.is_empty():
 		return res
 	var o: Dictionary = await _pick_trick(opts, "Missed", "[b]%s[/b]'s attack missed [b]%s[/b]. Save it?" % [att.name, def.name])
 	if o.is_empty():
 		return res
 	_pay_trick(o)
+	if o.get("keep_combo", false):
+		var kept: Array = res.get("combo_kept", [])
+		kept.append(int(o.user.id))
+		res.combo_kept = kept      # still a miss, but not for this singer's Full Combo (Combat.ally_missed)
+		_log("   Offbeat Recovery (%s): %s's miss doesn't count against %s (no Lock On)." % [o.user.name, att.name,
+			", ".join(c.miss_sensitive_songs(o.user).map(func(e): return str(e.get("name", "the song"))))])
+		return res
 	var reaction := str(rr.reaction)
 	if str(o.do) == "precise":
 		roll.accuracy = int(roll.accuracy) + int(c.profile(att).focus)
-		roll.kind = "precise"
+		roll.kind = "opp_precise" if c.is_opportunity(str(roll.kind)) else "precise"
 		_log("   Rapid Correction: %s's shot becomes Precise (accuracy %d)." % [att.name, roll.accuracy])
 	else:
 		roll.lock_on = true
@@ -4933,7 +5548,11 @@ func _fix_miss(att: Dictionary, def: Dictionary, roll: Dictionary, rr: Dictionar
 		if reaction == "dodge":
 			reaction = "block"
 		_log("   Offbeat Recovery (%s): %s's attack gains Lock On (minimum damage)." % [o.user.name, att.name])
+	if int(rr.extra.get("after_no_damage", 0)) > 0:
+		c.remove_condition(att, "mandate")      # (Unmoving Mountain: the miss that gave it is being resolved again)
+	roll.again = true      # the same attack: nobody pays twice, and the log carries on
 	var res2 := c.resolve(att, def, roll, reaction, cover, rr.extra)
+	roll.erase("again")
 	for l in res2.lines:
 		_log(l)
 	return res2
@@ -4953,6 +5572,9 @@ func _miss_tricks(att: Dictionary, def: Dictionary, roll: Dictionary, res: Dicti
 		return
 	_pay_trick(o)
 	_log("   %s: %s turns the attack back on %s (same roll)." % [o.ab.name, def.name, att.name])
+	roll = roll.duplicate()
+	for k in ["props", "hold_miss", "crit_extra"]:
+		roll.erase(k)      # (the weapon's own group property stays with its wielder)
 	var rr := await _choose_reaction(def, att, roll, "none")
 	var res2 := c.resolve(def, att, roll, str(rr.reaction), "none", rr.extra)
 	for l in res2.lines:
@@ -4989,7 +5611,7 @@ func _save_with_tricks(src: Dictionary, tgt: Dictionary, pot: int) -> Dictionary
 		var o: Dictionary = await _pick_trick(pre, "Save", "[b]%s[/b] must save vs Potency %d. Make a Precise attack against it instead?" % [tgt.name, pot])
 		if not o.is_empty():
 			_pay_trick(o)
-			var r := c.roll_attack(tgt, "precise", _weapon_of(tgt))
+			var r := c.roll_attack(tgt, "precise", _weapon_of(tgt), {"free": true})
 			var ok := int(r.accuracy) > pot
 			_log("   %s: %s's Precise attack d20 [%d] %+d = [b]%d[/b] vs Potency %d — %s" % [o.ab.name, tgt.name, r.d20, r.acc_bonus, r.accuracy, pot,
 				"[color=#2f6b2a]passes[/color]" if ok else "[color=#9c2a1c]fails[/color]"])
@@ -5038,6 +5660,7 @@ func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover:
 		var order := ["none", "low", "high", "full"]
 		if order.find(str(extra.cover_bonus)) > order.find(cover):
 			cover = str(extra.cover_bonus)
+	c.roll_crit_die(att, def, roll, "none", cover, extra)
 	var opts := c.reactions_for(def, roll)
 	var prev := {}
 	for o in opts:
@@ -5048,9 +5671,11 @@ func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover:
 	if str(roll.get("name", "")) != "":
 		aname = "%s (%s)" % [roll.name, aname]
 	var lines := ["[b]%s[/b] attacks [b]%s[/b] with %s%s." % [att.name, def.name, aname,
-		"  [color=#8a5a1e]Trick Attack: reactions cost double RP[/color]" if roll.get("trick", false) else ""],
+		"  [color=#8a5a1e]Trick Attack: reactions cost double RP[/color]" if c.tricked(def, roll) else ""],
 		"Accuracy: d20 [%d] %+d = [b]%d[/b]%s" % [roll.d20, roll.acc_bonus, roll.accuracy, "  [color=#8a5a1e]natural 20![/color]" if int(roll.d20) == 20 and not roll.get("sure_hit", false) else ("  [color=#8a5a1e]Sure Hit: always hits, no accuracy roll (so no critical)[/color]" if roll.get("sure_hit", false) else "")],
 		"Damage: %s %s = [b]%d[/b]" % [roll.expr, str(roll.dice), roll.damage]]
+	if roll.has("crit_extra"):
+		lines.append("%s: a critical adds %s = [b]%d[/b], even if it is Blocked." % [roll.crit_extra.name, roll.crit_extra.expr, int(roll.crit_extra.total)])
 	if cover != "none":
 		lines.append("%s has %s cover." % [def.name, cover])
 	var buttons := []
@@ -5058,6 +5683,10 @@ func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover:
 	for o in opts:
 		var pv: Dictionary = prev[o.id]
 		var outcome := "miss" if not pv.hit else ("%d damage%s" % [pv.damage, " (crit)" if pv.crit else ""])
+		if int(pv.miss_damage) > 0:
+			outcome = "miss, %d damage (Wild Swing)" % int(pv.miss_damage)
+		elif not (pv.group_notes as Array).is_empty():
+			outcome += " (%s)" % ", ".join(pv.group_notes)
 		var cost := "" if o.id == "none" else (" (%d RP)" % o.rp)
 		buttons.append({"id": o.id, "label": "%s%s → %s" % [names[o.id], cost, outcome], "ok": o.ok, "why": o.why})
 	if int(extra.get("shield", 0)) > 0:
@@ -5275,11 +5904,29 @@ func _item_cards(t: Dictionary) -> Array:
 	var ch: Character = characters.get(int(t.id))
 	if ch == null:
 		return out
-	for id in ch.items:
-		if int(ch.items[id]) > 0 and Abilities.item_table().has(str(id)):
-			var cd := Abilities.item_card(rd.find("items", "itemId", str(id)))
-			cd.count = int(ch.items[id])
-			out.append(cd)
+	# PRIVATE BUILD (inventory): one card per group of copies (plain ones keep the old card id); a
+	# crafted copy carries its own mods, a flask its fixed element; packed items wait until taken out.
+	var fight := cmb().active()
+	for g in Inventory.groups(ch):
+		var id := str(g.item)
+		if not Abilities.item_table().has(id):
+			continue
+		var rec: Dictionary = g.rec
+		if fight and str(rec.get("in", "")) == "pack":
+			continue
+		var cd := Abilities.item_card(rd.find("items", "itemId", id))
+		cd.count = int(g.n)
+		if str(g.uid) != "":
+			cd.copy = str(g.uid)
+			cd.id = "item:%s#%s" % [id, g.uid]
+			var mods := Inventory.mods_of(ch, rec)
+			if not mods.is_empty():
+				cd.name = "%s (%s)" % [cd.name, ", ".join(mods)]
+			if str(rec.get("element", "")) != "" and (cd.item_spec as Dictionary).has("element"):
+				cd.item_spec = (cd.item_spec as Dictionary).duplicate(true)
+				cd.item_spec.element.from = [str(rec.element)]
+				cd.name = "%s [%s]" % [cd.name, str(rec.element).capitalize()]
+		out.append(cd)
 	return out
 
 
@@ -5359,9 +6006,17 @@ func _ability_list(t: Dictionary) -> void:
 		return
 	var a := abl()
 	var cards := a.list_for(t)
+	_item_list(t)
+	var class_features := a.key_cards_for(t)
+	if not class_features.is_empty():
+		info_box.add_child(_heading("Class features"))
+		for key in class_features:
+			var view := _button(key.name, _show_card.bind(key))
+			view.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			view.tooltip_text = key.text
+			info_box.add_child(_fit(view))
 	if cards.is_empty():
 		return
-	_item_list(t)
 	if in_combat() and cards.any(func(cd): return str(cd.kind) == "reaction"):
 		# when the table asks this character to react (rulebook Reactions; ui/table/reactions.gd)
 		var rrow := HBoxContainer.new()
@@ -5403,7 +6058,7 @@ Never: no questions; reaction cards stay usable from this panel."
 		q.tooltip_text = "Show the card"
 		row.add_child(q)
 	if not other.is_empty():
-		var open: bool = show_passives.get(int(t.id), false)
+		var open: bool = show_passives.get(int(t.id), true)
 		info_box.add_child(_button(("Hide" if open else "Show") + " passive / interlude abilities (%d)" % other.size(), func():
 			show_passives[int(t.id)] = not open
 			_show_info()))
@@ -5450,7 +6105,7 @@ func _use_ability(id: int, ab: Dictionary) -> void:
 			await _execute_ability(t, ab, [t], x)
 		"enemies_in_range", "allies_in_range":
 			await _execute_ability(t, ab, a.area_targets(t, ab, _weapon_of(t)), x)
-		"multi":
+		"multi", "allies_in_area":
 			pending_ab = ab
 			pending_x = x
 			multi_targets = []
@@ -5461,6 +6116,21 @@ func _use_ability(id: int, ab: Dictionary) -> void:
 			pending_ab = ab
 			pending_x = x
 			_begin_target("ab")
+
+
+## The top line while an area ability is being placed: what the card is (its name, the area's shape
+## and size, who it affects), then what to do. Fix 2026-12-13: it used to read "choose targets, then
+## Confirm (Enter / Y) (red)", which named neither the area nor who is caught in it.
+func _area_status() -> String:
+	var picked := "" if multi_targets.is_empty() else " (%d picked)" % multi_targets.size()
+	return "%s: %s, affects %s%s. Click to place it (orange), then Confirm (Enter / Y). Esc / B cancels." % [
+		pending_ab.get("name", ""), _area_text(pending_area).trim_prefix("a ").trim_prefix("an "), _area_who(), picked]
+
+
+## Who the placed area affects, as Abilities.area_hits picks them: an "allies" area counts its user
+## too, the others never do.
+func _area_who() -> String:
+	return {"allies": "you and allies inside", "enemies": "enemies inside"}.get(str(pending_area.get("who", "all")), "everyone else inside")
 
 
 static func _area_text(a: Dictionary) -> String:
@@ -5521,6 +6191,16 @@ var _log_mask: Array = []
 func _execute_ability(user: Dictionary, ab: Dictionary, targets: Array, x: int) -> void:
 	var prev_mask := _log_mask
 	_log_mask = []
+	if not is_client() and abl().spec(ab).get("point", false):
+		# a template on a point: it decides who is in it, whoever gave the order
+		if exec_area.is_empty() and not targets.is_empty():
+			exec_area = {"area": abl().area_of(ab), "aim": abl().aim_for(user, ab, targets)}
+		if exec_area.is_empty() or not abl().aim_ok(user, ab, _weapon_of(user), exec_area.aim):
+			_log("[color=#%s]%s: place it on a point within %d ft first.[/color]" % [C_BAD.to_html(false), ab.name, abl().range_for(user, ab, _weapon_of(user))])
+			exec_area = {}
+			_log_mask = prev_mask
+			return
+		targets = abl().area_hits(user, ab, exec_area.area, exec_area.aim)
 	for o in targets:
 		if int(o.get("id", -1)) != int(user.get("id", -2)) and (cmb().is_hidden_from(o, user) or state.hidden_from_players(o)):
 			_log_mask.append(str(o.name))
@@ -5541,7 +6221,17 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 	var w := _weapon_of(user)
 	var area_ctx := exec_area
 	exec_area = {}
-	var vars := {"x": x, "dtype": a.damage_type(ab, user), "hp0": int(user.get("hp", 0)), "from_item": str(ab.get("item", "")) != ""}
+	var vars := {"x": x, "dtype": a.damage_type(ab, user), "hp0": int(user.get("hp", 0)), "from_item": str(ab.get("item", "")) != "",
+		"actor": reax().answering, "ab_id": str(ab.id)}
+	reax().answering = -1
+	if sp.get("answers", false) and int(vars.actor) < 0:
+		_log("[color=#%s]%s only answers an attack: the table offers it when one fits.[/color]" % [C_BAD.to_html(false), ab.name])
+		return
+	var ctx := {"x": x}
+	if sp.has("cheaper_vs") and not targets.is_empty():
+		ctx.target = targets[0]
+	if a.attack_props(user, ab, w).has("stealthy_throwing"):
+		ctx.keep_hidden = true
 	if str(ab.id) != "secret-art--rewind" and c.active() and c.is_current(user):
 		_rewind_snapshot(user)
 	busy = true
@@ -5582,6 +6272,9 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 	vars.src_kw = (ab.get("keywords", []) as Array).duplicate()
 	vars.ab_name = str(ab.name)
 	var spell := a.has_kw(ab, "Spell")
+	if sp.has("alt_rp") and c.active() and c.is_current(user) and int(user.get("ap", 0)) >= int(ab.ap) and not _auto_for(user) and a.check(user, ab, {"x": x, "alt": true}).ok:
+		ctx.alt = await _ask_for(user, str(ab.name), "Pay %d AP or %d RP?" % [int(ab.ap), int(sp.alt_rp)],
+			[{"id": "ap", "label": "%d AP" % int(ab.ap)}, {"id": "rp", "label": "%d RP" % int(sp.alt_rp)}]) == "rp"
 	if spell and c.has_cond(user, "selective") and targets.size() > 1:
 		# Selective Casting: the Spell skips up to Focus targets the caster chooses (their allies)
 		var skip := targets.filter(func(o): return int(o.id) != int(user.id) and not Combat.hostile(user, o)).slice(0, int(c.profile(user).focus))
@@ -5593,15 +6286,15 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 	if c.active():
 		# declared: reactions answer it first (last in, first out); then it must still be valid,
 		# or it's cancelled and refunded (here: nothing has been paid yet)
-		var ok0: bool = c.can_act(user) and a.check(user, ab, {"x": x}).ok
+		var ok0: bool = c.can_act(user) and a.check(user, ab, ctx).ok
 		wev = await reax().ability_window(user, ab, targets, w, area_ctx)
 		var why := ""
 		if ok0 and not c.can_act(user):
 			why = "%s can't act" % user.name
-		elif ok0 and not a.check(user, ab, {"x": x}).ok:
-			why = str(a.check(user, ab, {"x": x}).why)
+		elif ok0 and not a.check(user, ab, ctx).ok:
+			why = str(a.check(user, ab, ctx).why)
 		var still := targets.filter(func(o): return not (wev.pre as Array).has(int(o.id)) or wev.valid.call(o))
-		if why == "" and still.is_empty() and not targets.is_empty():
+		if why == "" and still.is_empty() and not targets.is_empty() and not sp.has("stars"):
 			why = "no valid target left"
 		if why != "":
 			_log("   %s's %s is no longer valid (%s) — cancelled, nothing spent." % [user.name, ab.name, why])
@@ -5613,8 +6306,36 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 			_log("   %s: %s no longer a valid target." % [ab.name, ", ".join(targets.filter(func(o): return not still.has(o)).map(func(o): return str(o.name)))])
 			targets = still
 	var names := targets.filter(func(o): return int(o.id) != int(user.id)).map(func(o): return str(o.name))
-	for l in a.pay(user, ab, {"x": x}):
+	var run := {}
+	if sp.has("charge") and not targets.is_empty():
+		run = a.charge_to(user, targets[0], ab)
+		if int(run.get("x", 0)) > 0 and not _auto_for(user) and await _ask_for(user, str(ab.name), "%s is %d ft away: Overcharge with %d extra mana to run that far?" % [targets[0].name, (run.path.size() - 1) * BattleMap.FEET, int(run.x)],
+				[{"id": "yes", "label": "Overcharge (%d mana)" % int(run.x)}, {"id": "no", "label": "Don't"}]) != "yes":
+			reax().close(wev)
+			busy = false
+			_after_combat_change()
+			return
+	var mana0 := int(user.get("mana", c.profile(user).max_mana))
+	for l in a.pay(user, ab, ctx):
 		_log(l + ((" → " + ", ".join(names)) if not names.is_empty() else ""))
+	var had := Combat.Hands.held(c, user)
+	var own_draw := Combat.Hands.draw_for_ability(c, user, a.weapon_for(user, ab, w)) if sp.has("attack") else ([] as Array[String])
+	for l in own_draw:
+		_log(l)
+	for o in targets:
+		c.note_target(user, o)      # (Dueling: no other enemy targeted this turn)
+	vars.mana_paid = maxi(0, mana0 - int(user.get("mana", mana0)))
+	if int(run.get("x", 0)) > 0:
+		user.mana = int(user.get("mana", mana0)) - int(run.x)
+		_log("   Overcharge: %d more mana." % int(run.x))
+	# the mini acts it out: a Spell or an attack ability falls back to the plain attack; others to nothing
+	var others := targets.filter(func(o): return int(o.id) != int(user.id))
+	mini_attack(user, others[0] if not others.is_empty() else user,
+		throw_roles(user, ab, others, area_ctx) + ability_roles(ab, spell, sp.has("attack"), not area_ctx.is_empty(), not others.is_empty(), w),
+		"attack" if (spell or sp.has("attack")) else "")
+	fly_shot(user, others[0] if not others.is_empty() else user,      # (prototype: only a picture)
+		Projectiles.shot_for_ability(spell, sp.has("attack"), not area_ctx.is_empty(), str(vars.dtype), w, str(ab.get("item", "")), not others.is_empty(), str(ab.get("id", ""))),
+		area_ctx.get("aim", null))
 	if spell:
 		for cn in ["spell_ap_minus", "spell_free_ap2", "spell_reach2"]:
 			c.remove_condition(user, cn)      # applied to this Spell's cost / range
@@ -5638,9 +6359,11 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 	if ab.has("item"):
 		# crafted mods on this item (alchemy cores): stronger healing, flask damage, gentler elixirs
 		var cm: Array = []
-		for cr in sheet_of(state.token(int(user.get("item_owner", user.id)))).get("crafted", []):
-			if str(cr.get("item", "")) == str(ab.item):
-				cm = cr.get("mods", [])
+		# PRIVATE BUILD (inventory): only the crafted copy that is used carries its mods (it used to be
+		# every copy of the item, bought ones included)
+		var mod_owner: Character = characters.get(int(user.get("item_owner", user.id)))
+		if mod_owner != null and str(ab.get("copy", "")) != "":
+			cm = Inventory.mods_of(mod_owner, Inventory.record(mod_owner, str(ab.copy)))
 		if not cm.is_empty():
 			sp = sp.duplicate(true)
 			var heal_plus := (5 if cm.has("Stone Grinding") else 0) + (8 if cm.has("Distillation") else 0)
@@ -5672,7 +6395,9 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 	if ab.has("item") and not ab.get("no_consume", false) and characters.has(int(user.get("item_owner", user.id))):
 		var owner := state.token(int(user.get("item_owner", user.id)))
 		user.erase("item_owner")
-		adjust_character(owner if not owner.is_empty() else user, 0, 0, 0, {str(ab.item): -1})     # used up
+		# PRIVATE BUILD (inventory): only consumables are used up (a Breathing Mask is not), from the copy
+		# that was used; an artifice spends its shell instead
+		inv.used(owner if not owner.is_empty() else user, str(ab.item), str(ab.get("copy", "")))
 	if sp.has("weapon_poison"):
 		# a poison on the weapon: works on the next hits that deal damage
 		user.weapon_poison = (sp.weapon_poison as Dictionary).duplicate(true)
@@ -5738,7 +6463,7 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 	if sp.is_empty():
 		_log("   [color=#%s]%s[/color]" % [C_DIM.to_html(false), _short_text(str(ab.text), 300)])
 		_log("   [color=#%s](Not automated — resolve it with the condition tool / GM move.)[/color]" % C_DIM.to_html(false))
-	if c.active() and c.phase() == "turns" and c.is_current(user) and a.provokes(ab, user, w) and not names.is_empty():
+	if c.active() and c.phase() == "turns" and c.is_current(user) and a.provokes(ab, user, w) and (not names.is_empty() or sp.has("stars")):
 		for eid in _adjacent_threats(user):
 			await _opportunity(state.token(eid), user, "uses %s" % ab.name)
 			if not c.can_act(user) or bool(user.get("downed", false)):
@@ -5752,7 +6477,24 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 			_log(l)
 	for l in a.start_effect(user, ab, vars):
 		_log(l)
+	var ran := 0
+	if not run.is_empty():
+		ran = await _charge(user, run.path)
+		if ran < 0 or c.distance_ft(user, targets[0]) > BattleMap.FEET:
+			_log("   %s's %s ends before the attack." % [user.name, ab.name])
+			reax().close(wev)
+			busy = false
+			_after_combat_change()
+			return
 	var atk: Dictionary = sp.get("attack", {})
+	if sp.has("stars"):
+		# Starfall: nothing yet, the attacks come down at the start of the caster's next turn (_stars_fall)
+		atk = {}
+		var zd := _zone_from(user, ab, {"trigger": "stars", "who": "enemies"}, a.area_cells(user, area_ctx.area, area_ctx.aim).map(func(cc): return [cc.x, cc.y]))
+		zd.stars = {"ab": str(ab.id), "count": int(sp.stars), "extra_light": bool(vars.get("extra_light", false)), "true_dmg": bool(vars.get("true_dmg", false))}
+		for l in c.add_zone(zd):
+			_log(l)
+		_draw_zones()
 	if not atk.is_empty():
 		var akind := str(atk.get("kind", "light"))
 		if akind == "choose":
@@ -5769,16 +6511,31 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 		var mods := a.attack_mods(user, ab, w)
 		if str(vars.get("dtype", "")) != "":
 			mods.dtype = str(vars.dtype)      # e.g. the element picked for Elemental Bolt
+		if sp.has("charge") and ran > int(sp.charge.get("trick_over", 0)):
+			mods.trick = true      # "If you moved more than 60ft before making the attack"
 		var shared := {}
 		var all_missed := true
+		var arc_from := {}
 		for tgt in targets:
+			await _ask_armor(a.attack_props(user, ab, w), tgt)
 			if atk.has("sunder_first"):
 				for l in c.add_condition(tgt, "sunder", int(atk.sunder_first), c.until_start_of(int(user.id)), int(user.id)):
 					_log(l)
-			for i in maxi(1, count):
+			if atk.get("sidestep_out", false) and await _sidesteps_out(user, tgt, ab):
+				continue      # Flushing Shot: the attack is avoided
+			var misses := 0
+			var steps := maxi(1, count)
+			for i in steps + (1 if atk.has("then") else 0):
 				if not c.alive(tgt):
 					break
-				var roll: Dictionary = shared if not shared.is_empty() else c.roll_attack(user, akind, wpn, mods)
+				var then: Dictionary = atk.then if i == steps else {}      # (Beaver Timber Fang: a second, different attack)
+				var now_kind := str(then.get("kind", akind))
+				for gain in (atk.get("on_miss", []) as Array).slice(0, misses):
+					mods[str(gain)] = true      # Tsubame Gaeshi: Lock On after the first miss, Sure Hit after the second
+				var gains: Dictionary = {} if i > 0 else await _attack_gains(user, tgt, ab, atk, now_kind, wpn)
+				for gain in then.get("gives", []):
+					gains[str(gain)] = true
+				var roll: Dictionary = shared if not shared.is_empty() else c.roll_attack(user, now_kind, wpn, mods if gains.is_empty() else mods.merged(gains, true))
 				if a.has_kw(ab, "Blanketing"):
 					shared = roll
 				var cover := "none" if mods.get("artillery", false) else c.cover_between(user, tgt)
@@ -5820,6 +6577,7 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 					continue
 				var rr := await _choose_reaction(user, tr.get("target", tgt), roll, cover)
 				await _crit_tricks(user, tr.get("target", tgt), roll, rr, cover)
+				roll.hold_miss = true
 				var res := c.resolve(user, tr.get("target", tgt), roll, str(rr.reaction), cover, rr.extra)
 				for l in res.lines:
 					_log(l)
@@ -5827,8 +6585,25 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 					_poison_hit(user, tr.get("target", tgt), res)
 				res = await _fix_miss(user, tr.get("target", tgt), roll, rr, res, cover)
 				await _miss_tricks(user, tgt, roll, res)
+				if atk.get("nat1_backfire", false) and int(roll.d20) == 1:
+					# Devil's Blow: "you take full pierce damage ... equal to the damage roll" and regain the mana
+					var back := roll.duplicate()
+					back.full_pierce = true
+					for l in c.take_roll(user, user, back, "%s turns on its user (a natural 1)" % ab.name):
+						_log(l)
+					user.mana = int(user.get("mana", 0)) + int(vars.mana_paid)
+					_log("   %s regains %d mana." % [user.name, int(vars.mana_paid)])
 				if res.hit:
 					all_missed = false
+				else:
+					misses += 1
+				var struck: Dictionary = tr.get("target", tgt)
+				if res.hit and then.has("on_hit"):
+					for l in a.apply_effects(user, struck, then.on_hit, vars):      # "even if the damage is reduced to 0"
+						_log(l)
+				if res.hit and atk.get("kills_at_0", false) and int(struck.get("hp", 1)) <= 0 and not bool(struck.get("dead", false)):
+					for l in a.apply_effects(user, struck, [{"kill": true}], vars):
+						_log(l)
 				if res.hit and sp.has("on_hit"):
 					for l in a.apply_effects(user, tgt, sp.on_hit, vars):
 						_log(l)
@@ -5841,11 +6616,18 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 					for l in a.apply_effects(user, user, sp.on_damage_self, vars):
 						_log(l)
 				await reax().after_attack(user, tr.get("target", tgt), roll, rr, res, {"multi": targets.size() > 1 or count > 1, "keywords": ab.get("keywords", [])})
+				if await _group_followups(user, tr.get("target", tgt), roll, res) and arc_from.is_empty():
+					arc_from = tr.get("target", tgt)
 			var uo: Dictionary = user.get("used_on", {})
 			uo["%s:%d" % [ab.id, int(tgt.id)]] = int(state.combat.get("round", 0))
 			user.used_on = uo
 		if all_missed and (targets.size() > 1 or count > 1) and not targets.is_empty() and not mods.get("ranged", false):
 			await reax().aftershock(user, targets[0], false)      # "only if you miss all enemies"
+		if not arc_from.is_empty():
+			await _sweeping_arc(user, arc_from, wpn)
+		if str(ab.id) == "flash-cut" and not own_draw.is_empty():
+			user.hands = had      # "after which you resheathe the weapon"
+			_log("   %s resheathes %s." % [user.name, wpn.name])
 	if targets.size() > 1:
 		var sx := 0
 		var sy := 0
@@ -5917,6 +6699,8 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 		_log("   Theorem level %d." % c.cond_value(user, "theorem"))
 	if spell:
 		user.last_spell = {"id": str(ab.id), "targets": targets.map(func(o): return int(o.id)), "x": x}
+		if sp.get("point", false):
+			user.last_spell.aim = [area_ctx.aim.x, area_ctx.aim.y]
 		await _duplicate_offer(user, ab, targets, x)
 	if ab.has("talisman") and not ab.get("recursed", false) and abl().list_for(user).any(func(cd): return str(cd.id) == "talisman-recursion") and not a.has_kw(ab, "Secret Art"):
 		# Talisman Recursion: pay its cost again to repeat it on the same target
@@ -5949,6 +6733,84 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 			pending_terrain.zone = zs
 
 
+## What an ability's attack gains against this target, only when its text's condition holds
+## (data/ability_effects.json: attack.gains, attack.pay_pierce). Returns the roll_attack mods to add.
+func _attack_gains(user: Dictionary, tgt: Dictionary, ab: Dictionary, atk: Dictionary, kind: String, w: Dictionary) -> Dictionary:
+	var c := cmb()
+	var out := {}
+	match str(atk.get("gains", "")):
+		"exposing_edge":
+			if c.has_cond(user, "exposing_edge"):
+				out = {"lock_on": true}
+				_log("   Exposing Edge: %s gains Lock On." % ab.name)
+		"vip_down":
+			if await _vip_down(user, ab):
+				out = {"lock_on": true, "block_crush": true}
+				_log("   %s's VIP is down: %s gains Lock On and Block Crush." % [user.name, ab.name])
+		"hp_under_max":
+			if abl().hp_under_max(user, tgt, kind, w):
+				out = {"full_pierce": true, "max_dmg": true}
+				_log("   %s is weak enough: %s gains Full Pierce and does maximum damage." % [tgt.name, ab.name])
+	if atk.has("pay_pierce") and not _auto_for(user):      # (an automatic creature doesn't hurt itself for it)
+		var cost := int(abl().eval_expr(str(atk.pay_pierce), user).value)
+		if await _ask_for(user, str(ab.name), "Take %d true damage to give %s Full Pierce? (%s has %d HP)" % [cost, ab.name, user.name, int(user.get("hp", 0))],
+				[{"id": "no", "label": "No"}, {"id": "yes", "label": "Full Pierce (%d true damage to you)" % cost}]) == "yes":
+			out.full_pierce = true
+			_log("   %s takes %d true damage: %s gains Full Pierce." % [user.name, cost, ab.name])
+			for l in c.apply_damage(user, cost, true):
+				_log(l)
+	return out
+
+
+## "If your VIP is at 0 HP or lower." The VIP named on the table (Temporary Protection); with none
+## named, whoever plays `user` says whether a fallen ally is it.
+func _vip_down(user: Dictionary, ab: Dictionary) -> bool:
+	var vips: Array = user.get("vips", [])
+	var fallen: Array = state.tokens.filter(func(o): return int(o.id) != int(user.id) and not Combat.hostile(o, user) and int(o.get("hp", 1)) <= 0)
+	if fallen.any(func(o): return vips.has(int(o.id))):
+		return true
+	if fallen.is_empty() or not vips.is_empty() or _auto_for(user):
+		return false
+	return await _ask_for(user, str(ab.name), "Is one of these %s's VIP: %s? (Their VIP at 0 HP or lower gives this attack Lock On and Block Crush.)" % [user.name, ", ".join(fallen.map(func(o): return str(o.name)))],
+		[{"id": "no", "label": "No"}, {"id": "yes", "label": "Yes, the VIP is down"}]) == "yes"
+
+
+## Flushing Shot: "The target may choose to sidestep out of cover from your attack to automatically
+## avoid the attack." One square; an automatic target does it whenever it can.
+func _sidesteps_out(user: Dictionary, tgt: Dictionary, ab: Dictionary) -> bool:
+	var c := cmb()
+	var here := TableState.cell_of(tgt)
+	var to := here
+	var least := INF
+	if c.can_act(tgt) and not c.flag(tgt, "downed") and not c.flag(tgt, "prone") and not c.has_cond(tgt, "root") and not tgt.has("grappled_by"):
+		var bl := state.blockers_for(tgt)
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var n := BattleMap.size_cells(tgt.size)
+			if not state.can_place(int(tgt.id), here + d, n) or not state.map.check_path(here, [here + d] as Array[Vector2i], n, bl.enemies, bl.others, state._ignore(tgt)).ok:
+				continue
+			tgt.cell = [here.x + d.x, here.y + d.y]
+			var open: bool = c.cover_between(user, tgt) == "none"
+			tgt.cell = [here.x, here.y]
+			var off := absf(TableState.cell_of(user).distance_to(here + d) - TableState.cell_of(user).distance_to(here))
+			if open and off < least:      # (to the side rather than back or forward)
+				least = off
+				to = here + d
+	if to == here:
+		return false
+	if not _auto_for(tgt) and await _ask_for(tgt, str(ab.name), "[b]%s[/b] fires at [b]%s[/b] behind cover. Sidestep 5 ft out of cover to avoid the shot? If not, it has Sure Hit." % [user.name, tgt.name],
+			[{"id": "stay", "label": "Stay in cover (Sure Hit)"}, {"id": "step", "label": "Sidestep out of cover (the shot misses)"}]) != "step":
+		return false
+	_log("   %s sidesteps out of cover: the shot misses." % tgt.name)
+	moving = true
+	var end := await _walk_path(tgt, [here, to] as Array[Vector2i], true)
+	moving = false
+	if end == to:
+		for l in c.zone_leave(tgt, [here, to]) + c.zone_enter(tgt, here):
+			_log(l)
+		_draw_zones()
+	return true
+
+
 func _zone_from(user: Dictionary, ab: Dictionary, zs: Dictionary, cells: Array) -> Dictionary:
 	return {"name": str(ab.name), "owner": int(user.id), "cells": cells, "kw": (ab.get("keywords", []) as Array).duplicate(),
 		"alarm": bool(zs.get("alarm", false)), "burst": int(zs.get("burst", 0)), "dark": bool(zs.get("dark", false)), "blocks_los": bool(zs.get("blocks_los", false)),
@@ -5956,7 +6818,7 @@ func _zone_from(user: Dictionary, ab: Dictionary, zs: Dictionary, cells: Array) 
 		"radius": int(zs.get("radius", 5)), "trigger": str(zs.get("trigger", "end")), "who": str(zs.get("who", "all")),
 		"effects": (zs.get("effects", []) as Array).duplicate(true), "save": bool(zs.get("save", false)),
 		"end_effects": (zs.get("end_effects", []) as Array).duplicate(true),
-		"expire": str(zs.get("expire", "")), "once": bool(zs.get("once", false)), "wait": int(zs.get("wait", 0))}
+		"smother": bool(zs.get("smother", false)), "expire": str(zs.get("expire", "")), "once": bool(zs.get("once", false)), "wait": int(zs.get("wait", 0))}
 
 
 # ---------------------------------------------------------------- spells against spells
@@ -6063,11 +6925,13 @@ func _dualcast(user: Dictionary) -> void:
 	var u: Dictionary = user.get("used", {})
 	u.erase(str(cd.id))      # Dualcast repeats it in the same round
 	var chk := abl().check(user, cd, {"x": int(ls.get("x", 0))})
-	if not chk.ok or tg.is_empty():
+	if not chk.ok or (tg.is_empty() and not ls.has("aim")):
 		_log("   [color=#%s]Dualcast: can't repeat %s (%s).[/color]" % [C_BAD.to_html(false), cd.name, chk.why if not chk.ok else "no target"])
 		return
 	_log("   Dualcast: %s again." % cd.name)
 	busy = false
+	if ls.has("aim"):
+		exec_area = {"area": abl().area_of(cd), "aim": Vector2i(int(ls.aim[0]), int(ls.aim[1]))}
 	await _execute_ability(user, cd, tg, int(ls.get("x", 0)))
 
 
@@ -6160,9 +7024,6 @@ func _after_attack_hooks(att: Dictionary, def: Dictionary, res: Dictionary, rr :
 			att.cell = [dc0.x, dc0.y]
 			_log("   %s follows through." % att.name)
 		_rebuild_tokens()
-	if int(rr.get("extra", {}).get("after_no_damage", 0)) > 0 and dmg <= 0:
-		for l in c.add_condition(att, "mandate", 0, c.until_start_of(int(def.id)), int(def.id)):
-			_log(l)     # Unmoving Mountain
 	if dmg > 0 and melee and abl().list_for(att).any(func(cd): return str(cd.id) == "helix-siphon") and "chimera" in str(c._type_of(def)).to_lower() and int(att.get("mana", 0)) >= 1:
 		var cards: Array = abl().list_for(def).filter(func(cd): return cd.kind != "interlude")
 		if not cards.is_empty() and (_auto_for(att) or await _ask_for(att, "Helix Siphon", "Copy a gene from %s (1 mana)?" % def.name, [{"id": "yes", "label": "Copy"}, {"id": "no", "label": "No"}]) == "yes"):
@@ -6239,7 +7100,7 @@ func _clear_fog_around(t: Dictionary, ft: int) -> void:
 
 
 ## Snatch: when someone uses Interact with an object, an enemy next to them with Snatch takes it.
-func _snatch_offer(t: Dictionary) -> void:
+func _snatch_offer(t: Dictionary, handled := []) -> void:
 	var c := cmb()
 	for s in state.tokens:
 		if not Combat.hostile(s, t) or not c.alive(s) or c.distance_ft(s, t) > 5:
@@ -6252,7 +7113,10 @@ func _snatch_offer(t: Dictionary) -> void:
 		if ch == null or ch.items.is_empty():
 			_log("   %s snatches what %s was holding." % [s.name, t.name])
 			return
-		var ids: Array = ch.items.keys()
+		# a weapon being drawn or sheathed is the object; "If you can hold [it] in one hand, you steal it"
+		var ids: Array = ch.items.keys() if handled.is_empty() else handled.filter(func(i): return not CharacterBuilder.EquipmentSlots.two_hands(rd.find("items", "itemId", i)))
+		if ids.is_empty():
+			return
 		var iid := str(ids[0])
 		if ids.size() > 1 and not _auto_for(s):
 			iid = await _ask_for(s, "Snatch", "Which object (one-handed)?", ids.map(func(k): return {"id": str(k), "label": str(rd.find("items", "itemId", str(k)).get("name", k))}))
@@ -6461,7 +7325,7 @@ func _sense_ability(user: Dictionary, ab: Dictionary, what: String, targets: Arr
 				return
 			for o in state.tokens:
 				var old: Dictionary = (snap.tokens as Dictionary).get(str(o.id), {})
-				for k in ["hp", "temp_hp", "mana", "ap", "rp", "cell", "conditions", "used", "dead", "downed", "prone"]:
+				for k in ["hp", "temp_hp", "mana", "ap", "rp", "cell", "conditions", "used", "dead", "downed", "prone", "hands", "drawn", "free_draws", "dropped", "disarmed_of"]:
 					if old.has(k):
 						o[k] = old[k].duplicate(true) if typeof(old[k]) in [TYPE_DICTIONARY, TYPE_ARRAY] else old[k]
 					else:
@@ -6597,6 +7461,98 @@ func _past_self_repeat(att: Dictionary, def: Dictionary, kind: String) -> void:
 	var rr := await _choose_reaction(att, def, roll, "none")
 	for l in c.resolve(att, def, roll, str(rr.reaction), "none", rr.extra).lines:
 		_log(l)
+
+
+## Lightning Lariat's run: walked like a move (opportunity attacks, zones, the hooks on a move), before
+## the attack. Returns the feet covered, -1 if it was stopped on the way.
+func _charge(t: Dictionary, path: Array[Vector2i]) -> int:
+	if path.size() < 2:
+		return 0
+	var c := cmb()
+	var from := TableState.cell_of(t)
+	moving = true
+	var end := await _walk_path(t, path)
+	moving = false
+	var walked := path.slice(0, path.find(end) + 1)
+	var ft := (walked.size() - 1) * BattleMap.FEET
+	t.prev_cell = [from.x, from.y]
+	t.moved_ft = int(t.get("moved_ft", 0)) + ft
+	_log("   %s runs %d ft in a straight line." % [t.name, ft])
+	for l in c.after_move(t, "move") + c.zone_leave(t, walked) + c.zone_enter(t, from):
+		_log(l)
+	_draw_zones()
+	if in_combat() and ft > 0:
+		await _move_hooks(t, from, ft, 0)
+	return ft if end == path[-1] and c.can_act(t) and c.alive(t) and not bool(t.get("downed", false)) else -1
+
+
+## Starfall coming down at the start of its caster's turn (Combat.expire_zones marks it due): its
+## attacks split evenly between the enemies in the area now. Called wherever a turn can begin.
+func _stars_fall() -> void:
+	var c := cmb()
+	var a := abl()
+	for z in state.zones.filter(func(o): return bool(o.get("due", false)) and o.has("stars")):
+		state.zones.erase(z)
+		var me := state.token(int(z.owner))
+		var ab := Abilities.card(rd.find("abilities", "trueAbilityId", str(z.stars.ab)))
+		if me.is_empty() or not c.alive(me):
+			continue
+		var was_busy := busy
+		var prev_mask := _log_mask
+		busy = true
+		_log("[b]%s's %s comes down.[/b]" % [me.name, z.name])
+		var hits := {}
+		for i in int(z.stars.count):
+			var foes: Array = state.tokens.filter(func(o): return c.alive(o) and Combat.hostile(me, o) and c.in_zone(z, o))
+			if foes.is_empty():
+				_log("   No enemy there: the stars hit the ground.")
+				break
+			var least: int = foes.map(func(o): return int(hits.get(int(o.id), 0))).min()
+			foes = foes.filter(func(o): return int(hits.get(int(o.id), 0)) == least)      # "an equal amount of times if possible"
+			_log_mask = foes.filter(func(o): return c.is_hidden_from(o, me) or state.hidden_from_players(o)).map(func(o): return str(o.name))
+			var tgt: Dictionary = foes[0]
+			if foes.size() > int(z.stars.count) - i and not _auto_for(me):
+				# fewer stars than enemies left to hit: the caster chooses
+				tgt = state.token(int(await _ask_for(me, str(z.name), "Where does star %d of %d fall?" % [i + 1, int(z.stars.count)],
+					foes.map(func(o): return {"id": str(o.id), "label": "Someone unseen" if _log_mask.has(str(o.name)) else str(o.name)}))))
+			hits[int(tgt.id)] = least + 1
+			await _star(me, tgt, ab, z)
+		_log_mask = prev_mask
+		busy = was_busy
+	_draw_zones()
+
+
+## One of Starfall's Light attacks: from above (no cover), answered like any attack.
+func _star(me: Dictionary, tgt: Dictionary, ab: Dictionary, z: Dictionary) -> void:
+	var c := cmb()
+	var a := abl()
+	var ev := await reax().window({"kind": "attacked", "actor": me, "subjects": [tgt], "ranged": true, "ab": ab,
+		"label": "A star of [b]%s[/b]'s [b]%s[/b] falls on [b]%s[/b]." % [me.name, z.name, tgt.name],
+		"valid": func(s: Dictionary) -> bool: return c.in_zone(z, s)})
+	if not c.alive(tgt) or not c.in_zone(z, tgt):
+		_log("   %s is no longer there: the star hits the ground." % tgt.name)
+		reax().close(ev)
+		return
+	var w := a.weapon_for(me, ab, _weapon_of(me))
+	var mods := a.attack_mods(me, ab, w)
+	mods.dtype = a.damage_type(ab, me)
+	var roll := c.roll_attack(me, str(a.spec(ab).attack.kind), w, mods)
+	if z.stars.get("extra_light", false):
+		roll.damage = int(roll.damage) + int(a.eval_expr("light", me).value)      # Lengthened Incantation at the cast
+	if z.stars.get("true_dmg", false):
+		roll.full_pierce = true
+	var tr := await _attack_tricks(me, tgt, roll, "none")
+	if not tr.get("negated", false):
+		tgt = tr.get("target", tgt)
+		var rr := await _choose_reaction(me, tgt, roll, "none")
+		await _crit_tricks(me, tgt, roll, rr, "none")
+		var res := c.resolve(me, tgt, roll, str(rr.reaction), "none", rr.extra)
+		for l in res.lines:
+			_log(l)
+		res = await _fix_miss(me, tgt, roll, rr, res, "none")
+		await _miss_tricks(me, tgt, roll, res)
+		await reax().after_attack(me, tgt, roll, rr, res, {"multi": true, "keywords": ab.keywords})
+	reax().close(ev)
 
 
 ## The start of a creature's turn: its Alchemic Barrage II fires on the marked target (a Light attack per
@@ -7354,7 +8310,7 @@ func _add_weapon(user: Dictionary, kind: String) -> void:
 						pick0 = o
 			if pick0.is_empty():
 				return
-			w = Combat.weapon_info(pick0)
+			w = cmb().conjured_weapon(user, pick0)
 			w.name = "Transmuted %s" % str(pick0.name)
 		"proficient":
 			var opts := []
@@ -7371,7 +8327,7 @@ func _add_weapon(user: Dictionary, kind: String) -> void:
 				for o in opts:
 					if str(o.itemId) == id:
 						pick = o
-			w = Combat.weapon_info(pick)
+			w = cmb().conjured_weapon(user, pick)
 			w.name = "Imaginary %s" % str(pick.name)
 	if w.is_empty():
 		return
@@ -7384,7 +8340,11 @@ func _add_weapon(user: Dictionary, kind: String) -> void:
 
 ## Fast / Full Dimensional Equip: swap to another of your weapons.
 func _swap_weapon(user: Dictionary, title: String) -> void:
-	var ws: Array = cmb().profile(user).weapons
+	var c := cmb()
+	if c.active() and Combat.Hands.known(c, user):
+		await _summon_weapon(user, title)
+		return
+	var ws: Array = c.profile(user).weapons
 	if ws.size() <= 1:
 		return
 	var i := 0
@@ -7392,6 +8352,34 @@ func _swap_weapon(user: Dictionary, title: String) -> void:
 		i = int(await _ask_for(user, title, "Which weapon?", range(ws.size()).map(func(k): return {"id": str(k), "label": str(ws[k].name)})))
 	weapon_choice[int(user.id)] = i
 	_log("   %s takes up the %s." % [user.name, ws[i].name])
+
+
+## The same when the hands are known: one from the Dimensional Armory (or carried) comes to hand; if
+## there is no room it takes the place of a held one. The sheet is not changed.
+func _summon_weapon(user: Dictionary, title: String) -> void:
+	var c := cmb()
+	var ch: Character = characters[int(user.id)]
+	var now := Combat.Hands.ids(Combat.Hands.held(c, user))
+	var opts: Array = Combat.Hands.stowed(c, user)
+	for id in ch.armory:
+		if int(ch.armory[id]) > 0 and not opts.has(id) and not now.has(id) and not Combat.Hands.place(c, [id]).has("why"):
+			opts.append(id)
+	if opts.is_empty():
+		_log("   %s has no other weapon to call." % user.name)
+		return
+	var pick := str(opts[0])
+	if opts.size() > 1 and not _auto_for(user):
+		pick = await _ask_for(user, title, "Which weapon?", opts.map(func(id): return {"id": str(id), "label": Combat.Hands.label(c, str(id))}))
+	var put := Combat.Hands.place(c, now + [pick])
+	if put.has("why") and now.size() > 1:
+		var away := str(now[0]) if _auto_for(user) else await _ask_for(user, title, "In place of which?", now.map(func(id): return {"id": id, "label": Combat.Hands.label(c, id)}))
+		now.erase(away)
+		put = Combat.Hands.place(c, [pick] + now)
+	if put.has("why"):
+		put = Combat.Hands.place(c, [pick])
+	user.hands = put.hands
+	_select_held(user, pick)
+	_log("   %s takes up the %s." % [user.name, Combat.Hands.label(c, pick)])
 
 
 # ---------------------------------------------------------------- items
@@ -7595,6 +8583,8 @@ func _summon(user: Dictionary, s: Dictionary, vars: Dictionary) -> void:
 		t.cell = [cell.x, cell.y]
 		t.summoned_by = int(user.id)
 		t.summon_kw = (vars.get("src_kw", []) as Array).has("Summon")
+		if s.get("lost_ends", false):
+			t.lost_ends = str(vars.get("ab_id", ""))
 		if in_combat():
 			for l in cmb().add_to_order(t, 0):
 				_log(l)
@@ -7819,7 +8809,8 @@ func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) 
 			_log("   %s Dodges with +%d%s." % [def.name, val, " (Lock On removed)" if o.rs.get("no_lock_on", false) else ""])
 		"acc_penalty":
 			extra.acc_penalty = int(extra.get("acc_penalty", 0)) + val
-			_log("   %s: the attacker gets -%d accuracy." % [o.ab.name, val])
+			if val > 0:
+				_log("   %s: the attacker gets -%d accuracy." % [o.ab.name, val])
 		"survive":
 			extra.survive = true
 			_log("   %s: %s won't drop below 1 HP from this." % [o.ab.name, def.name])
@@ -7896,6 +8887,7 @@ func finish_encounter() -> void:
 func begin_round() -> void:
 	for l in cmb().begin_turns():
 		_log(l)
+	await _stars_fall()
 	_after_combat_change()
 	_focus_token(cmb().current_id())
 
@@ -8124,10 +9116,10 @@ func add_character_sheet(sheet: Dictionary, owner_key: String) -> Dictionary:
 	var ch := Character.from_dict(sheet)
 	if ch.name == "":
 		return {}
-	var n := BattleMap.size_cells(ch.size)
+	var n := BattleMap.size_cells(FormSize.of_character(ch))
 	var cell := state.free_cell_near(Vector2i(3, state.map.height / 2), n)
 	var t := state.add_token({"name": ch.name, "kind": "pc", "side": "party", "cell": [cell.x, cell.y],
-		"size": ch.size, "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "sheet": sheet, "owner": owner_key,
+		"size": FormSize.of_character(ch), "hp": ch.max_hp(), "max_hp": ch.max_hp(), "speed": ch.speed(), "sheet": sheet, "owner": owner_key,
 		"injuries": ch.injuries.duplicate()})
 	if Session.campaign and not is_client():
 		Session.campaign.keep_sheet(Campaign.char_key(sheet, owner_key), sheet, owner_key)
@@ -8169,10 +9161,12 @@ func apply_snapshot(m: Dictionary) -> void:
 				tw.tween_property(node, "position", to, clampf(node.position.distance_to(to) * 0.12, 0.12, 0.8))
 			_update_token_label(t)
 		else:
+			var mv := _move_of(node) if node else []
 			if node:
 				old.erase(tid)
 				node.queue_free()
 			_make_token(t)
+			_carry_move(tid, mv)
 	for id in old:
 		old[id].queue_free()
 	_redraw_log()
@@ -8257,6 +9251,15 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 				net.toast(peer, str(chk.why))
 				return
 			await attack(t, def, str(m.kind))
+		"grip":
+			_set_grip(t, str(m.get("grip", "")))
+		"hands":
+			var act: Dictionary = m.act if m.get("act") is Dictionary else {}
+			var hk := Combat.Hands.check(cmb(), t, act)
+			if not hk.ok:
+				net.toast(peer, str(hk.why))
+				return
+			await _hands_act(t, act)
 		"ability":
 			var ab := {}
 			for cd in abl().list_for(t) + _item_cards(t):
@@ -8293,7 +9296,13 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 		"attachment":
 			for l in cmb().use_attachment(t, str(m.get("act", "")), str(m.get("weapon", ""))):
 				_log(l)
+			inv.take_reload_shells(t)
 			_after_combat_change()
+		"inv":
+			# PRIVATE BUILD (inventory): a player's inventory button; never the GM-only acts
+			var ir := inv.act(t, m, false)
+			if not ir.ok:
+				net.toast(peer, str(ir.why))
 		"taction":
 			var tg2 := state.token(int(m.get("target", -1)))
 			if not tg2.is_empty():
@@ -8302,6 +9311,7 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 			if cmb().current_id() == int(t.id):
 				for l in cmb().prepare(t, int(m.get("ap", 1)), str(m.get("text", "")).left(200)).lines:
 					_log(l)
+				await _stars_fall()
 				_after_combat_change()
 		"trigger_prepared":
 			for l in cmb().trigger_prepared(t):
@@ -8531,6 +9541,8 @@ func store_sheet(t: Dictionary, out: Dictionary) -> void:
 		var peer := net.peer_for_token(int(t.id))
 		if peer > 0:
 			net.link.send(peer, {"k": "sheet", "token": int(t.id), "sheet": out})
+	if is_inside_tree():
+		refresh_minis()       # (equip-on-mini prototype: equipping or unequipping shows on the mini)
 
 
 ## After a fight: injuries rolled at the encounter's end go onto the characters' sheets (they last
@@ -9376,6 +10388,7 @@ func _attachment_tools(t: Dictionary) -> void:
 					return
 				for l in cmb().use_attachment(t, str(aa.id), str(aa.weapon)):
 					_log(l)
+				inv.take_reload_shells(t)
 				_after_combat_change())
 			b.disabled = not cmb().is_current(t)
 			info_box.add_child(_fit(b))
@@ -10374,7 +11387,7 @@ func _climb_check(t: Dictionary, path: Array[Vector2i]) -> Dictionary:
 			{"id": "20", "label": "Hard: DC 20 (smooth wall)"},
 			{"id": "25", "label": "Very hard: DC 25 (sheer, slippery)"}]))
 	var d := cmb().dice.d20()
-	var b := cmb().skill_bonus(t, "Athletics")
+	var b := cmb().skill_bonus(t, "Athletics") + cmb().climb_check_mod(t)      # (Girtablilu: -10)
 	var total := d + b
 	var ok := total >= dc
 	_log("[b]%s[/b] climbs %s: Athletics d20 [%d] %+d = [b]%d[/b] vs DC %d %s" % [t.name, what, d, b, total, dc,

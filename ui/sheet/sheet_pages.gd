@@ -104,15 +104,51 @@ static func sheet_data(b: CharacterBuilder, keep := {}) -> Dictionary:
 	d.items = []
 	d.abilities = []
 	d.item_texts = []
+	d.attacks = []
 	if b != null:
+		var profile := Combat.character_profile(ch, b.rd)
+		for w in profile.weapons:
+			var title := str(w.get("wand_name", w.name)) + ((" · ranged" if w.ranged else " · melee") if w.has("switch_slot") else "")
+			var row := {"name": title, "reach": int(w.range) if w.ranged else int(w.reach), "throw_range": Combat.THROWN_RANGE,
+				"props": Combat.WeaponGroups.summary(w)}
+			if w.has("wand_key"):
+				row.built_in = w.built_in.duplicate()
+				d.item_texts.append({"name": title + " · Magic Blast", "meta": "0 AP",
+					"body": "Built-in elements: %s. You may also fire an element you have mastered." % ", ".join(w.built_in)})
+			for kind in ["light", "heavy", "precise", "thrown_light", "thrown_heavy"]:
+				row[kind] = Combat.base_attack_numbers(profile, kind, w)
+			d.attacks.append(row)
 		for c in b.classes:
 			d.classes.append([str(b.class_data(c.id).get("name", c.id)), "%d / 8" % int(c.steps)])
 		for id in b.breakthroughs:
 			d.breakthroughs.append(str(b.breakthrough(id).get("name", id)))
-		for id in b.items:
+		# PRIVATE BUILD (inventory): grouped by kind, one line per group of copies with its marks
+		# (crafted mods, element, uses left, loaded shells, where it is stowed), and a burden line
+		# (the built character's items: bought in the creator AND given by the GM since; the stock sheet
+		# printed only the creator's)
+		var inv_x := {"items": ch.items, "inventory": keep.get("inventory", {}), "crafted": keep.get("crafted", [])}
+		var rows := {}
+		var eq_now := CharacterBuilder.EquipmentSlots.resolve(ch.equipped, ch.items, b.rd)
+		for g in Inventory.groups(inv_x):
+			var it := b.item(str(g.item))
+			var kind := str(Inventory.spec(str(g.item)).get("kind", "other"))
+			var marks := Inventory.marks(inv_x, str(g.item), g.rec, int(g.n))
+			if str(g.uid) == "" and eq_now.values().has(str(g.item)):
+				marks.push_front("equipped")
+			if not rows.has(kind):
+				rows[kind] = []
+			rows[kind].append(["%d×" % int(g.n), str(it.get("name", g.item)) + ((" (%s)" % ", ".join(marks)) if not marks.is_empty() else "")])
+		for kind in Inventory.KIND_ORDER:
+			if rows.has(kind):
+				d.items.append(["", "— %s —" % Inventory.kind_label(kind)])
+				d.items.append_array(rows[kind])
+		for id in ch.items:
 			var it := b.item(id)
-			d.items.append(["%d×" % int(b.items[id]), str(it.get("name", id))])
 			d.item_texts.append({"name": str(it.get("name", id)), "meta": _item_meta(it), "body": _clean(CharacterBuilder.text_of(it, "description"))})
+		if not ch.items.is_empty():
+			var carried := CharacterBuilder.from_dict(ch.to_dict(), b.rd).burden()      # as the table counts it (combat.gd burden_of)
+			var relief := Inventory.burden_relief(inv_x, b.rd, keep.get("materials", {}))
+			d.items.append(["", "Burden %d / %d%s" % [carried - int(relief.relief), ch.burden_limit, (" (" + "; ".join(relief.lines) + ")") if not (relief.lines as Array).is_empty() else ""]])
 		for id in ch.abilities:
 			d.abilities.append(_ability(b.rd, str(id)))
 	d.proficiencies = ", ".join(ch.proficiencies) if ch else ""
@@ -408,6 +444,22 @@ func _summary(d: Dictionary, n_pages: int) -> Array:
 	else:
 		for n in d.injuries:
 			_text(ij, "• " + str(n))
+	if not blank:
+		var attacks := _box(left, "Attacks")
+		var rows: Array = d.get("attacks", [])
+		for entry in rows.slice(0, 3):
+			_text(attacks, "%s  ·  %d ft" % [entry.name, entry.reach], 20)
+			_text(attacks, "Light %+d / %s   Heavy %+d / %s   Precise %+d / %s" % [
+				entry.light.accuracy, entry.light.damage, entry.heavy.accuracy, entry.heavy.damage,
+				entry.precise.accuracy, entry.precise.damage], 18)
+			if entry.name != "Unarmed":
+				_text(attacks, "Throw %d ft: light %+d / %s   heavy %+d / %s" % [
+					entry.throw_range, entry.thrown_light.accuracy, entry.thrown_light.damage,
+					entry.thrown_heavy.accuracy, entry.thrown_heavy.damage], 18)
+			if str(entry.get("props", "")) != "":
+				_text(attacks, str(entry.props), 16)
+		if rows.size() > 3:
+			_text(attacks, "%d more weapon profiles%s" % [rows.size() - 3, " in the following pages" if long else ""], 18)
 	if blank and not long:
 		var lab := _box(left, "Abilities")      # a one-page blank sheet: abilities fill the space here
 		_lines(lab, 5, 38)
@@ -476,7 +528,7 @@ func _summary(d: Dictionary, n_pages: int) -> Array:
 	if d.items.is_empty():
 		_lines(eq, 3 if blank else 1, 34)
 	for it in d.items:
-		_text(eq, "%s %s" % [it[0], it[1]], 21)
+		_text(eq, ("%s %s" % [it[0], it[1]]).strip_edges(), 21)
 	var pl := _box(v, "")
 	var pr1 := HBoxContainer.new()
 	pl.add_child(pr1)
@@ -552,6 +604,17 @@ func render(host: Node, d: Dictionary) -> Array[Image]:
 	if long and not bool(d.blank):
 		for a in d.abilities:
 			details.append(a)
+		if d.get("attacks", []).size() > 3:
+			details.append({"heading": "Additional weapon profiles"})
+			for e in d.attacks.slice(3):
+				var body := "Light %+d / %s   Heavy %+d / %s   Precise %+d / %s" % [e.light.accuracy,
+					e.light.damage, e.heavy.accuracy, e.heavy.damage, e.precise.accuracy, e.precise.damage]
+				if e.name != "Unarmed":
+					body += "\nThrow %d ft: light %+d / %s   heavy %+d / %s" % [e.throw_range,
+						e.thrown_light.accuracy, e.thrown_light.damage, e.thrown_heavy.accuracy, e.thrown_heavy.damage]
+				if str(e.get("props", "")) != "":
+					body += "\n" + str(e.props)
+				details.append({"name": e.name, "meta": "%d ft" % int(e.reach), "body": body})
 		if not d.item_texts.is_empty():
 			details.append({"heading": "Items"})
 			for it in d.item_texts:
@@ -563,25 +626,36 @@ func render(host: Node, d: Dictionary) -> Array[Image]:
 	vp.add_child(page)
 	await _settle(host)
 	var grid: GridContainer = col.find_child("AbilityGrid", true, false)
-	var limit := sz.y - MARGIN - 20
+	# The content column starts below the top margin. Its budget ends above the actual footer.
+	var footer: Label = page.get_child(-1)
+	var limit := footer.position.y - col.position.y - 12.0
 	if col.get_combined_minimum_size().y > limit:
 		var notes: Control = col.find_child("Notes", true, false)
 		if notes:
 			notes.get_parent().queue_free()
 			await _settle(host)
-	var dropped := 0
-	while grid and col.get_combined_minimum_size().y > limit and grid.get_child_count() > 1:
-		for i in 3:
-			if grid.get_child_count() > 1:
-				var c := grid.get_child(grid.get_child_count() - 1)
-				grid.remove_child(c)
-				c.free()
+	# A one-page sheet can compact a little to keep names. On full sheets the following
+	# pages already carry each ability in full. Measure the overflow label inside its grid.
+	var summary_limit := limit if long else limit / 0.92
+	if grid and col.get_combined_minimum_size().y > summary_limit and grid.get_child_count() > 0:
+		var original_count := grid.get_child_count()
+		var dropped := 0
+		var more := _label("", 19, f_italic, dim)
+		while dropped < original_count and col.get_combined_minimum_size().y > summary_limit:
+			if more.get_parent():
+				grid.remove_child(more)
+			for i in mini(grid.columns, grid.get_child_count()):
+				var entry := grid.get_child(-1)
+				grid.remove_child(entry)
+				entry.free()
 				dropped += 1
-		await _settle(host)
-	if dropped > 0:
-		var more := _label("… and %d more%s" % [dropped, " (see the ability pages)" if long else ""], 19, f_italic, dim)
-		grid.add_child(more)
-		await _settle(host)
+			if dropped == original_count and long:
+				more.text = "See the following pages for all %d abilities." % dropped
+			else:
+				more.text = "… and %d more%s" % [dropped, " (see the ability pages)" if long else ""]
+			grid.add_child(more)
+			await _settle(host)
+	_fit_body(col, limit)
 	# detail pages
 	var detail_pages: Array = []
 	var cur: Control = null
@@ -624,6 +698,7 @@ func render(host: Node, d: Dictionary) -> Array[Image]:
 	page.queue_free()
 	for i in detail_pages.size():
 		var dp: Control = detail_pages[i]
+		_fit_body(dp.get_child(-2), limit)
 		_set_footer(dp, d, i + 2, total)
 		vp.add_child(dp)
 		await _settle(host)
@@ -634,10 +709,21 @@ func render(host: Node, d: Dictionary) -> Array[Image]:
 		_set_footer(bp[0], d, 2, 2)
 		vp.add_child(bp[0])
 		await _settle(host)
+		_fit_body(bp[1], limit)
 		out.append(await _grab(vp, host))
 		(bp[0] as Control).queue_free()
 	vp.queue_free()
 	return out
+
+
+## Oversized rows or long text may still exceed a single page after normal pagination.
+## Scale only that page's content; the frame and footer keep their paper positions.
+func _fit_body(body: VBoxContainer, limit: float) -> void:
+	var height := body.get_combined_minimum_size().y
+	if height > limit:
+		var factor := limit / height
+		body.scale = Vector2(factor, factor)
+		body.position.x = (page_px().x - body.size.x * factor) * 0.5
 
 
 func _detail_block(e: Dictionary) -> Control:

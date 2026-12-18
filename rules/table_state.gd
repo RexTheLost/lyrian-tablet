@@ -21,6 +21,8 @@ var fog := {}
 var seats := {}
 ## Open trades between characters (rules/trade.gd).
 var trades: Array = []
+## PRIVATE BUILD (inventory): items put down outside a fight: [{item, n, rec, cell, by}] (picked up next to them).
+var ground: Array = []
 var zones: Array = []            # lasting ability areas (Combat zones)
 var placed: Array = []           # ability terrain on the map: [{name, cells: [[x, y, old terrain]]}]
 var terrain_dirty := false      # ability terrain changed by the rules (a mortal wound): redraw the map
@@ -486,10 +488,13 @@ static func player_line(e: Dictionary) -> Dictionary:
 
 
 func to_dict() -> Dictionary:
-	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
+	var out := {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
 		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats,
 		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "bg_rect": bg_rect, "zones": zones, "heights": heights,
 		"light": light, "environment": environment, "cold": cold, "sun": sun, "rested_recently": rested_recently}
+	if not ground.is_empty():
+		out.ground = ground      # PRIVATE BUILD: only when something lies there, so old tables save the same
+	return out
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -516,6 +521,7 @@ static func from_dict(d: Dictionary) -> TableState:
 		s.fog[str(k)] = true
 	s.seats = d.get("seats", {})
 	s.trades = d.get("trades", [])
+	s.ground = d.get("ground", []) if typeof(d.get("ground")) == TYPE_ARRAY else []
 	s.placed = d.get("placed", [])
 	s.zones = d.get("zones", [])
 	s.bg = str(d.get("bg", ""))

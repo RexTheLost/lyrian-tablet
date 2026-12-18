@@ -1,0 +1,79 @@
+{
+	"_about": "Weapon group properties, 0.13.3 rulebook 'Weapon Groups' and the item texts. The one source for what a group does: rules/weapon_groups.gd reads it, rules/combat.gd and ui/table/table.gd apply it.",
+	"groups": {
+		"Katana": {"keen": {"crit_range": 1}},
+		"Axes": {"wild_swing": {"light": 4, "heavy": 8, "precise": 8}},
+		"Bludgeoning Weapons": {"hollow_blow": {"light": 2, "heavy": 4, "precise": 2}},
+		"Heavy Blades": {"overpower": {"crit_die": {"light": "1d4", "heavy": "1d12", "precise": "1d4"}}},
+		"Longsword": {"versatile": {"block": 4, "crit_die": {"light": "1d4", "heavy": "1d4", "precise": "1d4"}}},
+		"Light Swords": {"nimble": {"feet": 5}},
+		"Dueling Weapons": {"dueling": {"attacks": 3, "heavy_exempt": ["precise-thrust"]}},
+		"Small weapons": {"hidden_weapon": {}},
+		"Twinblade": {"twin_strike": {}},
+		"Bow": {"high_ground": {}},
+		"Set of Missiles": {"stealthy_throwing": {}},
+		"Sling": {"giant_killer": {"ap": 1, "damage": 9}},
+		"Pistol": {"two_handed_grip": {"light": 1, "heavy": 1, "precise": 2}},
+		"Shotgun": {"point_blank": {}},
+		"Sniper Rifle": {"snipe": {"perception": 10, "beyond_ft": 60}},
+		"Lance": {"charger": {"moved_ft": 20}},
+		"Whip": {"whip_crack": {"at_ft": 10, "damage": 1}},
+		"Wand": {"magic_blast": {}},
+		"Magic Staff": {"staff_push": {"mana": 1, "feet": 5}},
+		"Scythe": {"sweeping_arc": {}},
+		"Giant Scissors": {"shearing": {"damage": 1}}
+	},
+	"treated_as": {
+		"Pickaxe": "Axes",
+		"Sickle": "Axes",
+		"Hori": "Small weapons",
+		"Smith's Hammer": "Bludgeoning Weapons"
+	},
+	"items": {
+		"musket--two-handed-": {"armor_pierce": {"points": 1, "range_ft": 120}},
+		"crossbow--one-handed-": {"armor_pierce": {"points": 1, "range_ft": 30}},
+		"crossbow--two-handed-": {"armor_pierce": {"points": 2, "range_ft": 30}}
+	},
+	"items_treated_as": {"polaris-pair": "Light Swords"},
+	"mounted_only": ["Lance"],
+	"draw": {
+		"_about": "0 AP draws. always: every draw; once_per_turn: draw or sheathe; with_the_attack: never in hand, drawn by attacking; while_holding_one: the second one comes by itself. key_abilities: ability id -> the group it lets you draw or sheathe once per turn. abilities: ability id -> the group it draws itself.",
+		"always": ["Small weapons"],
+		"once_per_turn": ["Pistol", "Saboteur Thread Daggers"],
+		"with_the_attack": ["set-of-missiles--one-handed-"],
+		"while_holding_one": ["polaris-pair"],
+		"key_abilities": {"iaijutsu": "Katana"},
+		"abilities": {"quickdraw": "Pistol", "iai-strike": "Katana", "flash-cut": "Katana"}
+	},
+	"key_abilities": {"fancy-footwork": {"with": "Dueling Weapons", "gain": "nimble", "from": "Light Swords"}},
+	"abilities_without_weapon": ["aerial-crashdown", "tackle", "phantoms-of-the-mist", "poison-spray"],
+	"titles": {
+		"keen": "Keen", "wild_swing": "Wild Swing", "hollow_blow": "Hollow Blow", "overpower": "Overpower",
+		"versatile": "Versatile", "nimble": "Nimble", "dueling": "Dueling", "hidden_weapon": "Hidden Weapon",
+		"twin_strike": "Twin Strike", "high_ground": "High Ground", "stealthy_throwing": "Stealthy Throwing",
+		"giant_killer": "Giant Killer", "two_handed_grip": "Two-Handed Grip", "point_blank": "Point Blank",
+		"snipe": "Snipe", "charger": "Charger", "whip_crack": "Whip Crack", "magic_blast": "Magic Blast",
+		"staff_push": "Magic Staff", "sweeping_arc": "Sweeping Arc", "shearing": "Shearing", "armor_pierce": "Armor Pierce"
+	},
+	"notes": {
+		"keen": "critical hit on 19 or 20",
+		"wild_swing": "a miss still deals 4 (Light) or 8 (Heavy, Precise), less Guard, at least 1",
+		"hollow_blow": "if they Block: +2 damage (Light, Precise) or +4 (Heavy)",
+		"overpower": "a critical adds 1d4 (Light, Precise) or 1d12 (Heavy), even if it was Blocked",
+		"nimble": "after a Light attack on an enemy on your turn, move 5 ft for free",
+		"dueling": "3 attacks on one enemy in a turn: your next Dodge or Block against it costs 0 RP",
+		"hidden_weapon": "0 AP to draw; drawn this round, your next attack (a basic one with it) is a Trick Attack, once per combat",
+		"twin_strike": "counts as two weapons for a dual wield attack",
+		"high_ground": "shooting down from 10 ft or more ignores low cover",
+		"stealthy_throwing": "attacking while hidden does not reveal you",
+		"giant_killer": "basic Heavy: +1 AP for +9 damage",
+		"point_blank": "firing next to an enemy does not provoke",
+		"snipe": "+10 Perception past 60 ft",
+		"charger": "only while mounted; the first attack after moving 20 ft deals maximum damage",
+		"whip_crack": "+1 damage at exactly 10 ft",
+		"magic_blast": "choose the element for 0 AP",
+		"staff_push": "on damage, 1 Mana to push the target 5 ft",
+		"sweeping_arc": "after a Heavy attack, a free Light attack on a different enemy, once per round",
+		"shearing": "+1 damage to unarmored targets"
+	}
+}

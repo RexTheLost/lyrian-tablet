@@ -49,6 +49,8 @@ var classes: Array = []
 var free_skills := {}
 var free_expertises := {}
 var items := {}                 # itemId -> quantity
+var equipped := {}
+const EquipmentSlots := preload("res://rules/equipment_slots.gd")
 ## Per item: {"price": GM-set price} | {"base": itemId of the weapon it is built on} |
 ## {"variant": index into "2000/4000/10000"-style prices}
 var item_meta := {}
@@ -1410,7 +1412,7 @@ func equipment_errors() -> Array[String]:
 	if burden() > burden_limit():
 		e.append("Burden %d is over your limit of %d (you'd be Rooted)." % [burden(), burden_limit()])
 	var armors := items.keys().filter(func(i): return ARMOR.has(item(i).get("name", "")))
-	if armors.size() > 1:
+	if equipped.is_empty() and armors.size() > 1:
 		e.append("Only one armour can be worn.")
 	for id in items:
 		if item_price(id) < 0:
@@ -1565,8 +1567,12 @@ func build() -> Character:
 	ch.spirit_core = spirit_core()
 	var profs := proficiencies()
 	var has_all_melee := profs.has(Proficiency.ALL_MELEE)
+	var owned := owned_equipment()
+	ch.equipped = EquipmentSlots.resolve(equipped, owned, rd)
 	# Not proficient with armour / shield: 1 less Guard, 1 more Evasion penalty (rulebook).
-	for id in items:
+	for id in (items.keys() if ch.equipped.is_empty() else [ch.equipped.armor, ch.equipped.shield]):
+		if id == "":
+			continue
 		var nm := str(item(id).get("name", ""))
 		var need := Proficiency.needed_for_item(rd, item(id))
 		var unskilled := need != "" and not profs.has(need)
@@ -1612,11 +1618,7 @@ func build() -> Character:
 		if has_true_ability(str(st[0])):
 			for i in int(st[2]):
 				ch.expertises["%s: Expertise Study %d" % [st[1], i + 1]] = {"skill": st[1], "points": 5}
-	ch.items = items.duplicate()
-	for k in awards.get("items", {}):
-		ch.items[k] = int(ch.items.get(k, 0)) + int(awards.items[k])
-		if int(ch.items[k]) <= 0:
-			ch.items.erase(k)
+	ch.items = owned
 	ch.clim = clim_left()             # awarded Clim is in the budget already
 	ch.exp_unspent = class_exp_left() + earned_exp() - breakthrough_overspend()
 	ch.ip = ip_left() + int(awards.get("ip", 0))
@@ -1626,12 +1628,21 @@ func build() -> Character:
 	return ch
 
 
+func owned_equipment() -> Dictionary:
+	var owned := items.duplicate()
+	for k in awards.get("items", {}):
+		owned[k] = int(owned.get(k, 0)) + int(awards.items[k])
+		if int(owned[k]) <= 0:
+			owned.erase(k)
+	return owned
+
+
 func to_dict() -> Dictionary:
 	return {"name": name, "race_id": race_id, "subrace_id": subrace_id, "clan": clan,
 		"race_main_choice": race_main_choice, "race_sub_choice": race_sub_choice,
 		"race_skill": race_skill, "ryujin": ryujin, "main": main, "sub": sub, "breakthroughs": breakthroughs,
 		"classes": classes, "free_skills": free_skills, "free_expertises": free_expertises,
-		"items": items, "item_meta": item_meta, "demon_bonus": demon_bonus,
+		"items": items, "item_meta": item_meta, "equipped": EquipmentSlots.resolve(equipped, owned_equipment(), rd), "demon_bonus": demon_bonus,
 		"demon_bonus_skill": demon_bonus_skill, "prof_choices": prof_choices,
 		"manual_profs": manual_profs, "extra_languages": extra_languages, "bt_choices": bt_choices,
 		"notes": notes, "awards": awards, "ruleset": rd.version}

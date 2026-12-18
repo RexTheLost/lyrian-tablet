@@ -154,14 +154,26 @@ static func craft_result(rd: RulesData, sheet: Dictionary, s: Dictionary) -> Dic
 	if not bool(s.get("success", false)):
 		return sheet
 	var n := (3 if str(s.type) == "Alchemy" else 1) * (2 if bool(s.get("double", false)) else 1)
+	var servings := int(Inventory.spec(str(s.item)).get("uses", 0))
 	for m in s.get("mods", []):
 		if str(m) in ["Efficient Dilution", "Masterful Dilution"]:
 			n += 1        # one more Elixir / Potion / Flask / Poison / Salve
 		if str(m) == "Use Every Last Drop":
-			n += 2        # stock yield +2
+			if servings > 1:
+				servings += 2      # PRIVATE BUILD: one stock item is a pack of 10 servings; this makes it 12
+			else:
+				n += 2        # stock yield +2
 	var out := Encounter.adjust_sheet(rd, sheet, 0, 0, 0, {str(s.item): n})
 	if not (s.mods as Array).is_empty():
 		var crafted: Array = out.get("crafted", []) if typeof(out.get("crafted")) == TYPE_ARRAY else []
+		# PRIVATE BUILD (inventory): the crafted copies are one record pointing at their craft, so the
+		# mods go only with them (rules/inventory.gd)
+		var fields := {"crafted": crafted.size()}
+		if servings > 1:
+			fields.per = servings
+			fields.left = servings * n
+		out = Inventory.add(out, str(s.item), n, fields).sheet
+		crafted = (out.get("crafted", []) as Array).duplicate(true) if typeof(out.get("crafted")) == TYPE_ARRAY else []
 		crafted.append({"item": s.item, "name": s.name, "mods": s.mods})
 		out.crafted = crafted
 	return out
@@ -322,7 +334,8 @@ static func add_materials(sheet: Dictionary, got: Dictionary) -> Dictionary:
 	var out := sheet.duplicate(true)
 	var m: Dictionary = (out.get("materials", {}) as Dictionary).duplicate() if typeof(out.get("materials")) == TYPE_DICTIONARY else {}
 	for k in got:
-		m[k] = mini(1000, int(m.get(k, 0)) + int(got[k]))
+		# PRIVATE BUILD (inventory): bags, a cart and a mule raise the 1000 (their item texts)
+		m[k] = mini(Inventory.material_cap(out, str(k)), int(m.get(k, 0)) + int(got[k]))
 	out.materials = m
 	return out
 

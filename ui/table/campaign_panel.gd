@@ -14,6 +14,7 @@ var panel: PanelContainer
 var body: VBoxContainer
 var tab := "Log"
 var _save_t := 0.0
+var gather_gm_bonus := 0      # PRIVATE BUILD (inventory): the GM's bonus box for gathering (tools give no number)
 var _sent_hash := 0
 var _edit_id := ""               # journal entry being edited
 var _new_scene_name := "New scene"
@@ -1197,6 +1198,19 @@ func _craft_tab() -> void:
 	body.add_child(tb._heading("Outcrops"))
 	if camp():
 		body.add_child(tb._button("Place a new outcrop...", _outcrop_dialog))
+		# PRIVATE BUILD (inventory, overseer ruling 5): a gathering tool gives no number in its text, so
+		# the GM sets a bonus for the next gathering started here (-20..30)
+		var gb := _flow_row()
+		var gbl := Label.new()
+		gbl.text = "GM gathering bonus (tools, help)"
+		gb.add_child(gbl)
+		var gbs := SpinBox.new()
+		gbs.min_value = -20
+		gbs.max_value = 30
+		gbs.value = gather_gm_bonus
+		gbs.value_changed.connect(func(x): gather_gm_bonus = int(x))
+		gb.add_child(gbs)
+		body.add_child(gb)
 	if outs.is_empty():
 		body.add_child(_t(_dim("None placed.")))
 	for o in outs:
@@ -1554,6 +1568,10 @@ func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
 				_say(t, "uses the %s: +%d." % [fac.found.facility.name, int(fac.bonus)])
 			_say(t, "starts crafting %s (%d crafting HP)%s." % [item.name, int(item.hp),
 				(", paying %d %s" % [int(args.units), args.material]) if int(args.get("units", 0)) > 0 else ""])
+			var no_tool := Inventory.missing_tool(sheet, str(item.type))
+			if no_tool != "":
+				# PRIVATE BUILD (inventory, overseer ruling 5): warn, don't block
+				_say(t, "has no core tool for %s (%s): the GM's call." % [str(item.type), ", ".join(Array(no_tool.split(" or ")).map(func(i): return str(tb.rd.find("items", "itemId", i).get("name", i))))])
 		"craft":
 			var s: Dictionary = c.crafts.get(key, {})
 			if s.get("kind", "") != "craft" or bool(s.get("pending", false)):
@@ -1613,8 +1631,11 @@ func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
 					tb.net.toast(peer, "Once per outcrop per session.")
 				return
 			o.attempts[key] = c.session
-			c.gathers[key] = Crafting.start_gather(o, sheet)
-			_say(t, "starts gathering at %s (%s node)." % [o.name, o.variation])
+			var gtb := clampi(gather_gm_bonus, -20, 30)
+			c.gathers[key] = Crafting.start_gather(o, sheet, gtb)
+			var gtools := Inventory.gathering_tools(sheet, tb.rd, str(o.skill))
+			_say(t, "starts gathering at %s (%s node)%s%s." % [o.name, o.variation, (", GM bonus %+d" % gtb) if gtb != 0 else "",
+				(" — has %s: the GM sets any tool bonus" % ", ".join(gtools)) if not gtools.is_empty() else ""])
 		"gather":
 			var g: Dictionary = c.gathers.get(key, {})
 			if g.is_empty() or bool(g.get("ended", false)):

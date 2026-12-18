@@ -1,0 +1,2468 @@
+{
+ "_about": "Inventory kinds per item (PRIVATE build, 2026-12-11). Built by inventory/work/make_item_kinds.py from items.json, the PART 1 audit and the overseer's rulings. rules/inventory.gd reads it.",
+ "items": {
+  "adjustable-lens-refractor-gun": {
+   "kind": "equip slot",
+   "after": "works",
+   "slot": "main",
+   "shell": {
+    "size": "M",
+    "spend": "encounter"
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "How long a lens setting lasts is not stated (guess: until changed).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "advanced-surgery-kit": {
+   "kind": "kit/tool",
+   "after": "works",
+   "rest": "surgery",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Extra effect, if any: open.",
+   "auto": [
+    "rest"
+   ]
+  },
+  "adventurer-s-kit": {
+   "kind": "kit/tool",
+   "after": "works + GM part",
+   "container": {
+    "holds": [
+     "Adventuring Essentials"
+    ],
+    "also": [
+     "northi-lantern",
+     "torch"
+    ],
+    "burden": 5,
+    "zero": true,
+    "not": [
+     "Kit",
+     "Storage"
+    ]
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "'Within reason' uses: GM.",
+   "auto": [
+    "container"
+   ]
+  },
+  "aerial-staff--custom-model-": {
+   "kind": "airship part",
+   "after": "works",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Parts errand: GM.",
+   "auto": [
+    "staff"
+   ]
+  },
+  "aerial-staff--sparrow-model-": {
+   "kind": "airship part",
+   "after": "works",
+   "shell": {
+    "size": "M",
+    "spend": "gm"
+   },
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "Hourly shell: GM.",
+   "auto": [
+    "staff"
+   ]
+  },
+  "aetherie-sensory-station": {
+   "kind": "other",
+   "after": "GM-run",
+   "shell": {
+    "size": "M",
+    "spend": "gm"
+   },
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "All: GM.",
+   "auto": []
+  },
+  "alchemist-s-alembic": {
+   "kind": "kit/tool",
+   "after": "works + GM part",
+   "tool": [
+    "Alchemy"
+   ],
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafting without a tool: GM call (open question).",
+   "auto": [
+    "tool"
+   ]
+  },
+  "alchemy-materials": {
+   "kind": "material",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "reference"
+   ]
+  },
+  "alchemy-rig": {
+   "kind": "storage",
+   "after": "works + GM part",
+   "container": {
+    "holds": [
+     "Elixir",
+     "Flask",
+     "Potion",
+     "Poison"
+    ],
+    "burden": 2,
+    "zero": false,
+    "one_only": true,
+    "group": "rig"
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "Stores 2 burden of flasks/elixirs/potions/poisons; burden unchanged (ruling 1).",
+   "auto": [
+    "container"
+   ]
+  },
+  "alchemy-rig--deluxe-": {
+   "kind": "storage",
+   "after": "works + GM part",
+   "container": {
+    "holds": [
+     "Elixir",
+     "Flask",
+     "Potion",
+     "Poison"
+    ],
+    "burden": 5,
+    "zero": false,
+    "one_only": true,
+    "group": "rig"
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "Stores 5 burden of flasks/elixirs/potions/poisons; burden unchanged (ruling 1).",
+   "auto": [
+    "container"
+   ]
+  },
+  "anti-air-weapon-sight": {
+   "kind": "weapon attachment or mod",
+   "after": "works",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "attachment"
+   ]
+  },
+  "antidote-shot-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "The 1 hour immunity outside the fight: GM.",
+   "auto": [
+    "card"
+   ]
+  },
+  "armor--clothing-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "armor",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Flamellon mods: GM.",
+   "auto": [
+    "armor"
+   ]
+  },
+  "armor--heavy-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "armor",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Armor A/B/Frame mods: GM unless a plain number.",
+   "auto": [
+    "armor"
+   ]
+  },
+  "armor--light-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "armor",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Armor A/B/Frame mods: GM unless a plain number.",
+   "auto": [
+    "armor"
+   ]
+  },
+  "armor--medium-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "armor",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Armor A/B/Frame mods: GM unless a plain number.",
+   "auto": [
+    "armor"
+   ]
+  },
+  "armor-plates": {
+   "kind": "weapon attachment or mod",
+   "after": "works",
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Armor Plates: attach, stacking and the Guard/Block bonus are the GM's (left as before).",
+   "auto": []
+  },
+  "armorsmithing-materials": {
+   "kind": "material",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "reference"
+   ]
+  },
+  "artifice-limb": {
+   "kind": "other",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Limb loss itself: GM.",
+   "auto": []
+  },
+  "artifice-water-purifier": {
+   "kind": "other",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "All: GM.",
+   "auto": []
+  },
+  "artificer-materials": {
+   "kind": "material",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "reference"
+   ]
+  },
+  "artificer-s-kit": {
+   "kind": "kit/tool",
+   "after": "works + GM part",
+   "rest": "artificer",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Broken / repairable: GM.",
+   "auto": [
+    "rest"
+   ]
+  },
+  "artificer-s-multitool": {
+   "kind": "kit/tool",
+   "after": "works + GM part",
+   "tool": [
+    "Artificing"
+   ],
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafting without a tool: GM call (open question).",
+   "auto": [
+    "tool"
+   ]
+  },
+  "astra-guidance-beacon": {
+   "kind": "other",
+   "after": "works + GM part",
+   "shell": {
+    "size": "M",
+    "spend": "gm"
+   },
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Who is lower: GM.",
+   "auto": []
+  },
+  "axe--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "axe--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "axolotl-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP, 2 Mana",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "backpack": {
+   "kind": "storage",
+   "after": "works + GM part",
+   "container": {
+    "holds": [
+     "*"
+    ],
+    "burden": 0,
+    "zero": false,
+    "retrieve_ap": 4
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "Non-combat storage: taking an item out in a fight costs 4 AP; burden unchanged (ruling 2).",
+   "auto": [
+    "container"
+   ]
+  },
+  "bear-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "The 'second elixir has no effect' rule: not re-checked in code (guess: the condition overwrites).",
+   "auto": [
+    "card"
+   ]
+  },
+  "binoculars": {
+   "kind": "held in hand",
+   "after": "GM-run",
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Check situations: GM.",
+   "auto": []
+  },
+  "blacksmithing-materials": {
+   "kind": "material",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "reference"
+   ]
+  },
+  "blaster-weapon": {
+   "kind": "weapon attachment or mod",
+   "after": "works",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "attachment"
+   ]
+  },
+  "blood-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "bludgeoning-weapon--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "bludgeoning-weapon--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "boar": {
+   "kind": "mount",
+   "after": "works",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Feeding and care: GM.",
+   "auto": [
+    "mount"
+   ]
+  },
+  "botany-bag": {
+   "kind": "storage",
+   "after": "works",
+   "material_cap": {
+    "units": 2000,
+    "match": [
+     "pine",
+     "maple",
+     "ash",
+     "yew",
+     "yggdrasil",
+     "wood",
+     "lumber",
+     "block",
+     "alchemy",
+     "herb"
+    ],
+    "empty_free": true
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "Which materials count as 'mining'/'Lumber': the material list decides (guess).",
+   "auto": [
+    "material_cap"
+   ]
+  },
+  "bow--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "breaching-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "The door and its DC: GM.",
+   "auto": [
+    "card"
+   ]
+  },
+  "breathing-mask": {
+   "kind": "held in hand",
+   "after": "works + GM part",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Daily shell: GM.",
+   "auto": [
+    "card"
+   ]
+  },
+  "bull-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "'Already ate today' is checked only if the rest code's ate flag is set (guess; not re-read).",
+   "auto": [
+    "card"
+   ]
+  },
+  "buster-weapon": {
+   "kind": "weapon attachment or mod",
+   "after": "works",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "0 RP, Instant",
+   "gm_run": false,
+   "gm": "Removal errand: GM.",
+   "auto": [
+    "attachment"
+   ]
+  },
+  "calibretto-device": {
+   "kind": "held in hand",
+   "after": "works",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "1 AP",
+   "gm_run": true,
+   "gm": "",
+   "auto": []
+  },
+  "camping-kit": {
+   "kind": "kit/tool",
+   "after": "works",
+   "rest": "camping",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "rest"
+   ]
+  },
+  "cannon--two-handed-": {
+   "kind": "equip slot",
+   "after": "works",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "None beyond mods.",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "carpenter-materials": {
+   "kind": "material",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "reference"
+   ]
+  },
+  "carpenter-s-chisel": {
+   "kind": "kit/tool",
+   "after": "works + GM part",
+   "tool": [
+    "Carpentry"
+   ],
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafting without a tool: GM call (open question).",
+   "auto": [
+    "tool"
+   ]
+  },
+  "cart": {
+   "kind": "mount",
+   "after": "works",
+   "material_cap": {
+    "units": 2000,
+    "match": [
+     "*"
+    ]
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "Travel speed: GM.",
+   "auto": [
+    "material_cap"
+   ]
+  },
+  "cartographer-s-kit": {
+   "kind": "kit/tool",
+   "after": "GM-run",
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Map content: GM.",
+   "auto": []
+  },
+  "cat-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "chainsaw-artifice--two-handed-weapon-": {
+   "kind": "equip slot",
+   "after": "works",
+   "slot": "main",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "Reading of 'subsequent attacks' (same turn only?) is a guess.",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "cleansing-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP, 1 Mana",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "cloak": {
+   "kind": "equip slot",
+   "after": "works",
+   "slot": "cloak",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Weather effects: GM.",
+   "auto": [
+    "slot"
+   ]
+  },
+  "corrosive-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "counter-magic-shackles": {
+   "kind": "held in hand",
+   "after": "works + GM part",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "2 AP",
+   "gm_run": true,
+   "gm": "",
+   "auto": []
+  },
+  "crossbow--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "crossbow--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "culinarian-ingredients": {
+   "kind": "material",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "reference"
+   ]
+  },
+  "culinary-kit": {
+   "kind": "kit/tool",
+   "after": "works",
+   "rest": "cook",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Pan: GM.",
+   "auto": [
+    "rest"
+   ]
+  },
+  "current-fins": {
+   "kind": "held in hand",
+   "after": "works + GM part",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Daily shell: GM.",
+   "auto": [
+    "card"
+   ]
+  },
+  "demonblood-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "diamondize-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Effect past the end of the fight (minutes/hours/1 day): GM.",
+   "auto": [
+    "card"
+   ]
+  },
+  "displacement-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "dueling-weapon--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "eagle-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "elemental-grease": {
+   "kind": "consumable",
+   "after": "works",
+   "element": true,
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "The element is fixed when bought or crafted (ruling 6).",
+   "auto": [
+    "card"
+   ]
+  },
+  "elemental-immunity-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "element": true,
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "The element is fixed when bought or crafted (ruling 6).",
+   "auto": [
+    "card"
+   ]
+  },
+  "elemental-mixture-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "element": true,
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "The element is fixed when bought or crafted (ruling 6).",
+   "auto": [
+    "card"
+   ]
+  },
+  "elemental-resistance-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "element": true,
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "The element is fixed when bought or crafted (ruling 6).",
+   "auto": [
+    "card"
+   ]
+  },
+  "elemental-weapon-artifice": {
+   "kind": "weapon attachment or mod",
+   "after": "works",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "attachment"
+   ]
+  },
+  "equipment-patching-kit": {
+   "kind": "kit/tool",
+   "after": "works + GM part",
+   "rest": "patching",
+   "activation": "",
+   "gm_run": false,
+   "gm": "What breaks: GM.",
+   "auto": [
+    "rest"
+   ]
+  },
+  "eye-lens": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "accessory",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Size of the material bonus: GM / material table.",
+   "auto": [
+    "slot"
+   ]
+  },
+  "facilities": {
+   "kind": "material",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "reference"
+   ]
+  },
+  "falcon-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Effect past the end of the fight (minutes/hours/1 day): GM.",
+   "auto": [
+    "card"
+   ]
+  },
+  "farming-materials": {
+   "kind": "material",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "reference"
+   ]
+  },
+  "fire-robe": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "cloak",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Weather: GM.",
+   "auto": [
+    "slot"
+   ]
+  },
+  "flame-oil-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "flamellon": {
+   "kind": "material",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "reference"
+   ]
+  },
+  "flashbang-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "food-bag": {
+   "kind": "storage",
+   "after": "works",
+   "material_cap": {
+    "units": 2000,
+    "match": [
+     "food",
+     "meat",
+     "fish",
+     "vegetable",
+     "mushroom",
+     "flour",
+     "noodle",
+     "spice",
+     "pepper"
+    ],
+    "empty_free": true
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "Which materials count as 'mining'/'Lumber': the material list decides (guess).",
+   "auto": [
+    "material_cap"
+   ]
+  },
+  "frying-pan": {
+   "kind": "kit/tool",
+   "after": "works + GM part",
+   "tool": [
+    "Culinary"
+   ],
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafting without a tool: GM call (open question).",
+   "auto": [
+    "tool"
+   ]
+  },
+  "fuel-cartridge-pack": {
+   "kind": "storage",
+   "after": "works",
+   "container": {
+    "holds": [
+     "Fuel"
+    ],
+    "burden": 20,
+    "zero": true,
+    "one_only": true
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "container"
+   ]
+  },
+  "gauntlets--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "ghost-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "Effect past the end of the fight (minutes/hours/1 day): GM.",
+   "auto": [
+    "card"
+   ]
+  },
+  "ghostblade": {
+   "kind": "relic",
+   "after": "GM-run",
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "No weapon card on this table: the GM resolves its attacks, ethereal move and levels.",
+   "auto": []
+  },
+  "giant-dragonfly": {
+   "kind": "mount",
+   "after": "works",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Feeding and care: GM.",
+   "auto": [
+    "mount"
+   ]
+  },
+  "giant-scissors--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "gather": "Foraging",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess). The size of the tool bonus is not in the item text (open question).",
+   "auto": [
+    "weapon",
+    "tool"
+   ]
+  },
+  "gourmet-cooking-stock": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 10,
+   "activation": "",
+   "gm_run": false,
+   "gm": "One stock = a pack of 10 servings, one per meal (ruling 3).",
+   "auto": [
+    "rest"
+   ]
+  },
+  "grapeshot-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "grappling-hook-artifice": {
+   "kind": "held in hand",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "1 AP",
+   "gm_run": true,
+   "gm": "Hit check for hard surfaces: GM.",
+   "auto": []
+  },
+  "greater-healing-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP, 4 Mana",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "greater-shielding-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "greater-speed-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "growth-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "interlude"
+   ]
+  },
+  "healing-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP, 2 Mana",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "heavy-blade--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "hori": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "gather": "Foraging",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess). The size of the tool bonus is not in the item text (open question).",
+   "auto": [
+    "weapon",
+    "tool"
+   ]
+  },
+  "horse": {
+   "kind": "mount",
+   "after": "works",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Feeding and care: GM.",
+   "auto": [
+    "mount"
+   ]
+  },
+  "horse-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "ice-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "immunity-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "inky-oil-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "isona-poison": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1",
+   "gm_run": false,
+   "gm": "Rulebook: poison on a ranged weapon goes on the ammunition; not on a Wand. Not checked by the card (guess).",
+   "auto": [
+    "card"
+   ]
+  },
+  "katana--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "katana--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "lance--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "lesser-diamondize-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "3 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "light-sword--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "lightning-rod": {
+   "kind": "other",
+   "after": "works",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "2 AP",
+   "gm_run": true,
+   "gm": "",
+   "auto": []
+  },
+  "lizard-elixir": {
+   "kind": "consumable",
+   "after": "works + GM part",
+   "uses": 1,
+   "activation": "1 AP, 3 Mana",
+   "gm_run": true,
+   "gm": "Whether a limb was severed: GM.",
+   "auto": []
+  },
+  "locking-seal": {
+   "kind": "consumable",
+   "after": "GM-run",
+   "uses": 1,
+   "activation": "4 AP",
+   "gm_run": true,
+   "gm": "The bounded field itself is GM.",
+   "auto": []
+  },
+  "long-distance-communications-array": {
+   "kind": "other",
+   "after": "GM-run",
+   "shell": {
+    "size": "L",
+    "spend": "gm"
+   },
+   "activation": "4 AP",
+   "gm_run": true,
+   "gm": "All of it: GM.",
+   "auto": []
+  },
+  "longsword--one-handed-two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "mage-s-blood": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Rulebook: poison on a ranged weapon goes on the ammunition; not on a Wand. Not checked by the card (guess).",
+   "auto": [
+    "card"
+   ]
+  },
+  "mana-vision-goggles": {
+   "kind": "held in hand",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Detection results: GM.",
+   "auto": []
+  },
+  "marlone-jelly-poison": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Rulebook: poison on a ranged weapon goes on the ammunition; not on a Wand. Not checked by the card (guess).",
+   "auto": [
+    "card"
+   ]
+  },
+  "medical-kit": {
+   "kind": "kit/tool",
+   "after": "works",
+   "rest": "medical",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "rest"
+   ]
+  },
+  "medium-shell": {
+   "kind": "ammo/shell/fuel",
+   "after": "works + GM part",
+   "shell_item": "M",
+   "activation": "",
+   "gm_run": false,
+   "gm": "As small shell.",
+   "auto": [
+    "ammo"
+   ]
+  },
+  "memory-bubble": {
+   "kind": "consumable",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Content: GM.",
+   "auto": []
+  },
+  "military-ration": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "rest"
+   ]
+  },
+  "mimic-potion": {
+   "kind": "consumable",
+   "after": "GM-run",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Disguise: GM.",
+   "auto": []
+  },
+  "mining-bag": {
+   "kind": "storage",
+   "after": "works",
+   "material_cap": {
+    "units": 2000,
+    "match": [
+     "iron",
+     "tamahagane",
+     "mithril",
+     "orihalcum",
+     "orichalcum",
+     "escudo",
+     "ore",
+     "ingot",
+     "metal",
+     "magical fuel",
+     "dark iron",
+     "stone",
+     "gem",
+     "crystal"
+    ],
+    "empty_free": true
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "Which materials count as 'mining'/'Lumber': the material list decides (guess).",
+   "auto": [
+    "material_cap"
+   ]
+  },
+  "minor-item": {
+   "kind": "other",
+   "after": "GM-run",
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "What it is: GM resolves.",
+   "auto": []
+  },
+  "mule": {
+   "kind": "mount",
+   "after": "works",
+   "material_cap": {
+    "units": 1000,
+    "match": [
+     "*"
+    ]
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "Travel speed: GM.",
+   "auto": [
+    "material_cap"
+   ]
+  },
+  "musket--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "netting-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "night-vision-goggles": {
+   "kind": "held in hand",
+   "after": "works + GM part",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "1 AP",
+   "gm_run": true,
+   "gm": "",
+   "auto": []
+  },
+  "northi-lantern": {
+   "kind": "held in hand",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Light: GM.",
+   "auto": []
+  },
+  "parrot-elixir": {
+   "kind": "consumable",
+   "after": "GM-run",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Disguise: GM.",
+   "auto": []
+  },
+  "pegasus": {
+   "kind": "mount",
+   "after": "works",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Feeding and care: GM.",
+   "auto": [
+    "mount"
+   ]
+  },
+  "personal-camouflage-field": {
+   "kind": "held in hand",
+   "after": "works + GM part",
+   "shell": {
+    "size": "S",
+    "spend": "minute"
+   },
+   "activation": "1 AP",
+   "gm_run": true,
+   "gm": "Stealth checks: GM.",
+   "auto": []
+  },
+  "photon-shield": {
+   "kind": "equip slot",
+   "after": "works",
+   "shell": {
+    "size": "S",
+    "spend": "encounter"
+   },
+   "activation": "1 AP",
+   "gm_run": true,
+   "gm": "",
+   "auto": []
+  },
+  "pickaxe--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "gather": "Mining",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess). The size of the tool bonus is not in the item text (open question).",
+   "auto": [
+    "weapon",
+    "tool"
+   ]
+  },
+  "pickaxe--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "gather": "Mining",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess). The size of the tool bonus is not in the item text (open question).",
+   "auto": [
+    "weapon",
+    "tool"
+   ]
+  },
+  "pistol--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "polaris-pair": {
+   "kind": "relic",
+   "after": "works",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Relic ownership and its story are GM.",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "polearm--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "polearm--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "portable-vacuum": {
+   "kind": "other",
+   "after": "works + GM part",
+   "shell": {
+    "size": "M",
+    "spend": "minute"
+   },
+   "activation": "1 AP",
+   "gm_run": true,
+   "gm": "Which zones are gas: GM.",
+   "auto": []
+  },
+  "portable-wall": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "power-gauntlets": {
+   "kind": "held in hand",
+   "after": "works + GM part",
+   "slot": "main",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "Putting them on (2 AP) and the per-hour shell stay GM.",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "private-communications-device": {
+   "kind": "other",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "1 AP",
+   "gm_run": true,
+   "gm": "All: GM.",
+   "auto": []
+  },
+  "projected-recorder-orb": {
+   "kind": "consumable",
+   "after": "GM-run",
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Content: GM.",
+   "auto": []
+  },
+  "rabbit-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "reaper-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "refractor-gun": {
+   "kind": "equip slot",
+   "after": "works",
+   "slot": "main",
+   "shell": {
+    "size": "S",
+    "spend": "encounter"
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "Which base gun if the old sheet did not say: ask once.",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "research-kit": {
+   "kind": "kit/tool",
+   "after": "GM-run",
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Expedition end: GM.",
+   "auto": []
+  },
+  "return-stone": {
+   "kind": "consumable",
+   "after": "GM-run",
+   "uses": 1,
+   "reusable_mods": [
+    "Re-usable",
+    "Re-usable+"
+   ],
+   "activation": "3 AP",
+   "gm_run": true,
+   "gm": "Used up on use unless crafted with Re-usable / Re-usable+ (ruling 9).",
+   "auto": []
+  },
+  "saboteur-thread-daggers--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "scythe--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "set-of-missiles--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "How many missiles one set holds: GM resolves.",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "shark-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Effect past the end of the fight (minutes/hours/1 day): GM.",
+   "auto": [
+    "card"
+   ]
+  },
+  "shell-converter": {
+   "kind": "kit/tool",
+   "after": "works",
+   "rest": "artificer",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Fuel cost: rulebook price (guess).",
+   "auto": [
+    "rest"
+   ]
+  },
+  "shepherd-s-sling--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "shield": {
+   "kind": "equip slot",
+   "after": "works",
+   "slot": "shield",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Shield mods: GM.",
+   "auto": [
+    "shield"
+   ]
+  },
+  "shield--great-": {
+   "kind": "equip slot",
+   "after": "works",
+   "slot": "shield",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Shield mods: GM.",
+   "auto": [
+    "shield"
+   ]
+  },
+  "shielding-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "shock-stick": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "shell": {
+    "size": "S",
+    "spend": "encounter"
+   },
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "Stun-instead-of-kill aftermath outside the fight is GM.",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "short-range-communications-device": {
+   "kind": "other",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "All: GM.",
+   "auto": []
+  },
+  "shotgun--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "shotgun--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "sickle": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "gather": "Farming",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess). The size of the tool bonus is not in the item text (open question).",
+   "auto": [
+    "weapon",
+    "tool"
+   ]
+  },
+  "silencer": {
+   "kind": "weapon attachment or mod",
+   "after": "works + GM part",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Who hears it: GM.",
+   "auto": [
+    "attachment"
+   ]
+  },
+  "small-shell": {
+   "kind": "ammo/shell/fuel",
+   "after": "works + GM part",
+   "shell_item": "S",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Reloading an artifice in a fight: 2 AP and a Small Shell from the bag (ruling 7).",
+   "auto": [
+    "ammo"
+   ]
+  },
+  "small-weapons--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "smith-s-hammer--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "tool": [
+    "Blacksmithing",
+    "Armorsmithing"
+   ],
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess). Whether crafting without the tool is allowed is a GM call.",
+   "auto": [
+    "weapon",
+    "tool"
+   ]
+  },
+  "smith-s-hammer--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "tool": [
+    "Blacksmithing",
+    "Armorsmithing"
+   ],
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess). Whether crafting without the tool is allowed is a GM call.",
+   "auto": [
+    "weapon",
+    "tool"
+   ]
+  },
+  "smoke-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "sniper-rifle--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "snow-cloak": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "cloak",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Weather: GM.",
+   "auto": [
+    "slot"
+   ]
+  },
+  "soul-lamp": {
+   "kind": "other",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "All: GM.",
+   "auto": []
+  },
+  "souleater-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "space-time-anchor": {
+   "kind": "other",
+   "after": "works + GM part",
+   "shell": {
+    "size": "M",
+    "spend": "minute"
+   },
+   "activation": "2 AP",
+   "gm_run": true,
+   "gm": "",
+   "auto": []
+  },
+  "speed-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "spider-shoes": {
+   "kind": "held in hand",
+   "after": "works + GM part",
+   "shell": {
+    "size": "S",
+    "spend": "minute"
+   },
+   "activation": "1 AP",
+   "gm_run": true,
+   "gm": "Terrain: GM.",
+   "auto": []
+  },
+  "staff--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "staff--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "sticky-glue-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "stone-serpent-s-kiss": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Rulebook: poison on a ranged weapon goes on the ammunition; not on a Wand. Not checked by the card (guess).",
+   "auto": [
+    "card"
+   ]
+  },
+  "stun-gun": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "shell": {
+    "size": "S",
+    "spend": "encounter"
+   },
+   "activation": "",
+   "gm_run": false,
+   "gm": "As shock stick.",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "suppression-potion": {
+   "kind": "consumable",
+   "after": "GM-run",
+   "uses": 1,
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "Which afflictions are natural: GM.",
+   "auto": []
+  },
+  "surgery-kit": {
+   "kind": "kit/tool",
+   "after": "works",
+   "rest": "surgery",
+   "activation": "",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "rest"
+   ]
+  },
+  "thrown--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "thrown--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "timeworn-katana": {
+   "kind": "relic",
+   "after": "GM-run",
+   "activation": "0 AP",
+   "gm_run": true,
+   "gm": "No weapon card on this table: the GM resolves its attacks, stored damage and levels.",
+   "auto": []
+  },
+  "torch": {
+   "kind": "held in hand",
+   "after": "GM-run",
+   "uses": 1,
+   "activation": "2 AP",
+   "gm_run": true,
+   "gm": "Duration: GM.",
+   "auto": []
+  },
+  "transforming-weapon": {
+   "kind": "weapon attachment or mod",
+   "after": "works",
+   "shell": {
+    "size": "S",
+    "spend": "switch"
+   },
+   "activation": "0 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "attachment"
+   ]
+  },
+  "tunnel-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "turtle-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "twinblade--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "universal-armor-mods": {
+   "kind": "weapon attachment or mod",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Each non-numeric mod: GM.",
+   "auto": [
+    "reference"
+   ]
+  },
+  "universal-artifice-mods": {
+   "kind": "weapon attachment or mod",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Each non-numeric mod: GM.",
+   "auto": [
+    "reference"
+   ]
+  },
+  "universal-crafting-mods": {
+   "kind": "weapon attachment or mod",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Each non-numeric mod: GM.",
+   "auto": [
+    "reference"
+   ]
+  },
+  "universal-translator": {
+   "kind": "other",
+   "after": "GM-run",
+   "shell": {
+    "size": "S",
+    "spend": "gm"
+   },
+   "activation": "1 AP",
+   "gm_run": true,
+   "gm": "All: GM.",
+   "auto": []
+  },
+  "universal-weapon-mods": {
+   "kind": "weapon attachment or mod",
+   "after": "reference",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Each non-numeric mod: GM.",
+   "auto": [
+    "reference"
+   ]
+  },
+  "wand--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "wand--two-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "water-balloon": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "weak-spider-poison": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Rulebook: poison on a ranged weapon goes on the ammunition; not on a Wand. Not checked by the card (guess).",
+   "auto": [
+    "card"
+   ]
+  },
+  "weak-wyvern-poison": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Rulebook: poison on a ranged weapon goes on the ammunition; not on a Wand. Not checked by the card (guess).",
+   "auto": [
+    "card"
+   ]
+  },
+  "web-flask": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "whip--one-handed-": {
+   "kind": "equip slot",
+   "after": "works + GM part",
+   "slot": "main",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Crafted A/B mods: GM resolves unless the mod is a plain number (guess).",
+   "auto": [
+    "weapon"
+   ]
+  },
+  "wind-bubble": {
+   "kind": "other",
+   "after": "works + GM part",
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "1 AP or 1 RP",
+   "gm_run": true,
+   "gm": "",
+   "auto": []
+  },
+  "winged-backpack": {
+   "kind": "storage",
+   "after": "works + GM part",
+   "container": {
+    "holds": [
+     "*"
+    ],
+    "burden": 0,
+    "zero": false,
+    "retrieve_ap": 4
+   },
+   "shell": {
+    "size": "S",
+    "spend": "use"
+   },
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "Non-combat storage: taking an item out in a fight costs 4 AP; burden unchanged (ruling 2).",
+   "auto": [
+    "container"
+   ]
+  },
+  "wolf": {
+   "kind": "mount",
+   "after": "works",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Feeding and care: GM.",
+   "auto": [
+    "mount"
+   ]
+  },
+  "wolverine-elixir": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "1 AP",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  },
+  "wyvern": {
+   "kind": "mount",
+   "after": "works",
+   "activation": "",
+   "gm_run": false,
+   "gm": "Feeding and care: GM.",
+   "auto": [
+    "mount"
+   ]
+  },
+  "xl-healing-potion": {
+   "kind": "consumable",
+   "after": "works",
+   "uses": 1,
+   "activation": "0 AP, 6 Mana",
+   "gm_run": false,
+   "gm": "",
+   "auto": [
+    "card"
+   ]
+  }
+ }
+}
