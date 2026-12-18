@@ -1,0 +1,2562 @@
+{
+	"about": "The automatic starting mini (PRIVATE BUILD 2026-12-17, Claude Opus). Written by make_mini_auto.py; edit the tables there, or here by hand.",
+	"rules_version": "0.13.3",
+	"parts_rule": "slots ears, horns, tail, wings: one of the race's list (the look number picks); a part that does not fit the body is left off",
+	"races": {
+		"human": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"demon": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"horns": [
+				"horns/horn-demon-long",
+				"horns/horn-demon-short"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224",
+				"#b8a0a8",
+				"#8c6a78"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#a8262a",
+				"#d8a030",
+				"#6a2a7a"
+			]
+		},
+		"chimera": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"fae": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"youkai": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"bearfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"heavy_bear_m"
+			],
+			"ears": [
+				"ears/ear-redpanda"
+			],
+			"fur": [
+				"#5a3a24",
+				"#3a2a1e",
+				"#7a5a3a"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "female: no bear body or bear ears in the pack; standard body with the round red-panda ears (nearest)"
+		},
+		"bullfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"heavy_bull_m"
+			],
+			"ears": [
+				"ears/ear-horse"
+			],
+			"horns": [
+				"horns/horn-demon-short"
+			],
+			"fur": [
+				"#3a2a20",
+				"#6a4a30",
+				"#d8d0c0"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "female: no cow body; standard body, short horns and horse ears (nearest to cow ears)"
+		},
+		"cowfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"heavy_bull_m"
+			],
+			"ears": [
+				"ears/ear-horse"
+			],
+			"horns": [
+				"horns/horn-demon-short"
+			],
+			"fur": [
+				"#3a2a20",
+				"#e8e0d4",
+				"#6a4a30"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no cow ears or cow horns in the pack: horse ears and short horns (nearest); male uses the bull body"
+		},
+		"catfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-cat"
+			],
+			"tail": [
+				"tail/tail-cat"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"centaur": {
+			"f": [
+				"centaur_f"
+			],
+			"m": [
+				"centaur_m"
+			],
+			"body2": [
+				"#6a4a30",
+				"#3a2a20",
+				"#a87a4a",
+				"#d8d0c0"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"dogfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-wolf"
+			],
+			"tail": [
+				"tail/tail-wolf"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no dog ears or tail: the wolf ones (nearest)"
+		},
+		"harpy": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"wings": [
+				"wings/wings-feather-large"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "harpy wing-arms are not in the pack: feathered back wings (nearest)"
+		},
+		"horse-folk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-horse"
+			],
+			"tail": [
+				"tail/tail-horse"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"lamiafolk": {
+			"f": [
+				"lamia_f"
+			],
+			"m": [
+				"lamia_m"
+			],
+			"body2": [
+				"#4a6a3a",
+				"#6a5a2a",
+				"#3a4a5a",
+				"#7a3a2a"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"lizardfolk": {
+			"f": [
+				"lizard_m"
+			],
+			"m": [
+				"lizard_m"
+			],
+			"skin": [
+				"#4a6a3a",
+				"#5a7a4a",
+				"#6a6a3a",
+				"#3a5a4a"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "there is only a male lizard body; female lizardfolk use it too (nearest)"
+		},
+		"mothfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"horns": [
+				"horns/antenna-moth"
+			],
+			"wings": [
+				"wings/wings-moth"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#c02020"
+			]
+		},
+		"phoenix": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"wings": [
+				"wings/wings-feather-large"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#c0502a",
+				"#d87a2a",
+				"#7a2e22"
+			],
+			"iris": [
+				"#d8a030",
+				"#c0502a"
+			]
+		},
+		"pigfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"heavy_boar_m"
+			],
+			"fur": [
+				"#c89080",
+				"#8a6a5a",
+				"#5a4038"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no pig ears or pig body for women: plain standard body (nearest); male uses the boar body"
+		},
+		"rabbitfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-rabbit"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"ratfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-rat"
+			],
+			"tail": [
+				"tail/tail-rat"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"red-pandafolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-redpanda"
+			],
+			"tail": [
+				"tail/tail-redpanda"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#a8401e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"sheepfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"horns": [
+				"horns/horn-ram"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#e6d9b8",
+				"#d8d0c0",
+				"#4a3020"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"slimefolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"skin": [
+				"#6ab0a0",
+				"#7aa0d0",
+				"#a080c0",
+				"#90c070"
+			],
+			"hair": [
+				"#4a9080",
+				"#5a80b0",
+				"#8060a0"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no slime parts: a standard body in slime colours"
+		},
+		"spiderfolk": {
+			"f": [
+				"arachne_f"
+			],
+			"m": [
+				"arachne_m"
+			],
+			"body2": [
+				"#2a2420",
+				"#4a3020",
+				"#3a3a40"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#a8262a",
+				"#3a3a40"
+			]
+		},
+		"wolf-folk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-wolf"
+			],
+			"tail": [
+				"tail/tail-wolf"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"scorpionfolk": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"skin": [
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "homebrew: no scorpion tail or claws in the pack; a standard body (nearest)"
+		},
+		"anubis": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-jackal"
+			],
+			"skin": [
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"cait-sith": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-cat"
+			],
+			"tail": [
+				"tail/tail-cat"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#e6d9b8"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"cu-sith": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-wolf"
+			],
+			"tail": [
+				"tail/tail-wolf"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#3a5a3a",
+				"#2a2420"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no hound ears: the wolf ones (nearest)"
+		},
+		"dryad": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"skin": [
+				"#c8b890",
+				"#a8b080",
+				"#d9a27e"
+			],
+			"hair": [
+				"#4a7a3a",
+				"#6a8a3a",
+				"#8c5a2e"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"dullahan": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"skin": [
+				"#f4e6dc",
+				"#eadbd2",
+				"#dfd0c8"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "the separate head is not in the pack: an ordinary head"
+		},
+		"gnome": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"high-fae": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"pixie": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"wings": [
+				"wings/wings-insect"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"salamander": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"skin": [
+				"#c48a63",
+				"#a8714d",
+				"#d9a27e"
+			],
+			"hair": [
+				"#c0502a",
+				"#d87a2a",
+				"#7a2e22"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no salamander parts: fae ears and fire colours"
+		},
+		"selkie": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a6a7a",
+				"#9a9a9e"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no seal parts: fae ears and sea colours"
+		},
+		"sylph": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"wings": [
+				"wings/wings-feather-small"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#e6d9b8",
+				"#9ab0c0",
+				"#d8b36a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"unseelie": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"skin": [
+				"#5a4a5a",
+				"#4a3a4a",
+				"#6a5a6a"
+			],
+			"hair": [
+				"#e6e6ea",
+				"#2a2420"
+			],
+			"iris": [
+				"#7a3aa0",
+				"#3aa0a0"
+			]
+		},
+		"willo-wisp": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fae"
+			],
+			"wings": [
+				"wings/wings-insect"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#9ae0e0",
+				"#e6e6ea",
+				"#d8e070"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"ancient-marionette": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"skin": [
+				"#c8a878",
+				"#b8946a",
+				"#d8c0a0"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no jointed-doll parts: wood-coloured skin"
+		},
+		"jiangshi": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"skin": [
+				"#f4e6dc",
+				"#eadbd2",
+				"#dfd0c8"
+			],
+			"hair": [
+				"#2a2420"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no talisman or hat parts for it"
+		},
+		"kitsune": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-fox"
+			],
+			"tail": [
+				"tail/tail-fox",
+				"tail/tails-nine-fox"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#d87a2a",
+				"#e6d9b8",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"nekomata": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"ears": [
+				"ears/ear-cat"
+			],
+			"tail": [
+				"tail/tail-cat"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420",
+				"#e6e6ea"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"nio": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"heavy_m"
+			],
+			"skin": [
+				"#9a968e",
+				"#8a8780",
+				"#a8a49a"
+			],
+			"hair": [
+				"#6a6a6a",
+				"#4a4a4a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			],
+			"note": "no stone parts: stone-grey skin; the male temple guardian uses the heavy man body (bald: heavy bodies have no hair parts)"
+		},
+		"oni": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"horns": [
+				"horns/horn-oni",
+				"horns/horn-oni-single"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224",
+				"#b84a3a",
+				"#4a6ab0"
+			],
+			"hair": [
+				"#2a2420",
+				"#4a3020",
+				"#6e4a2c",
+				"#8c5a2e",
+				"#b07a3c",
+				"#d8b36a",
+				"#e6d9b8",
+				"#9a9a9e",
+				"#7a2e22",
+				"#c0502a"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"raijin": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"horns": [
+				"horns/horn-oni-single"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#e6d870",
+				"#9ab0e0"
+			],
+			"iris": [
+				"#e6d870"
+			]
+		},
+		"ryujin": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"horns": [
+				"horns/horn-dragon"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#3a6a8a",
+				"#2a2420",
+				"#e6e6ea"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"suryan": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#e6d9b8",
+				"#d8b36a",
+				"#f0e6c0"
+			],
+			"iris": [
+				"#d8a030"
+			],
+			"note": "no light parts: sunlit colours"
+		},
+		"tengu": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"wings": [
+				"wings/wings-feather-small"
+			],
+			"skin": [
+				"#f1d3bd",
+				"#e8bf9f",
+				"#d9a27e",
+				"#c48a63",
+				"#a8714d",
+				"#8a5a3c",
+				"#6b4430",
+				"#4f3224"
+			],
+			"hair": [
+				"#2a2420"
+			],
+			"iris": [
+				"#3b6ea5",
+				"#4a7a3a",
+				"#6b4a2a",
+				"#7a8a96",
+				"#3a3a40",
+				"#8a6a2a"
+			]
+		},
+		"yuki-onna": {
+			"f": [
+				"std_f"
+			],
+			"m": [
+				"std_m"
+			],
+			"skin": [
+				"#f4e6dc",
+				"#eadbd2",
+				"#dfd0c8"
+			],
+			"hair": [
+				"#e6e6ea",
+				"#c8d8e8"
+			],
+			"iris": [
+				"#7aa0c8"
+			],
+			"only": "f"
+		}
+	},
+	"looks": {
+		"plain": {
+			"outfit": [
+				"fighter",
+				"crafter",
+				"rogue"
+			],
+			"extra": [],
+			"sets": [
+				"Autumn Market",
+				"Forest Warden",
+				"Desert Wanderer"
+			]
+		},
+		"warrior": {
+			"outfit": [
+				"fighter",
+				"armour_light",
+				"martial"
+			],
+			"extra": [
+				[
+					"belt",
+					"belt/utility-belt"
+				]
+			],
+			"sets": [
+				"Ember Guard",
+				"Forest Warden",
+				"Winter Pass",
+				"Sea Raider"
+			]
+		},
+		"knight": {
+			"outfit": [
+				"armour_medium",
+				"armour_light",
+				"fighter"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cloak-hooded-split"
+				]
+			],
+			"sets": [
+				"Royal Court",
+				"Winter Pass",
+				"Ember Guard"
+			]
+		},
+		"brute": {
+			"outfit": [
+				"martial",
+				"fighter",
+				"armour_light"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cape-fur"
+				]
+			],
+			"sets": [
+				"Ember Guard",
+				"Bone Collector",
+				"Winter Pass"
+			]
+		},
+		"rider": {
+			"outfit": [
+				"armour_light",
+				"fighter",
+				"armour_medium"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cloak-hooded-short"
+				]
+			],
+			"sets": [
+				"Royal Court",
+				"Stormcaller",
+				"Ember Guard"
+			]
+		},
+		"rogue": {
+			"outfit": [
+				"rogue",
+				"fighter",
+				"martial"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cloak-hooded-up"
+				],
+				[
+					"belt",
+					"belt/utility-belt"
+				]
+			],
+			"sets": [
+				"Night Stalker",
+				"Sea Raider",
+				"Bog Witch"
+			]
+		},
+		"ranger": {
+			"outfit": [
+				"rogue",
+				"fighter",
+				"armour_light"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cloak-hooded-short"
+				],
+				[
+					"backgear",
+					"backgear/quiver"
+				]
+			],
+			"sets": [
+				"Forest Warden",
+				"Autumn Market",
+				"Desert Wanderer"
+			]
+		},
+		"gunner": {
+			"outfit": [
+				"fighter",
+				"crafter",
+				"rogue"
+			],
+			"extra": [
+				[
+					"headgear",
+					"headgear/goggles"
+				],
+				[
+					"belt",
+					"belt/utility-belt"
+				]
+			],
+			"sets": [
+				"Desert Wanderer",
+				"Sea Raider",
+				"Autumn Market"
+			]
+		},
+		"mage": {
+			"outfit": [
+				"acolyte",
+				"eastern",
+				"bard"
+			],
+			"extra": [
+				[
+					"headgear",
+					"headgear/wizard-hat"
+				],
+				[
+					"backgear",
+					"backgear/scroll-case"
+				]
+			],
+			"sets": [
+				"Stormcaller",
+				"Royal Court",
+				"Temple Acolyte"
+			]
+		},
+		"dark": {
+			"outfit": [
+				"acolyte",
+				"rogue",
+				"eastern"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cloak-hooded-up"
+				]
+			],
+			"sets": [
+				"Bone Collector",
+				"Night Stalker",
+				"Bog Witch"
+			]
+		},
+		"healer": {
+			"outfit": [
+				"acolyte",
+				"eastern",
+				"crafter"
+			],
+			"extra": [
+				[
+					"headgear",
+					"headgear/circlet"
+				],
+				[
+					"backgear",
+					"backgear/satchel"
+				]
+			],
+			"sets": [
+				"Temple Acolyte",
+				"Winter Pass",
+				"Royal Court"
+			]
+		},
+		"nature": {
+			"outfit": [
+				"eastern",
+				"acolyte",
+				"crafter"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cape-fur"
+				],
+				[
+					"backgear",
+					"backgear/satchel"
+				]
+			],
+			"sets": [
+				"Forest Warden",
+				"Bog Witch",
+				"Autumn Market"
+			]
+		},
+		"martial": {
+			"outfit": [
+				"martial",
+				"eastern",
+				"fighter"
+			],
+			"extra": [
+				[
+					"headgear",
+					"headgear/headband"
+				]
+			],
+			"sets": [
+				"Ember Guard",
+				"Temple Acolyte",
+				"Desert Wanderer"
+			]
+		},
+		"blade": {
+			"outfit": [
+				"eastern",
+				"martial",
+				"rogue"
+			],
+			"extra": [
+				[
+					"headgear",
+					"headgear/headband"
+				]
+			],
+			"sets": [
+				"Night Stalker",
+				"Royal Court",
+				"Ember Guard"
+			]
+		},
+		"performer": {
+			"outfit": [
+				"bard",
+				"idol",
+				"rogue"
+			],
+			"extra": [
+				[
+					"headgear",
+					"headgear/travel-hat"
+				]
+			],
+			"sets": [
+				"Royal Court",
+				"Autumn Market",
+				"Sea Raider"
+			]
+		},
+		"servant": {
+			"outfit": [
+				"butler",
+				"maid",
+				"bard"
+			],
+			"extra": [],
+			"sets": [
+				"Night Stalker",
+				"Royal Court",
+				"Winter Pass"
+			]
+		},
+		"artisan": {
+			"outfit": [
+				"crafter",
+				"fighter",
+				"rogue"
+			],
+			"extra": [
+				[
+					"headgear",
+					"headgear/goggles"
+				],
+				[
+					"belt",
+					"belt/utility-belt"
+				]
+			],
+			"sets": [
+				"Autumn Market",
+				"Desert Wanderer",
+				"Ember Guard"
+			]
+		},
+		"gatherer": {
+			"outfit": [
+				"crafter",
+				"rogue",
+				"fighter"
+			],
+			"extra": [
+				[
+					"headgear",
+					"headgear/travel-hat"
+				],
+				[
+					"backgear",
+					"backgear/backpack"
+				]
+			],
+			"sets": [
+				"Forest Warden",
+				"Autumn Market",
+				"Desert Wanderer"
+			]
+		},
+		"traveller": {
+			"outfit": [
+				"fighter",
+				"rogue",
+				"crafter"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cloak-hooded-short"
+				],
+				[
+					"backgear",
+					"backgear/backpack"
+				]
+			],
+			"sets": [
+				"Forest Warden",
+				"Desert Wanderer",
+				"Autumn Market"
+			]
+		},
+		"noble": {
+			"outfit": [
+				"bard",
+				"butler",
+				"idol"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cloak-hooded-split"
+				]
+			],
+			"sets": [
+				"Royal Court",
+				"Night Stalker",
+				"Winter Pass"
+			]
+		},
+		"vampire": {
+			"outfit": [
+				"butler",
+				"maid",
+				"rogue"
+			],
+			"extra": [
+				[
+					"cloak",
+					"cloak/cloak-hooded-split"
+				]
+			],
+			"sets": [
+				"Night Stalker",
+				"Bone Collector",
+				"Royal Court"
+			]
+		},
+		"engineer": {
+			"outfit": [
+				"crafter",
+				"fighter",
+				"rogue"
+			],
+			"extra": [
+				[
+					"headgear",
+					"headgear/goggles"
+				],
+				[
+					"backgear",
+					"backgear/mech-wings-pack"
+				]
+			],
+			"sets": [
+				"Desert Wanderer",
+				"Sea Raider",
+				"Autumn Market"
+			]
+		}
+	},
+	"classes": {
+		"abjurer": "mage",
+		"acolyte": "healer",
+		"adventurer": "traveller",
+		"aerial-mage": "mage",
+		"aeromancer": "mage",
+		"aeromaster": "mage",
+		"aetherie": "mage",
+		"aetherologist": "engineer",
+		"agrarian": "nature",
+		"alchemeister": "artisan",
+		"alchemist": "artisan",
+		"alkahest": "artisan",
+		"amanita": "nature",
+		"angelblooded": "healer",
+		"animal-summoner": "nature",
+		"anti-mage": "mage",
+		"arcanist": "mage",
+		"archer": "ranger",
+		"archsage": "mage",
+		"armiger": "knight",
+		"armorsmith": "artisan",
+		"artificer": "engineer",
+		"assassin": "rogue",
+		"aurora-blade-style": "blade",
+		"bajiquan-style": "martial",
+		"bard": "performer",
+		"battle-mage": "mage",
+		"battlemaster": "warrior",
+		"berserker": "brute",
+		"biochemist": "artisan",
+		"black-oath-style": "dark",
+		"blacksmith": "artisan",
+		"bloodbinder": "dark",
+		"bodyguard": "knight",
+		"botanist": "nature",
+		"brawler": "martial",
+		"cannoneer": "engineer",
+		"carpenter": "artisan",
+		"cavalier": "rider",
+		"chronofighter": "warrior",
+		"chronomancer": "noble",
+		"colossus": "brute",
+		"cryomancer": "mage",
+		"culinarian": "artisan",
+		"cultivator": "nature",
+		"curse-knight": "dark",
+		"cutthroat": "rogue",
+		"daionmyoji": "blade",
+		"dark-priest": "dark",
+		"deadeye": "gunner",
+		"death-knight": "dark",
+		"dragoon": "rider",
+		"duelist": "blade",
+		"earthcleaving-style": "martial",
+		"electromancer": "mage",
+		"electromaster": "mage",
+		"elementalist": "mage",
+		"enforcer": "knight",
+		"eremancer": "dark",
+		"evil-eye": "dark",
+		"exalted-blade": "knight",
+		"exalted-shield": "knight",
+		"excavator": "gatherer",
+		"executor": "knight",
+		"fae-knight": "knight",
+		"fae-knight--willow-style": "knight",
+		"faerie-light-eyes": "mage",
+		"farmer": "nature",
+		"fateweaver": "healer",
+		"fencer": "blade",
+		"fighter": "warrior",
+		"five-harmonies-style": "martial",
+		"flame-sentinel": "knight",
+		"flash-star-blade-style-": "blade",
+		"flowing-wind-style": "martial",
+		"forager": "nature",
+		"forgemaster": "artisan",
+		"fusilier": "gunner",
+		"geomancer": "mage",
+		"geomaster": "mage",
+		"grandmaster": "martial",
+		"granite-warden": "knight",
+		"gravitect": "engineer",
+		"graviturge": "mage",
+		"great-berserker": "brute",
+		"great-knight": "knight",
+		"guardian": "knight",
+		"gun-paladin": "gunner",
+		"gunfu": "gunner",
+		"gunslinger": "gunner",
+		"harrier": "ranger",
+		"high-priest": "healer",
+		"highlander": "rider",
+		"hoarfrost": "mage",
+		"hussar": "rider",
+		"hydromancer": "mage",
+		"iai-style": "blade",
+		"idol": "performer",
+		"jewel-idol": "performer",
+		"jonin": "rogue",
+		"knight-paramount": "knight",
+		"lancer": "rider",
+		"mage": "mage",
+		"mage-knight": "knight",
+		"magitechnician-": "engineer",
+		"maid": "servant",
+		"manifestor": "mage",
+		"marksman": "gunner",
+		"martial-artist": "martial",
+		"master-armorer": "artisan",
+		"medic": "healer",
+		"merchant": "noble",
+		"mime": "performer",
+		"miner": "gatherer",
+		"mist-veil-elegy": "dark",
+		"mogul": "noble",
+		"monk": "martial",
+		"mycomancer": "nature",
+		"mystic-eyes-of-destruction": "dark",
+		"mystic-eyes-of-domination": "dark",
+		"mystic-eyes-of-petrification": "dark",
+		"naturalist": "nature",
+		"necromancer": "dark",
+		"necromaster": "dark",
+		"ninja": "rogue",
+		"nomad": "ranger",
+		"onmyoji-": "blade",
+		"oracle": "healer",
+		"peltast": "ranger",
+		"phantom-thief": "rogue",
+		"phosphomancer": "mage",
+		"pierrot": "performer",
+		"priest": "healer",
+		"protector": "knight",
+		"pyromancer": "mage",
+		"pyromaster": "mage",
+		"ranger": "ranger",
+		"reaver": "dark",
+		"rogue": "rogue",
+		"saboteur": "rogue",
+		"sage": "mage",
+		"sanctioner": "healer",
+		"scout": "ranger",
+		"searing-lotus-style": "martial",
+		"seven-sorrows-sword-style": "blade",
+		"shadow-thief": "rogue",
+		"shadowbringer": "dark",
+		"shield-paladin": "knight",
+		"shield-saint": "knight",
+		"shieldwarden": "knight",
+		"shinigami-eyes": "dark",
+		"sky-knight": "rider",
+		"sky-talon-style": "martial",
+		"sniper": "gunner",
+		"sorcerer": "mage",
+		"spearmaster": "warrior",
+		"spell-blademaster": "blade",
+		"spellblade": "blade",
+		"starcaller": "mage",
+		"still-stone-style": "martial",
+		"still-stone-testament": "martial",
+		"strategist": "noble",
+		"summoner": "mage",
+		"swashbuckler": "rogue",
+		"sword-paladin": "knight",
+		"sword-saint": "blade",
+		"tactician": "noble",
+		"tavern-brawler": "martial",
+		"temporal-trickster": "rogue",
+		"thief": "rogue",
+		"timberwright": "artisan",
+		"time-thief": "rogue",
+		"transcendent-lightning-style": "martial",
+		"transmuter": "artisan",
+		"trapper": "ranger",
+		"trickster": "rogue",
+		"true-shinigami-eyes": "dark",
+		"vampire": "vampire",
+		"vampire-lord": "vampire",
+		"veilguard": "healer",
+		"venomancer": "dark",
+		"venomblade": "dark",
+		"warding-mage": "mage",
+		"wave-palm-style": "martial",
+		"wildheart": "nature",
+		"windbringer": "mage",
+		"zen-warrior": "martial",
+		"zephyr-warder": "mage"
+	},
+	"role_looks": {
+		"Striker": "warrior",
+		"Defender": "knight",
+		"Healer": "healer",
+		"Support": "noble",
+		"Controller": "mage",
+		"Utility": "traveller",
+		"Specialist": "mage",
+		"Artisan": "artisan",
+		"Gatherer": "gatherer"
+	},
+	"default_look": "plain",
+	"fallback_outfits": [
+		"fighter",
+		"rogue",
+		"crafter",
+		"acolyte",
+		"martial",
+		"eastern",
+		"bard",
+		"butler",
+		"idol",
+		"maid",
+		"armour_light",
+		"armour_medium",
+		"armour_plate"
+	],
+	"hair": {
+		"f": [
+			"hair/hair-ponytail",
+			"hair/hair-bob"
+		],
+		"m": [
+			"head/hair-short",
+			"hair/hair-short-m",
+			"hair/hair-medium-m",
+			"hair/hair-long-m",
+			"head/hair-tied"
+		]
+	},
+	"avoid": [
+		"heavy_bear_m armour_medium",
+		"heavy_bear_m butler",
+		"heavy_bear_m crafter",
+		"heavy_bear_m eastern",
+		"heavy_bear_m fighter",
+		"heavy_bear_m martial",
+		"heavy_boar_m martial",
+		"heavy_bull_m armour_light",
+		"heavy_bull_m armour_medium",
+		"heavy_bull_m bard",
+		"heavy_bull_m eastern",
+		"heavy_bull_m fighter",
+		"heavy_bull_m martial",
+		"heavy_f acolyte",
+		"heavy_f armour_light",
+		"heavy_f eastern",
+		"heavy_f rogue",
+		"heavy_m acolyte",
+		"heavy_m eastern"
+	],
+	"hat_bad_hair": [],
+	"hats_allowed": [
+		"headgear/circlet",
+		"headgear/goggles",
+		"headgear/headband",
+		"headgear/travel-hat",
+		"headgear/wizard-hat"
+	],
+	"avoid_from": [
+		"boar-gunheight-pictures/verdicts.csv",
+		"fable-fix-round-pictures/verdicts.csv",
+		"fable-fix-round2-pictures/verdicts.csv",
+		"guard-clothing-pictures/verdicts.csv",
+		"verdicts.csv"
+	]
+}
