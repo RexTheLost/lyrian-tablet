@@ -132,15 +132,25 @@ func _ready() -> void:
 	rep_b.tooltip_text = "Send a bug report or a suggestion"
 	rep_b.expand_icon = true
 	rep_b.add_theme_constant_override("icon_max_width", 22)
-	rep_b.custom_minimum_size = Vector2(240, 44)
+	rep_b.custom_minimum_size = Vector2(160, 44)
 	rep_b.pressed.connect(func(): ReportBox.open(self, "main menu"))
+	var book_b := Button.new()
+	book_b.name = "Rulebook"
+	book_b.text = "Rulebook"
+	book_b.icon = UiTheme.icon("book-cover")
+	book_b.tooltip_text = "Read and search the rulebook, setting guide and keywords"
+	book_b.expand_icon = true
+	book_b.add_theme_constant_override("icon_max_width", 22)
+	book_b.custom_minimum_size = Vector2(160, 44)
+	book_b.pressed.connect(func(): RulebookView.open(self))
+	small.add_child(book_b)
 	small.add_child(rep_b)
 	var quit := Button.new()
 	quit.text = "Quit"
 	quit.icon = UiTheme.icon("exit-door")
 	quit.expand_icon = true
 	quit.add_theme_constant_override("icon_max_width", 22)
-	quit.custom_minimum_size = Vector2(240, 44)
+	quit.custom_minimum_size = Vector2(160, 44)
 	quit.pressed.connect(func(): get_tree().quit())
 	small.add_child(quit)
 	update_box = VBoxContainer.new()

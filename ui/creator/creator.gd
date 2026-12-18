@@ -126,6 +126,13 @@ func _build_shell() -> void:
 	load_btn.add_theme_constant_override("icon_max_width", 20)
 	load_btn.pressed.connect(_open_load_dialog)
 	side.add_child(load_btn)
+	var book_btn := Button.new()
+	book_btn.text = "Rulebook"
+	book_btn.icon = UiTheme.icon("book-cover")
+	book_btn.expand_icon = true
+	book_btn.add_theme_constant_override("icon_max_width", 20)
+	book_btn.pressed.connect(func(): RulebookView.open(self))
+	side.add_child(book_btn)
 	var new_btn := Button.new()
 	new_btn.text = "Start over"
 	new_btn.icon = UiTheme.icon("cycle")
@@ -1439,6 +1446,9 @@ func _item_card(it: Dictionary, need: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	c.add_child(row)
+	var pic := ItemArt.thumb(str(it.itemId), 64, str(it.name))
+	if pic:
+		row.add_child(pic)
 	var info := _rich("[b]%s[/b]  [color=#%s]%s%s  ·  %s  ·  burden %s[/color]%s" % [it.name, C_DIM.to_html(false), it.type, (" / " + it.subType) if str(it.subType) != "" else "", str(it.cost) if str(it.cost) != "" else "no price", it.get("burden", "?") if str(it.get("burden", "")) != "" else "-",
 		("
 [color=#%s]Needs %s proficiency[/color]" % [C_WARN.to_html(false), need]) if need != "" else ""], 15)
@@ -1562,8 +1572,21 @@ func _step_review() -> void:
 	s.add_child(_rich("[b]Classes:[/b] " + (", ".join(cls) if not cls.is_empty() else "none")))
 	var bts := b.breakthroughs.map(func(id): return b.breakthrough(id).get("name", id))
 	s.add_child(_rich("[b]Breakthroughs:[/b] " + (", ".join(bts) if not bts.is_empty() else "none")))
-	var its := b.items.keys().map(func(id): return "%d× %s" % [b.items[id], b.item(id).get("name", id)])
-	s.add_child(_rich("[b]Items:[/b] " + (", ".join(its) if not its.is_empty() else "none")))
+	if b.items.is_empty():
+		s.add_child(_rich("[b]Items:[/b] none"))
+	else:
+		s.add_child(_rich("[b]Items:[/b]"))
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 14)
+		s.add_child(flow)
+		for id in b.items:
+			var chip := HBoxContainer.new()
+			var nm := str(b.item(id).get("name", id))
+			var pic := ItemArt.thumb(str(id), 40, nm)
+			if pic:
+				chip.add_child(pic)
+			chip.add_child(_label("%d× %s" % [b.items[id], nm], 15))
+			flow.add_child(chip)
 	s.add_child(_rich("[b]Proficiencies:[/b] " + (", ".join(ch.proficiencies) if not ch.proficiencies.is_empty() else "none")))
 	s.add_child(_rich("[b]Languages:[/b] %s     [b]Size:[/b] %s     [b]Burden limit:[/b] %d" % [
 		", ".join(ch.languages) if not ch.languages.is_empty() else "—", ch.size, ch.burden_limit]))
