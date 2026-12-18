@@ -233,7 +233,7 @@ func test_attacks() -> void:
 func test_rules_data() -> void:
 	var rd := RulesData.open()
 	eq(rd.version, "0.13.3", "latest imported version")
-	eq(rd.get_list("classes").size(), 188, "188 classes")
+	eq(rd.get_list("classes").filter(func(x): return not x.get("homebrew", false)).size(), 188, "188 classes (plus homebrew)")
 	eq(rd.get_list("abilities").filter(func(a): return not a.get("homebrew", false)).size(), 973, "973 imported abilities")
 	var abj := rd.find("classes", "classId", "abjurer")
 	check(not abj.is_empty(), "find Abjurer")
@@ -1382,7 +1382,7 @@ func test_ability_cards() -> void:
 	var missing := []
 	for k in Abilities.effects_table():
 		var kk := str(k).trim_prefix("m:")
-		if not k.begins_with("_") and rd.find("abilities", "trueAbilityId", kk).is_empty() and rd.find("monster_actions", "monsterActiveActionsId", kk).is_empty():
+		if not k.begins_with("_") and rd.find("abilities", "trueAbilityId", kk).is_empty() and rd.find("key_abilities", "trueAbilityId", kk).is_empty() and rd.find("monster_actions", "monsterActiveActionsId", kk).is_empty():
 			missing.append(k)
 	eq(missing, [], "ability_effects.json ids all exist in the rules (class abilities and monster actions)")
 	# monsters get their actions as cards

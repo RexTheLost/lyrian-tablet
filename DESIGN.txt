@@ -589,6 +589,10 @@ AI GM
   the round state; the public view only carries the declarations and checks to roll; settings.ai
   and the room key never leave the host. Enemy options: attacks the rules allow now, else "move
   toward X and attack if it reaches", or hold back; an answer that doesn't fit takes the first.
+  Turns (2026-12-13): a knocked-down (prone) monster stands up first for 1 AP, unless no foe is
+  left or its best move is a Prone-keyword ability; then it picks again after every action until
+  its AP runs out, it holds back, nothing happens, or 8 actions (co-GM: one proposal per action).
+  tests/verify_ai_turns.gd checks both.
   tests/capture_ai_gm.gd (scripted model) + one real round on the local Ollama: gemma4:e2b
   answered in ~55 s cold with a sensible narration and a Negotiation check.
   Not yet: enemy abilities (only basic attacks + moves), voice.

@@ -1,0 +1,19 @@
+{
+ "topsy-turvy": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy",
+   "pierce_if_prone": true
+  },
+  "on_damage": [
+   {
+    "save_or": [
+     {
+      "prone": true
+     }
+    ],
+    "unless_target": "prone"
+   }
+  ]
+ }
+}

@@ -19,6 +19,9 @@ var _enemy_turn := ""                # "<round>:<token id>" being decided
 var _conclusion_at := 0
 var _flavouring := false
 var paused := false                   # the Pause button on the turn strip: AI turns wait
+var _acts := 0                        # actions taken in the current monster turn ...
+var _acts_turn := ""                  # ... and which turn ("<round>:<token id>")
+const MAX_ACTS := 8                   # a monster turn ends after this many actions whatever AP is left
 
 ## How long AI-run turns pause so people can follow them (turn strip "AI speed"; settings.json
 ## "ai_pace"): before acting, between a move and its attack, after the action.
@@ -503,9 +506,39 @@ func _ability_options(t: Dictionary, foes: Array) -> Array:
 	return out
 
 
+## A knocked-down (prone) monster gets up first, for 1 AP, then picks its move as usual.
+## Prone it can't walk and every attack costs +1 AP and +1 RP, so it would mostly hold back.
+## It stays down when there's no foe left to fight, or when its best move is an ability with
+## the Prone keyword (those work from the ground with no penalty).
+func stand_up_if_prone(t: Dictionary) -> void:
+	var c: Combat = tb.cmb()
+	if not Combat.flag(t, "prone") or Combat.flag(t, "downed") or int(t.get("ap", 0)) < 1:
+		return
+	if not tb.state.tokens.any(func(x): return Combat.hostile(t, x) and c.alive(x) and not bool(x.get("downed", false))):
+		return
+	var opts := enemy_options(t)
+	var best: Dictionary = opts[ScriptedGm.enemy_pick(opts, tb, t)]
+	if best.has("ability"):
+		for cd in tb.abl().list_for(t):
+			if str(cd.id) == str(best.ability) and tb.abl().has_kw(cd, "Prone"):
+				return
+	var r: Dictionary = c.do_action(t, "stand")
+	for l in r.get("lines", []):
+		tb._log(l)
+	tb._after_combat_change()
+
+
 func enemy_turn(t: Dictionary) -> void:
 	thinking = true
 	_apply_cfg()
+	stand_up_if_prone(t)
+	await enemy_step(t)
+
+
+## One decision of a monster's turn. do_enemy comes back here after each action until its AP
+## runs out, it holds back, or nothing more happens; then the turn ends.
+func enemy_step(t: Dictionary) -> void:
+	thinking = true
 	if bool(cfg().get("heroes", false)):
 		tb._focus_token(int(t.id))      # watch mode: the camera and side panel follow whoever acts
 	var opts := enemy_options(t)
@@ -566,6 +599,7 @@ func _flavour(t: Dictionary, label: String) -> void:
 func do_enemy(t: Dictionary, opt: Dictionary) -> void:
 	if not tb.in_combat() or int(tb.cmb().current_id()) != int(t.id):
 		return
+	var before := _act_snap(t)
 	if opt.has("ability"):
 		var cd := {}
 		for x in tb.abl().list_for(t):
@@ -574,9 +608,7 @@ func do_enemy(t: Dictionary, opt: Dictionary) -> void:
 		var targets: Array = (opt.get("targets", []) as Array).map(func(i): return tb.state.token(int(i))).filter(func(o): return not o.is_empty())
 		if not cd.is_empty() and tb.abl().check(t, cd, {"x": int(opt.get("x", 0))}).ok:
 			await tb._execute_ability(t, cd, targets, int(opt.get("x", 0)))
-		await pace(1.4)
-		if tb.in_combat() and int(tb.cmb().current_id()) == int(t.id):
-			tb._end_turn()
+		await _after_enemy_act(t, opt, before)
 		return
 	var target: Dictionary = tb.state.token(int(opt.get("target", -1)))
 	if bool(opt.get("move", false)) and not target.is_empty():
@@ -598,9 +630,32 @@ func do_enemy(t: Dictionary, opt: Dictionary) -> void:
 					await pace(0.8)
 	if str(opt.get("kind", "")) != "" and not target.is_empty() and tb.in_combat() and bool(tb.cmb().attack_check(t, target, str(opt.kind), tb._weapon_of(t)).ok):
 		await tb.attack(t, target, str(opt.kind))
+	await _after_enemy_act(t, opt, before)
+
+
+## After one monster action: with AP left it decides again (up to MAX_ACTS actions a turn);
+## it ends the turn when it held back, nothing happened, or it's out of AP.
+func _after_enemy_act(t: Dictionary, opt: Dictionary, before: String) -> void:
 	await pace(1.4)
-	if tb.in_combat() and int(tb.cmb().current_id()) == int(t.id):
-		tb._end_turn()
+	if not tb.in_combat() or int(tb.cmb().current_id()) != int(t.id):
+		return
+	var turn := "%d:%d" % [int(tb.state.combat.get("round", 0)), int(t.id)]
+	if turn != _acts_turn:
+		_acts_turn = turn
+		_acts = 0
+	_acts += 1
+	var acted := str(opt.get("kind", "")) + str(opt.get("ability", "")) != ""
+	if acted and _acts < MAX_ACTS and int(t.get("ap", 0)) > 0 and _act_snap(t) != before and tb.cmb().alive(t) \
+			and not bool(t.get("downed", false)) and camp() != null:
+		await enemy_step(t)
+		return
+	tb._end_turn()
+
+
+## What one action can change on the actor (AP, mana, RP, square, abilities used) and the roll log.
+func _act_snap(t: Dictionary) -> String:
+	return JSON.stringify([t.get("ap", 0), t.get("mana", 0), t.get("rp", 0), t.get("cell", []), t.get("used", {}),
+		tb.state.roll_log.size()])
 
 
 ## "AI plays the heroes": rolls the next check the GM asked a hero for. True while one is rolling.

@@ -1,0 +1,15 @@
+[
+ {
+  "id": "hb-harlequin-s-motley",
+  "indexId": "hb-harlequin-s-motley",
+  "abilityId": "harlequin-s-motley",
+  "trueAbilityId": "harlequin-s-motley",
+  "name": "Harlequin's Motley",
+  "benefit1": "You gain proficiency in small weapons, bludgeoning weapons, light swords, dueling weapons and light armor.",
+  "benefit2": "[Homebrew] After you successfully Dodge an attack, your next attack before the end of your next turn gains Trick Attack.",
+  "benefit3": "[Homebrew] Mastery: all Harlequin attack abilities gain Sidestep.",
+  "benefit4": "",
+  "associatedAbility": "",
+  "homebrew": true
+ }
+]

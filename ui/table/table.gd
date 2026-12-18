@@ -3311,6 +3311,9 @@ func live_log(bb: String) -> void:
 
 
 func _log(bb: String) -> void:
+	if sim_fast:
+		state.add_log(bb, [], false)
+		return
 	# names of creatures the players can't see become "someone unseen" in their copy of the log;
 	# a hidden creature's own initiative roll and turn start are left out of it
 	var hid := _hidden_names()
@@ -3790,6 +3793,7 @@ var target_mode := ""          # attack kind or "push" while choosing a target
 var move_mode := "move"        # move | crawl | stride
 var weapon_choice := {}        # token id -> weapon index
 var auto_enemies := true       # enemies pick reactions / opportunity attacks themselves
+var sim_fast := false          # balance runner (tests/balance_runner.gd): skip UI refreshes; rules unchanged
 var auto_party := false        # tests: party reactions picked automatically too
 var modal: Control = null
 var combat_box: VBoxContainer
@@ -3977,6 +3981,8 @@ func _after_combat_change() -> void:
 		for t in state.tokens:
 			for l in cmb().check_burden(t):      # items traded / used, starvation, Weight of the World
 				_log(l)
+	if sim_fast:
+		return
 	_draw_light()
 	for t in state.tokens:
 		_update_token_label(t)
@@ -4788,7 +4794,7 @@ func _pick_trick(opts: Array, title: String, body: String) -> Dictionary:
 		var mine: Array = by_user[k]
 		var u: Dictionary = mine[0].user
 		if _auto_for(u):
-			if str(u.get("side", "")) == "party":
+			if not auto_spends(u):
 				continue
 			return mine[0]
 		var buttons := [{"id": "-1", "label": "No"}]
@@ -5024,12 +5030,19 @@ func _auto_for(t: Dictionary) -> bool:
 	return auto_party or (auto_enemies and t.side != "party")
 
 
+## An automatic token that spends its own mana / RP on optional extras (tricks, reaction
+## abilities): enemies do; automatic party members keep theirs for the player - except in the
+## balance runner (sim_fast), where both duellists play to win.
+func auto_spends(t: Dictionary) -> bool:
+	return str(t.get("side", "")) != "party" or sim_fast
+
+
 ## The defender's choice after seeing the accuracy and damage rolls.
 func _choose_reaction(att: Dictionary, def: Dictionary, roll: Dictionary, cover: String) -> Dictionary:
 	var c := cmb()
 	if bool(def.get("downed", false)) or def.has("grappled_by"):
 		return {"reaction": "none", "extra": {}}   # (an attack on a grappled target hits the grappler: no defence)
-	var extra := await _reaction_abilities(att, def)
+	var extra := await _reaction_abilities(att, def, roll, cover)
 	if extra.get("auto_miss", false):
 		return {"reaction": "none", "extra": extra}
 	if str(extra.get("free_reaction", "")) != "":
@@ -5449,7 +5462,11 @@ func _use_ability(id: int, ab: Dictionary) -> void:
 		"self", "none":
 			await _execute_ability(t, ab, [t], x)
 		"enemies_in_range", "allies_in_range":
-			await _execute_ability(t, ab, a.area_targets(t, ab, _weapon_of(t)), x)
+			var tg: Array = a.area_targets(t, ab, _weapon_of(t))
+			var mt := int(a.spec(ab).get("max_targets", 0))
+			if mt > 0 and tg.size() > mt:
+				tg = tg.slice(0, mt)      # "up to N enemies" (homebrew Final Curtain): the nearest first
+			await _execute_ability(t, ab, tg, x)
 		"multi":
 			pending_ab = ab
 			pending_x = x
@@ -5791,6 +5808,8 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 					roll.lengthened = true
 				if vars.get("true_dmg", false):
 					roll.full_pierce = true       # Ultimate Spell: true damage
+				if bool(a.spec(ab).get("attack", {}).get("pierce_if_prone", false)) and c.flag(tgt, "prone"):
+					roll.full_pierce = true       # Full Pierce against a prone target (homebrew Topsy-Turvy variant)
 				if str(ab.id) == "iai-strike" and i == 0:
 					c.remove_condition(user, "sheathed")
 					if c.has_cond(user, "iai_pierce"):
@@ -5835,6 +5854,10 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 				if res.hit and int(res.damage) > 0 and sp.has("on_damage"):
 					var v2 := vars.duplicate()
 					v2.damage = int(res.damage)
+					if (sp.on_damage as Array).any(func(e): return e.get("resist", false)) and c.alive(tgt) and await _ask_push_resist(tgt):
+						tgt.rp = int(tgt.rp) - 1      # holds its ground (1 RP), e.g. homebrew Slapstick's kick-off
+						_log("   %s spends 1 RP to hold its ground." % tgt.name)
+						v2.push_resisted = true
 					for l in a.apply_effects(user, tgt, sp.on_damage, v2):
 						_log(l)
 				if res.hit and int(res.damage) > 0 and sp.has("on_damage_self"):
@@ -5986,7 +6009,7 @@ func _counterspell(user: Dictionary, ab: Dictionary, x: int) -> bool:
 				continue
 			var use := false
 			if _auto_for(u):
-				use = str(u.get("side", "")) != "party"
+				use = auto_spends(u)
 			else:
 				use = await _ask_for(u, "Counterspell", "[b]%s[/b] casts [b]%s[/b]. Counter it for %d RP%s?" % [user.name, ab.name, rp, (" and %d mana" % mana) if mana > 0 else ""],
 					[{"id": "yes", "label": "Counterspell"}, {"id": "no", "label": "Let it happen"}]) == "yes"
@@ -6021,7 +6044,7 @@ func _duplicate_offer(caster: Dictionary, ab: Dictionary, targets: Array, x: int
 				continue
 			if c.rp_now(u) < rp or int(u.get("mana", 0)) < mana + int(cd.mana):
 				continue
-			var use := str(u.get("side", "")) != "party"
+			var use := auto_spends(u)
 			if not _auto_for(u):
 				use = await _ask_for(u, "Duplicate", "[b]%s[/b] cast [b]%s[/b]. Copy it (%d RP, %d mana)?" % [caster.name, ab.name, rp, mana + int(cd.mana)],
 					[{"id": "yes", "label": "Duplicate"}, {"id": "no", "label": "No"}]) == "yes"
@@ -7729,7 +7752,7 @@ static func _short_text(s: String, n: int) -> String:
 
 ## Reaction abilities (Arcane Barrier, Angel's Embrace, Cloak of Bats, Transmute Wall) offered
 ## before the basic reaction. Returns the extra numbers for Combat.resolve.
-func _reaction_abilities(att: Dictionary, def: Dictionary) -> Dictionary:
+func _reaction_abilities(att: Dictionary, def: Dictionary, roll := {}, cover := "none") -> Dictionary:
 	var extra := {}
 	var c := cmb()
 	if not c.active():
@@ -7739,7 +7762,7 @@ func _reaction_abilities(att: Dictionary, def: Dictionary) -> Dictionary:
 	if ropts.is_empty():
 		return extra
 	var pick := -1
-	if _auto_for(def) and str(def.get("side", "")) == "party":
+	if _auto_for(def) and not auto_spends(def):
 		return extra   # an automatic party member keeps its mana (the player chooses these)
 	if _auto_for(def):
 		# automatic enemies: the best one it can pay for (the attack misses > a barrier > a shield),
@@ -7749,6 +7772,9 @@ func _reaction_abilities(att: Dictionary, def: Dictionary) -> Dictionary:
 		for i in ropts.size():
 			if ropts[i].ab.x_mana or (ropts[i].kind == "shield" and int(abl().eval_expr(str(ropts[i].value), ropts[i].user).value) <= 0):
 				continue
+			if ropts[i].kind == "dodge_bonus" and not roll.is_empty() and c.preview(att, def, roll, "dodge", cover,
+					{"dodge_bonus": int(abl().eval_expr(str(ropts[i].value), ropts[i].user).value)}).hit:
+				continue      # a Dodge ability that can't make this attack miss isn't worth its cost
 			if best < 0 or int(rank.get(ropts[i].kind, 0)) > int(rank.get(ropts[best].kind, 0)):
 				best = i
 		if best < 0:
@@ -7814,6 +7840,8 @@ func _apply_reaction_ability(def: Dictionary, o: Dictionary, extra: Dictionary) 
 				_log(l)
 		"dodge_bonus":
 			extra.dodge_bonus = int(extra.get("dodge_bonus", 0)) + val
+			if o.rs.has("on_miss"):
+				extra.on_miss = o.rs.on_miss      # effects for the defender if the attack misses (homebrew Pratfall Flip)
 			if o.rs.get("free", true):
 				extra.free_reaction = "dodge"
 			_log("   %s Dodges with +%d%s." % [def.name, val, " (Lock On removed)" if o.rs.get("no_lock_on", false) else ""])
