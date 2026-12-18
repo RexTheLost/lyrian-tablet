@@ -38,6 +38,11 @@ var _mini_in := {}                # hash -> {"n", "parts": {i: bytes}, "name", "
 var _mini_sent := {}              # host: peer -> {hash: true}
 var _mini_out: Array = []         # [peer, message]
 var _uploaded := {}               # player: hashes already sent to the host
+## PRIVATE BUILD 2026-12-18 (host load; Claude Opus): the map image (megabytes) is hashed only when it was
+## set again (TableState.bg_rev) or the table was swapped, and the change check leaves it out of the JSON.
+var _bg_hash := 0
+var _bg_of := [0, -1]             # [state instance id, bg_rev] that _bg_hash belongs to
+var bg_hashes := 0                # how many times the image was hashed (tests read it)
 
 
 func _init(table: Node3D) -> void:
@@ -254,18 +259,32 @@ func _process(delta: float) -> void:
 	if _timer < SNAPSHOT_EVERY:
 		return
 	# the map image goes once per change, apart from the snapshots (it's big)
-	var bgh: int = tb.state.bg.hash()
+	var bgh: int = _bg_hash_now()      # PRIVATE BUILD 2026-12-18 (host load; Claude Opus): was tb.state.bg.hash() every tick
 	for pid in peers:
 		if int(_bg_sent.get(pid, 0)) != bgh:
 			_bg_sent[pid] = bgh
 			link.send(int(pid), {"k": "bg", "data": tb.state.bg})
 	_timer = 0.0
 	_send_needed_minis()
-	var h := JSON.stringify(tb.state.to_dict()).hash()
+	# PRIVATE BUILD 2026-12-18 (host load; Claude Opus): the table without the image, plus the image's kept hash
+	# (was JSON.stringify(tb.state.to_dict()).hash(), image included, every 0.25 s)
+	var d: Dictionary = tb.state.to_dict()
+	d.erase("bg")
+	var h := [JSON.stringify(d).hash(), bgh].hash()
 	if h == _last_hash and _need_full.is_empty():
 		return
 	_last_hash = h
 	_send_updates()
+
+
+## PRIVATE BUILD 2026-12-18 (host load; Claude Opus): the map image's hash, worked out again only when it changed.
+func _bg_hash_now() -> int:
+	var at := [tb.state.get_instance_id(), tb.state.bg_rev]
+	if at != _bg_of:
+		_bg_of = at
+		_bg_hash = tb.state.bg.hash()
+		bg_hashes += 1
+	return _bg_hash
 
 
 ## What every player sees (the same for all of them): the table in player view without the map
@@ -542,7 +561,7 @@ func _save_my_sheet(s: Dictionary) -> void:
 	if typeof(d) != TYPE_DICTIONARY or str(d.get("name", "")) != str(s.get("name", "")):
 		return
 	var f := FileAccess.open(Session.sheet_path, FileAccess.WRITE)
-	f.store_string(JSON.stringify(s, "\t"))
+	f.store_string(JSON.stringify(UserMinis.keep_in_file(s, d), "\t"))      # PRIVATE BUILD 2026-12-18 (the file keeps its own mini; Claude Opus)
 	f.close()
 	tb._log("[color=#2f6b2a][Online] Your character sheet was updated and saved.[/color]")
 
