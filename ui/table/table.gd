@@ -4281,11 +4281,18 @@ func _start_combat_dialog() -> void:
 	var v := _open_modal("Start combat")
 	v.add_child(_rich("Tick anyone who is [b]surprised[/b] (0 RP until their first turn or until attacked; everyone else gets +1 initiative). Optionally pick who fired the [b]first shot[/b] — they go first."))
 	var boxes := {}
+	var sc := ScrollContainer.new()   # many tokens: the list scrolls, so the buttons below stay on the screen
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	sc.add_child(list)
 	for t in living:
 		var cb := CheckBox.new()
 		cb.text = "%s surprised" % t.name
-		v.add_child(cb)
+		list.add_child(cb)
 		boxes[int(t.id)] = cb
+	sc.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, get_viewport().get_visible_rect().size.y * 0.5)
 	var fs := OptionButton.new()
 	fs.add_item("First shot: nobody")
 	fs.set_item_metadata(0, -1)
