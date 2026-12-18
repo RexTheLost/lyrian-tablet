@@ -9,6 +9,7 @@ extends SceneTree
 ## usage: godot --headless --path <copy> --script res://tests/regress_weapon_handling.gd -- <pack_dir>
 
 const POLES := ["staff", "spear", "scythe", "twinblade"]
+const LONG_NO_DRAW := ["giant_scissors", "twinblade"]      # weapon fix 3 (2026-12-18): not drawn one-handed (as mini_assembler.gd)
 const SHIELDS := ["shield", "buckler", "tower_shield"]
 const ITEMS := ["axe", "bow", "cannon", "chainsaw", "crossbow", "dagger", "flask", "giant_scissors", "great_axe", "hammer", "hand_crossbow",
 	"katana", "lantern", "mace", "musket", "pickaxe", "pistol", "rapier", "sickle", "sling", "sword", "sword_heavy", "sword_light",
@@ -68,7 +69,7 @@ func _go() -> void:
 			eq(ah.get("turn"), MiniAssembler.pole_hold[2], "%s + %s: the hold's extra turns (arm out from the body) go with it" % [r, l])
 			check((ah.own as Array).has("attack_throw"), "%s + %s: the pole's own throw keeps its arm" % [r, l])
 			eq((ah.own as Array).has("cast"), r == "staff", "%s + %s: the casts keep the arm only when the pole is the casting staff" % [r, l])
-			eq(m.get("draw"), ["Draw_Weapon_L"], "%s + %s: the left hand draws its own weapon" % [r, l])
+			eq(m.get("draw"), null if l in LONG_NO_DRAW else ["Draw_Weapon_L"], "%s + %s: the left hand draws its own weapon (weapon fix 3: giant scissors / twinblade: no one-hand draw)" % [r, l])
 			check(str((m.get("attack", ["_L"]) as Array)[0]).ends_with("_L") or str((m.get("attack", [""]) as Array)[0]).begins_with("Attack_Bow"), "%s + %s: the left weapon still attacks (%s)" % [r, l, str(m.get("attack"))])
 			check(not pm(r, l, false, true).has("draw") and pm(r, l, false, true).has("arm_hold"), "%s + %s, arms-down outfit: the arm is held too" % [r, l])
 	# ...and nowhere else
