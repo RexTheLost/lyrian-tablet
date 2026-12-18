@@ -109,18 +109,18 @@ func _ready() -> void:
 		var path: String = item[3]
 		b.pressed.connect(func(): Session.go(path))
 		grid.add_child(b)
-	# make a token mini from any picture (standee, 3D on a PC, or online with your own key)
+	# make a token mini: build it from parts, or from any picture (standee, 3D on a PC, or online with your own key)
 	var mk := Button.new()
 	mk.name = "MiniFromPicture"
-	mk.text = "Make a mini from a picture"
+	mk.text = "Make a mini"
 	mk.icon = UiTheme.icon("chess-knight")
-	mk.tooltip_text = "Turn a picture into a token mini: a standee or a 3D model, rigged if you like"
+	mk.tooltip_text = "Build a mini from parts, or make one from a picture"
 	mk.expand_icon = true
 	mk.add_theme_constant_override("icon_max_width", 26)
 	mk.custom_minimum_size = Vector2(0, 44 if short else 52)
 	mk.add_theme_font_size_override("font_size", 18)
 	mk.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
-	mk.pressed.connect(open_picture_maker)
+	mk.pressed.connect(open_mini_chooser)
 	v.add_child(mk)
 	var small := HBoxContainer.new()
 	small.add_theme_constant_override("separation", 14)
@@ -157,6 +157,59 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	outer.add_child(hint)
 	_check_updates()
+
+
+## "Make a mini": two big choices, the parts builder or the picture maker, in an overlay.
+func open_mini_chooser() -> void:
+	var short := get_viewport_rect().size.y < 760
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6 if short else 10)
+	var head := Label.new()
+	head.text = "Make a mini"
+	head.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
+	head.add_theme_font_size_override("font_size", 22)
+	v.add_child(head)
+	var picks := []
+	for c in [["Build from parts", "anvil", "Pick a body, outfit, hair and gear, then colour it"],
+			["From a picture", "chess-knight", "Turn any picture into a standee or a 3D mini"]]:
+		var b := Button.new()
+		b.text = c[0]
+		b.icon = UiTheme.icon(c[1])
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 34 if short else 44)
+		b.custom_minimum_size = Vector2(380, 56 if short else 72)
+		b.add_theme_font_size_override("font_size", 22)
+		b.add_theme_font_override("font", UiTheme.font("Cinzel", 600))
+		v.add_child(b)
+		var line := Label.new()
+		line.text = c[2]
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.add_theme_font_size_override("font_size", 15)
+		v.add_child(line)
+		picks.append(b)
+	var close := UiTheme.button("Close", "", func(): pass)
+	v.add_child(close)
+	var shade := UiTheme.overlay(self, v)
+	shade.name = "MiniChooser"
+	picks[0].pressed.connect(func(): shade.queue_free(); open_parts_builder())
+	picks[1].pressed.connect(func(): shade.queue_free(); open_picture_maker())
+	close.pressed.connect(func(): shade.queue_free())
+	picks[0].grab_focus.call_deferred()      # a controller lands on the first choice
+
+
+## The parts builder (ui/mini_workshop/) in an overlay, the same one the mini picker opens. A mini
+## saved there joins "My minis" and gets the same note as the picture maker.
+func open_parts_builder() -> MiniWorkshop:
+	var panel := MiniWorkshop.new()
+	var shade := UiTheme.overlay(self, panel)
+	shade.name = "PartsBuilder"
+	var done := func():
+		shade.queue_free()
+		if panel.last_id != "":
+			_menu_note("Saved to My minis. Pick it for a token in the table or the character creator.")
+	panel.made.connect(func(_id: String): done.call())
+	panel.closed.connect(done)
+	return panel
 
 
 ## The picture-to-mini maker in an overlay (not a PopupPanel: the file dialog would close it). A made mini joins "My minis" (pick it in the
