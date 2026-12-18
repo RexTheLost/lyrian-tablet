@@ -1,0 +1,29 @@
+{
+ "slapstick": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "push": 5,
+    "resist": true,
+    "not_bigger": true
+   },
+   {
+    "step_away": 5,
+    "bigger": 10
+   },
+   {
+    "cond": "unbalanced",
+    "unless_target": "prone"
+   },
+   {
+    "if_combo": true,
+    "cond": "stagger",
+    "value": "2",
+    "until": "caster_start"
+   }
+  ]
+ }
+}

@@ -10720,5 +10720,92 @@
  },
  "ground-sense": {
   "note": "Homebrew. Knows where moving or standing creatures within 30 ft on the same ground are (GM)."
+ },
+ "slapstick": {
+  "target": "enemy",
+  "attack": {
+   "kind": "light"
+  },
+  "on_damage": [
+   {
+    "push": 5,
+    "resist": true,
+    "not_bigger": true
+   },
+   {
+    "step_away": 5,
+    "bigger": 10
+   },
+   {
+    "cond": "unbalanced"
+   },
+   {
+    "if_combo": true,
+    "cond": "stagger",
+    "value": "2",
+    "until": "caster_start"
+   }
+  ]
+ },
+ "pratfall-flip": {
+  "target": "self",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "dodge_bonus": "0",
+   "on_miss": [
+    {
+     "step_away": 10
+    },
+    {
+     "heal_self": "agility/2",
+     "min": 1,
+     "once_round": "pratfall"
+    }
+   ]
+  }
+ },
+ "topsy-turvy": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_damage": [
+   {
+    "save_or": [
+     {
+      "prone": true
+     }
+    ]
+   }
+  ]
+ },
+ "final-curtain": {
+  "target": "enemies_in_range",
+  "range": 10,
+  "max_targets": 3,
+  "self": [
+   {
+    "hp_cost_div": 3
+   }
+  ],
+  "attack": {
+   "kind": "heavy"
+  },
+  "on_hit": [
+   {
+    "save_or": [
+     {
+      "cond": "stun",
+      "until": "target_end_next"
+     }
+    ]
+   }
+  ]
+ },
+ "harlequin-s-motley": {
+  "flags": [
+   "harlequin_motley"
+  ]
  }
 }

@@ -362,6 +362,8 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 	if int(r.mana) > int(t.get("mana", 0)) and has_kw(ab, "Idol") and c.has_flag(t, "voice_breaks"):
 		r.hp_for_mana = int(r.mana) - int(t.get("mana", 0))     # Until My Voice Breaks: 8 HP (and max HP) per mana
 		r.mana = int(t.get("mana", 0))
+	if sp.has("rp_if_own_rp") and bool(t.get("rp_own_turn", false)) and ab.has_rp:
+		r.rp = int(r.rp) + int(sp.rp_if_own_rp)      # dearer after spending RP on your own turn (homebrew balance variant)
 	if has_kw(ab, "Artifice") and c.has_cond(t, "no_artifice"):
 		r.why = "artifices can't be used (Entropic Magic Pulse)"
 		return r
@@ -515,6 +517,8 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 		c.remove_condition(t, "mashup")
 	if int(r.rp) > 0 and c.active():
 		lines.append_array(c.rp_spent(t))
+		if c.is_current(t):
+			t.rp_own_turn = true      # spent RP on its own turn (cleared at its next turn start)
 	if int(r.mana) > 0 and c.has_cond(t, "mana_crash"):
 		# Mage's Blood: the next time they use mana, 4d6+8 damage
 		c.remove_condition(t, "mana_crash")
@@ -522,6 +526,10 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 		lines.append("   %s's circuits crash: 4d6 %s + 8 damage." % [t.name, str(mc.rolls)])
 		lines.append_array(c.apply_damage(t, int(mc.total) + 8))
 	if c.active():
+		if int(r.ap) > 0:
+			# Combo: valid until AP goes to a different action (Combat.spend_ap clears the chain)
+			t.combo_now = bool(t.get("combo_chain", false))
+			t.combo_chain = true
 		t.ap = int(t.get("ap", 0)) - int(r.ap)
 		t.rp = int(t.get("rp", 0)) - int(r.rp)
 		var used: Dictionary = t.get("used", {})
@@ -912,6 +920,28 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			continue      # only if the target has this condition (Bestial Command + Independent Action)
 		if ef.has("if_bt") and not c.has_breakthrough(user, str(ef.if_bt)):
 			continue      # only if the user took this breakthrough (homebrew Paralytic Venom)
+		if ef.has("unless_target") and (c.flag(target, str(ef.unless_target)) or c.has_cond(target, str(ef.unless_target))):
+			continue      # not if the target is already e.g. prone (homebrew Slapstick / Topsy-Turvy variants)
+		if ef.get("if_combo", false) and not bool(user.get("combo_now", false)):
+			continue      # Combo: only when used directly after another ability (homebrew Slapstick)
+		if ef.has("once_round"):
+			var okey := "once_" + str(ef.once_round)
+			var rnd := int(c.state.combat.get("round", 0))
+			if int(user.get(okey, -1)) == rnd:
+				continue  # once per round (homebrew Pratfall Flip's heal)
+			user[okey] = rnd
+		if ef.has("save_or"):
+			# the target saves vs the user's Potency or takes these effects (homebrew Topsy-Turvy, Final Curtain)
+			var sv := c.save_roll(target, c.potency_of(user))
+			lines.append(str(sv.text))
+			if not sv.success:
+				lines.append_array(apply_effects(user, target, ef.save_or, vars))
+			continue
+		if ef.has("hp_cost_div"):
+			# pay HP = max HP / N; this can down you (homebrew Final Curtain)
+			var cost := int(user.get("max_hp", 0)) / int(ef.hp_cost_div)
+			lines.append("   %s pays %d HP." % [user.name, cost])
+			lines.append_array(c.apply_damage(user, cost, true))
 		if ef.get("on_user", false) and int(target.id) != int(user.id):
 			var e1: Dictionary = ef.duplicate()
 			e1.erase("on_user")
@@ -1164,7 +1194,7 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			lines.append_array(c.add_condition(target, "next_damage", int(eval_expr(str(ef.next_damage), user, vars).value)))
 		if ef.has("heal_self"):
 			var hs := eval_expr(str(ef.heal_self), user, vars)
-			lines.append_array(c.heal(user, int(hs.value)))
+			lines.append_array(c.heal(user, maxi(int(ef.get("min", 0)), int(hs.value))))
 		if ef.get("grunt_ko", false) and c.profile(target).rank == "grunt":
 			target.hp = mini(0, int(target.get("hp", 0)))
 			target.dead = true
@@ -1188,8 +1218,15 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 				lines.append("   (%s resists %d)" % [target.name, c.type_dr(target, dtp)])
 			vars.last_dmg = dv      # e.g. Dark Barrier: temporary HP = double the damage taken
 			lines.append_array(c.apply_damage(target, dv, bool(ef.get("true", false)) or bool(vars.get("true_dmg", false))))
-		if ef.has("push"):
+		if ef.has("push") and not (ef.get("resist", false) and vars.get("push_resisted", false)) \
+				and not (ef.get("not_bigger", false) and BattleMap.size_cells(target.size) > BattleMap.size_cells(user.size)):
 			lines.append_array(_knockback(user, target, int(ef.push)))
+		if ef.has("step_away"):
+			# the user springs straight away from the target, Sidestep (homebrew Slapstick, Pratfall Flip)
+			var ft := int(ef.step_away)
+			if ef.has("bigger") and BattleMap.size_cells(target.size) > BattleMap.size_cells(user.size):
+				ft = int(ef.bigger)
+			lines.append_array(_step_away(user, target, ft))
 		if ef.has("pull"):
 			lines.append_array(_pull(user, target, int(ef.pull)))
 		if ef.get("swap", false) and int(target.id) != int(user.id):
@@ -1250,6 +1287,27 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			target.erase("circuit_used")
 			lines.append("   %s's Circuits are reset." % target.name)
 	return lines
+
+
+## `who` moves up to `feet` straight away from `from_t`, square by square (a Sidestep: no
+## opportunity attacks, no fall damage when blocked).
+func _step_away(who: Dictionary, from_t: Dictionary, feet: int) -> Array[String]:
+	var ac := Vector2(TableState.cell_of(from_t)) + Vector2.ONE * BattleMap.size_cells(from_t.size) * 0.5
+	var dc := Vector2(TableState.cell_of(who)) + Vector2.ONE * BattleMap.size_cells(who.size) * 0.5
+	var dir := dc - ac
+	var step := Vector2i(signi(roundi(dir.x * 10)), signi(roundi(dir.y * 10)))
+	if absf(dir.x) > absf(dir.y) * 2.0:
+		step.y = 0
+	elif absf(dir.y) > absf(dir.x) * 2.0:
+		step.x = 0
+	var moved := 0
+	for i in feet / BattleMap.FEET:
+		var nxt := TableState.cell_of(who) + step
+		if step == Vector2i.ZERO or not c.forced_step_ok(who, nxt):
+			break
+		who.cell = [nxt.x, nxt.y]
+		moved += BattleMap.FEET
+	return ["   %s springs back %d ft (Sidestep)." % [who.name, moved]] as Array[String]
 
 
 ## Knockback straight away from `user`, square by square; stops at walls and creatures.

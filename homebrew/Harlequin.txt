@@ -1,0 +1,63 @@
+HARLEQUIN - homebrew tier 2 class for Angel's Sword (rules 0.13.3)
+In Lyrian Tablet it loads from data/homebrew/ next to the imported rules, so a
+rules re-import never wipes it. Marked [Homebrew] in the Creator.
+
+
+HARLEQUIN  (Tier 2)
+Roles: Striker / Controller    Difficulty: 3
+
+A tumbling motley fool who fights like a slapstick routine: kicking off foes,
+flipping out of harm's way, and, when the show must end, throwing their own
+body into a final bow.
+
+Requirements: Mime, Pierrot or Idol mastered. Alternatively, have at least 5
+skill points in the Art (Clown) expertise, Art (Mime) expertise or Athletics
+(Acrobatics) expertise.
+
+Skills: You gain +5 skill points to spend in Art, Athletics or Deception. You
+can exchange any skill point for 2 expertise points, but must spend them in
+these skills.
+Heart: +1 Agility.
+Soul: +1 Presence or Focus.
+
+
+KEY ABILITY - Harlequin's Motley
+- You gain proficiency in small weapons, bludgeoning weapons, light swords,
+  dueling weapons and light armor.
+- After you successfully Dodge an attack, your next attack before the end of
+  your next turn gains Trick Attack.
+- Mastery: all Harlequin attack abilities gain Sidestep.
+
+
+SLAPSTICK
+Cost: 1 AP, 1 Mana    Range: 5 ft    Keywords: Sidestep, Combo
+You make a Light attack against the target. If it deals damage, you kick off
+of them: the target is pushed 5 ft away and you Sidestep 5 ft the other way,
+10 ft apart in total, and the target is Unbalanced. The target may spend 1 RP
+to hold its ground; you still spring back 5 ft. If the target is bigger than
+you, it is not pushed and you spring back the full 10 ft.
+Combo: the target also gains Stagger 2 until the start of your next turn.
+
+PRATFALL FLIP
+Cost: 1 RP, 1 Mana    Range: Self
+Requirement: You are targeted by an attack.
+You Dodge the triggering attack. If the attack misses, you flip away,
+Sidestepping 10 ft, and regain HP equal to half your Agility (rounded down,
+minimum 1). You can regain HP from Pratfall Flip once per round.
+
+TOPSY-TURVY
+Cost: 2 AP, 1 Mana    Range: 5 ft    Keywords: Prone, Trick Attack
+You make a Heavy attack against the target. If it deals damage, the target
+must make a Save or fall Prone.
+
+ULTIMATE - FINAL CURTAIN
+Cost: 2 AP, 2 Mana    Range: 10 ft    Keywords: Full Pierce, Trick Attack
+You pay HP equal to a third of your max HP (this can down you). Then you
+Sidestep between up to 3 enemies within range, making a Heavy attack against
+each. Every enemy you hit must make a Save or be Stunned until the end of its
+next turn.
+
+
+BALANCE TESTING
+Tested with tools/balance_sim.py (the game's own combat code, 1v1 duels at
+1700 EXP each). Reports land in reports/balance/.

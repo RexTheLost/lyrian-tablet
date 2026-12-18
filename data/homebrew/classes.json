@@ -1,0 +1,30 @@
+[
+ {
+  "id": "hb-harlequin",
+  "indexId": "hb-harlequin",
+  "classId": "harlequin",
+  "name": "Harlequin",
+  "description": "<p>[Homebrew] A tumbling motley fool who fights like a slapstick routine: kicking off foes, flipping out of harm's way, and, when the show must end, throwing their own body into a final bow.</p>",
+  "description_text": "[Homebrew] A tumbling motley fool who fights like a slapstick routine: kicking off foes, flipping out of harm's way, and, when the show must end, throwing their own body into a final bow.",
+  "difficulty": "3",
+  "tier": "2",
+  "role1": "Striker",
+  "role2": "Controller",
+  "imageSmUrl": "",
+  "imageAlignment": "",
+  "imageLgUrl": "",
+  "requirements": "<p>Mime, Pierrot or Idol mastered. Alternatively, have at least 5 skill points in the Art (Clown) expertise, Art (Mime) expertise or Athletics (Acrobatics) expertise.</p>",
+  "requirements_text": "Mime, Pierrot or Idol mastered. Alternatively, have at least 5 skill points in the Art (Clown) expertise, Art (Mime) expertise or Athletics (Acrobatics) expertise.",
+  "guide": "<p>[Homebrew] Melee skirmisher. Slapstick in and out, keep RP and mana for Pratfall Flip, and save Final Curtain for when the foes can't dodge it.</p>",
+  "guide_text": "[Homebrew] Melee skirmisher. Slapstick in and out, keep RP and mana for Pratfall Flip, and save Final Curtain for when the foes can't dodge it.",
+  "keyAbility": "hb-harlequin-s-motley",
+  "ability1": "hb-slapstick",
+  "ability2": "hb-pratfall-flip",
+  "ability3": "hb-topsy-turvy",
+  "skills": "You gain +5 skill points to spend in Art, Athletics or Deception. You can exchange any skill point for 2 expertise points, but must spend them in these skills.",
+  "heart": "You gain +1 to Agility.",
+  "soul": "You gain +1 to Presence or Focus",
+  "ultimateAbility": "hb-final-curtain",
+  "homebrew": true
+ }
+]

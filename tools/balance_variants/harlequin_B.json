@@ -1,0 +1,21 @@
+{
+ "pratfall-flip": {
+  "target": "self",
+  "reaction": {
+   "for": "self",
+   "trigger": "attacked",
+   "dodge_bonus": "0",
+   "on_miss": [
+    {
+     "step_away": 10
+    },
+    {
+     "heal_self": "agility/2",
+     "min": 1,
+     "once_round": "pratfall"
+    }
+   ]
+  },
+  "rp_if_own_rp": 1
+ }
+}

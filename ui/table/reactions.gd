@@ -374,7 +374,7 @@ func _auto_pick(offs: Array, ev: Dictionary) -> Dictionary:
 			continue
 		var u: Dictionary = o.u
 		var cd: Dictionary = o.cd
-		if str(u.get("side", "")) == "party" and (int(cd.mana) > 0 or cd.x_mana):
+		if not tb.auto_spends(u) and (int(cd.mana) > 0 or cd.x_mana):
 			continue      # automatic party members keep their mana (the player decides those)
 		var rule := str(o.rt.get("ai", ""))
 		var i := order.find(rule)
@@ -637,6 +637,14 @@ func after_attack(att: Dictionary, def: Dictionary, roll: Dictionary, rr: Dictio
 			await offer_card(att, cd, def, str(cd.name), "%s dealt Fire damage." % what, triggers()[str(cd.id)])
 	if not hit and not ctx.get("multi", false) and not bool(roll.get("ranged", false)):
 		await aftershock(att, def, str(rr.get("reaction", "none")) == "dodge")
+	if not hit and c().alive(def):
+		if rr.get("extra", {}).has("on_miss"):
+			for l in a().apply_effects(def, att, rr.extra.on_miss, {}):
+				tb._log(l)
+		if str(rr.get("reaction", "none")) == "dodge" and c().has_flag(def, "harlequin_motley"):
+			# Harlequin's Motley: after a successful Dodge the next attack is a Trick Attack
+			for l in c().add_condition(def, "next_trick", 0, c().until_end_of_next(int(def.id)), int(def.id)):
+				tb._log(l)
 	for cd in _cards_on(att, "own_frost_slow"):
 		var sl: Dictionary = c().conds(def).get("slow", {})
 		if hit and (dmain == "frost" or kws.has("Frost")) and int(sl.get("source", -1)) == int(att.id):
@@ -657,7 +665,7 @@ func aftershock(att: Dictionary, def: Dictionary, dodged: bool) -> void:
 		return
 	var yes := false
 	if tb._auto_for(att):
-		yes = str(att.get("side", "")) != "party" and int(att.get("mana", 0)) >= 3
+		yes = tb.auto_spends(att) and int(att.get("mana", 0)) >= 3
 	elif pref(att) != "off":
 		yes = await tb._ask_for(att, "Aftershock", "%s's attack on %s missed. Aftershock (1 mana): Power damage to %s and every enemy within 5 ft?" % [att.name, def.name, def.name],
 			[{"id": "no", "label": "No"}, {"id": "yes", "label": "Aftershock"}]) == "yes"
@@ -692,7 +700,7 @@ func vital_drive(def: Dictionary, dmg: int) -> void:
 		return
 	var x := 0
 	if tb._auto_for(def):
-		x = most if str(def.get("side", "")) != "party" and int(def.get("mana", 0)) >= most + 2 else 0
+		x = most if tb.auto_spends(def) and int(def.get("mana", 0)) >= most + 2 else 0
 	elif pref(def) != "off":
 		var opts := [{"id": "0", "label": "No"}]
 		for i in range(1, most + 1):

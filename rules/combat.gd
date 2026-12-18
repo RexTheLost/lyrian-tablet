@@ -1933,6 +1933,8 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 		lines.append("   %s regenerates." % t.name)      # Axolotl Elixir: Toughness HP each turn
 		lines.append_array(heal(t, cond_value(t, "regen")))
 	t.ap = max_ap_now(t)
+	t.combo_chain = false
+	t.rp_own_turn = false
 	t.moved_ft = 0
 	t.erase("trampled")
 	for cl in state.tokens:
@@ -2211,6 +2213,7 @@ func spend_ap(t: Dictionary, n: int) -> bool:
 	if int(t.get("ap", 0)) < n:
 		return false
 	t.ap = int(t.ap) - n
+	t.combo_chain = false      # AP spent on a basic action breaks a Combo chain
 	for cl in state.tokens:
 		if int(cl.get("clone_of", -1)) == int(t.id):
 			cl.ap = int(t.ap)
