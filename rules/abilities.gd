@@ -622,6 +622,7 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 		if r.get("unbalanced", false):
 			c.remove_condition(t, "unbalanced")
 		t.ap = int(t.get("ap", 0)) - int(r.ap)
+		lines.append_array(c.laceration_spent(t, int(t.ap) + int(r.ap)))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus)
 		t.rp = int(t.get("rp", 0)) - int(r.rp)
 		var used: Dictionary = t.get("used", {})
 		used[ab.id] = int(c.state.combat.get("round", 0))
@@ -1003,10 +1004,13 @@ func eval_expr(expr: String, user: Dictionary, vars := {}) -> Dictionary:
 	var p := c.profile(user)
 	var s := expr.to_lower().replace(" ", "")
 	# "light" / "heavy" = the user's basic Light / Heavy damage roll
+	var sick := c.sick_less(user)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened, see Combat.sick_less
 	for kind in ["light", "heavy"]:
 		var kre := RegEx.create_from_string("\\b%s\\b" % kind)
 		if kre.search(s):
 			var de := str(p.get(kind, {}).get("dmg", "0")).to_lower().replace(" ", "")
+			if sick > 0 and "+" in de:
+				de += "-%d" % (2 if kind == "heavy" else 1)      # the basic roll's Power (Heavy: 2 x Power)
 			s = kre.sub(s, "(%s)" % (de if de != "" else "0"), true)
 	var rolls := []
 	var dre := RegEx.create_from_string("(\\d+)d(\\d+)")
@@ -1016,8 +1020,9 @@ func eval_expr(expr: String, user: Dictionary, vars := {}) -> Dictionary:
 		rolls.append_array(r.rolls)
 		s = s.substr(0, m.get_start()) + str(r.total) + s.substr(m.get_end())
 		m = dre.search(s)
-	var names := {"power": int(p.power), "focus": int(p.focus), "agility": int(p.agility),
-		"toughness": int(p.toughness), "speed": c.speed_of(user), "x": int(vars.get("x", 0)),
+	sick = sick if not rolls.is_empty() else 0     # only a formula with dice is a roll
+	var names := {"power": int(p.power) - sick, "focus": int(p.focus) - sick, "agility": int(p.agility) - sick,
+		"toughness": int(p.toughness) - sick, "speed": c.speed_of(user), "x": int(vars.get("x", 0)),
 		"armor": int((c.characters.get(int(user.id)) as Character).armor_guard) if c.characters.get(int(user.id)) != null else 0,
 		"damage": int(vars.get("damage", 0)), "hp": int(user.get("hp", 0)), "max_hp": int(user.get("max_hp", 0))}
 	var chu: Character = c.characters.get(int(user.id))

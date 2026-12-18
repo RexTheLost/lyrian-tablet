@@ -261,7 +261,9 @@ func enter_cost(c: Vector2i, n := 1, ignore := []) -> int:
 ## Returns {cell: {"cost": ft, "from": previous cell}} including start (cost 0).
 ## `climb` (the Climb move): {"h": {"x,y": ft} raised ground, "free": no half speed}. Walls can then be
 ## climbed onto (wall_ft high) and walked along; a step up or down 10 ft or more costs double.
-func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}, ignore := [], climb := {}) -> Dictionary:
+## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): `may_step` (from, to) -> bool, when given, says
+## whether a step may be taken (a walk that may not go up a 10 ft rise, TableState.steep_rise).
+func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other_cells := {}, ignore := [], climb := {}, may_step := Callable()) -> Dictionary:
 	var cl := not climb.is_empty()
 	var best := {start: {"cost": 0, "from": start, "len": 0.0}}
 	# cheapest first: costs are multiples of 5 ft, so buckets by cost (fast on 100x100 maps)
@@ -296,6 +298,8 @@ func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other
 					blocked = true
 			if blocked:
 				continue
+			if may_step.is_valid() and not may_step.call(cur, nxt):
+				continue      # PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): a rise the click refuses
 			var step := enter_cost(nxt, n, ignore)
 			if cl and not bool(climb.get("free", false)) and absi(climb_height(nxt, n, climb.h) - climb_height(cur, n, climb.h)) >= 10:
 				step *= 2      # climbing: half speed
@@ -327,7 +331,8 @@ func reachable(start: Vector2i, budget_ft: int, n := 1, enemy_cells := {}, other
 ## Line Movement: only the squares straight out from `start` (8 directions), each reached along
 ## its own line within `budget_ft` (so its path is the straight line). `reach` is the normal
 ## reachable() result (it says which squares can be entered and which are pass-only).
-func straight_lines(start: Vector2i, reach: Dictionary, n := 1, budget_ft := 9999) -> Dictionary:
+## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): `may_step` as in reachable(): a line stops at a step it refuses.
+func straight_lines(start: Vector2i, reach: Dictionary, n := 1, budget_ft := 9999, may_step := Callable()) -> Dictionary:
 	var out := {start: {"cost": 0, "from": start}}
 	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 			Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
@@ -335,6 +340,8 @@ func straight_lines(start: Vector2i, reach: Dictionary, n := 1, budget_ft := 999
 		var c: Vector2i = start + d
 		var cost := 0
 		while reach.has(c):
+			if may_step.is_valid() and not may_step.call(prev, c):
+				break      # PRIVATE BUILD 2026-12-18 (move preview; Claude Opus)
 			cost += enter_cost(c, n)
 			if cost > budget_ft:
 				break
