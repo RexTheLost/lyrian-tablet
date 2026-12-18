@@ -482,6 +482,8 @@ func _ability_options(t: Dictionary, foes: Array) -> Array:
 					continue
 				var best: Array = []
 				for f in foes:
+					if not a.aim_ok(t, cd, w, TableState.cell_of(f)):
+						continue
 					var hs: Array = a.area_hits(t, cd, area, TableState.cell_of(f))
 					var foes_hit := hs.filter(func(o): return Combat.hostile(t, o)).size()
 					var allies_hit := hs.size() - foes_hit
@@ -493,7 +495,7 @@ func _ability_options(t: Dictionary, foes: Array) -> Array:
 				var heals := (sp.get("effects", []) as Array).any(func(e): return e.has("heal")) or (sp.get("self", []) as Array).any(func(e): return e.has("heal"))
 				if (heals and int(t.hp) < int(t.max_hp)) or (not heals and (sp.has("effect") or sp.has("self"))):
 					out.append({"label": "%s (on itself)" % cd.name, "ability": str(cd.id), "targets": [int(t.id)], "x": x, "score": hurt.call(t) if heals else harm})
-			"ally", "ally_or_self", "allies_in_range":
+			"ally", "ally_or_self", "allies_in_range", "allies_in_area":
 				for o in tb.state.tokens:
 					if str(o.get("side", "")) == str(t.side) and c.alive(o) and int(o.hp) < int(o.max_hp) and a.valid_target(t, o, cd, w).ok:
 						out.append({"label": "%s on %s (HP %d/%d)" % [cd.name, o.name, int(o.hp), int(o.max_hp)], "ability": str(cd.id), "targets": [int(o.id)], "x": x, "score": hurt.call(o) if '"heal"' in js else harm})

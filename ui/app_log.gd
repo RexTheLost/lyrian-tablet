@@ -24,6 +24,7 @@ static var instance: AppLog = null
 static var crashed_last_time := false
 static var slot := 1
 static var _scrub: Array = []      # [[text, replacement], ...] longest first
+static var _user_re: RegEx = null  # the account name as a path piece (any case, 8.3 short form, %-encoded)
 
 var _file: FileAccess
 var _lines := 0
@@ -137,6 +138,9 @@ static func _build_scrub() -> void:
 			return
 		for v in [p, p.replace(bs, "/"), p.replace("/", bs)]:
 			pairs.append([v, rep])
+			pairs.append([v.replace(" ", "%20"), rep])      # a file:/// link
+		pairs.append([p.uri_encode(), rep])                # a fully %-encoded path (C%3A%5CUsers%5C...)
+		pairs.append([p.replace(bs, "/").uri_encode(), rep])
 	if OS.has_feature("template"):
 		add.call(OS.get_executable_path().get_base_dir(), "<app>")
 	add.call(ProjectSettings.globalize_path("res://"), "<app>")
@@ -144,21 +148,34 @@ static func _build_scrub() -> void:
 	for env in ["USERPROFILE", "HOME"]:
 		add.call(OS.get_environment(env), "<home>")
 	pairs.sort_custom(func(a, b): return str(a[0]).length() > str(b[0]).length())
+	# the account name last, and only as a whole path piece (".../Max/...", "%5CMax", "\\MAX~1"), in any
+	# case (Windows folders ignore it), so "max_hp" and ".../Maxwell/..." are left alone
+	var names := []
 	for env in ["USERNAME", "USER"]:
 		var u := OS.get_environment(env).strip_edges()
 		if u.length() >= 2:
-			# last, and only as a path piece (".../Max/..."), so "max_hp" is left alone
-			pairs.append(["/" + u, "/<user>", true])
-			pairs.append([bs + u, bs + "<user>", true])
+			for v in [u, u.uri_encode(), u.replace(" ", "%20")]:
+				if not names.has(_re_quote(v)):
+					names.append(_re_quote(v))
+			# the 8.3 short name Windows also uses (first six letters or digits, "~", a number)
+			var short := RegEx.create_from_string("[^A-Za-z0-9]").sub(u, "", true).left(6)
+			if short.length() >= 2 and not names.has(_re_quote(short) + "~[0-9]+"):
+				names.append(_re_quote(short) + "~[0-9]+")
+	_user_re = null
+	if not names.is_empty():
+		_user_re = RegEx.create_from_string("(?i)(/|\\\\|%2F|%5C)(?:" + "|".join(names) + ")(?=$|[^A-Za-z0-9_~-])")
 	_scrub = pairs
+
+
+static func _re_quote(t: String) -> String:
+	return RegEx.create_from_string("([\\\\.^$|?*+()\\[\\]{}])").sub(t, "\\$1", true)
 
 
 static func scrub(s: String) -> String:
 	for p in _scrub:
-		if p.size() > 2:
-			s = s.replace(str(p[0]), str(p[1]))       # the account name: exact case
-		else:
-			s = s.replacen(str(p[0]), str(p[1]))      # folders: Windows ignores case
+		s = s.replacen(str(p[0]), str(p[1]))      # folders: Windows ignores case
+	if _user_re != null:
+		s = _user_re.sub(s, "$1<user>", true)
 	return s
 
 

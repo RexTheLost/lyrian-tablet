@@ -29,6 +29,7 @@ const HANDLED := ["reaction", "trick", "counter_spell", "duplicate_spell", "flag
 
 var tb    # the table (ui/table/table.gd)
 var depth := 0
+var answering := -1      # who the reaction being used answers, for _execute_ability (Call to Grace)
 static var _rt := {}
 
 
@@ -76,8 +77,8 @@ func ability_window(user: Dictionary, ab: Dictionary, targets: Array, w: Diction
 	var sp := a().spec(ab)
 	var subjects := targets.filter(func(o): return int(o.id) != int(user.id))
 	var names := subjects.map(func(o): return str(o.name))
-	var ev := {"kind": "attacked" if sp.has("attack") else "targeted", "actor": user, "subjects": subjects,
-		"ranged": int(a().range_for(user, ab, w)) > 5, "ab": ab,
+	var ev := {"kind": "attacked" if sp.has("attack") and not sp.has("stars") else "targeted", "actor": user, "subjects": subjects,
+		"ranged": int(a().range_for(user, ab, w)) > 5 and not a().reach_melee(ab), "ab": ab,
 		"label": "[b]%s[/b] uses [b]%s[/b]%s." % [user.name, ab.name, (" on " + ", ".join(names)) if not names.is_empty() else ""]}
 	ev.valid = func(s: Dictionary) -> bool:
 		if not c().can_act(user):
@@ -231,6 +232,8 @@ func offers(ev: Dictionary) -> Array:
 func _any_time(rt: Dictionary) -> bool:
 	if rt.is_empty() or rt.get("any_time", false):
 		return true
+	if rt.get("strict", false):
+		return false
 	for e in rt.get("on", []):
 		if str(e) in ["attacked", "targeted", "enemy_move"]:
 			return true
@@ -268,6 +271,10 @@ func _fits(u: Dictionary, cd: Dictionary, rt: Dictionary, ev: Dictionary, subj: 
 	match str(rt.get("needs", "")):
 		"temp_hp":
 			if int(subj.get("temp_hp", 0)) <= 0:
+				return false
+		"actor_sanctify":
+			# "An enemy within range that inflicted with Sanctify is attacking an ally"
+			if not c().has_cond(actor, "sanctify") or c().distance_ft(u, actor) > int(a().range_for(u, cd, tb._weapon_of(u))):
 				return false
 		"cover_from_actor":
 			if c().cover_between(actor, u) == "none":
@@ -441,7 +448,9 @@ func use(o: Dictionary, ev: Dictionary) -> void:
 	if str(a().target_kind(cd)) in ["enemies_in_range", "allies_in_range"]:
 		targets = a().area_targets(u, cd, tb._weapon_of(u))
 	var was_busy: bool = tb.busy
+	answering = int(ev.actor.id)
 	await tb._execute_ability(u, cd, targets, x)
+	answering = -1
 	tb.busy = was_busy
 
 
@@ -569,7 +578,7 @@ func _move_reaction(o: Dictionary, ev: Dictionary, x: int) -> void:
 	else:
 		await tb._walk_path(u, path, side)
 	tb._log("   %s %s %d ft %s." % [u.name, "teleports" if tele else ("sidesteps" if side else "moves"), int(reach[dest].cost), _dir_name(from, TableState.cell_of(u))])
-	for l in c().zone_enter(u, from):
+	for l in c().zone_leave(u, path.slice(0, path.find(TableState.cell_of(u)) + 1)) + c().zone_enter(u, from):
 		tb._log(l)
 	tb._draw_zones()
 
@@ -624,6 +633,7 @@ func _cards_on(u: Dictionary, event: String) -> Array:
 func after_attack(att: Dictionary, def: Dictionary, roll: Dictionary, rr: Dictionary, res: Dictionary, ctx := {}) -> void:
 	if not c().active() or tb.is_client():
 		return
+	await triumph()
 	var dmain := DamageTypes.main_of(str(roll.get("dtype", "")))
 	var kws: Array = ctx.get("keywords", [])
 	var hit := bool(res.get("hit", false))
@@ -647,6 +657,32 @@ func after_attack(att: Dictionary, def: Dictionary, roll: Dictionary, rr: Dictio
 				break
 	if hit and dmg > 0 and c().alive(def) and not c().flag(def, "downed"):
 		await vital_drive(def, dmg)
+
+
+## Thread of Triumph: its bearer scored a critical (Combat.resolve notes who gave the thread): the giver
+## may spend 1 RP to give them Haste (+2 AP for the rest of this turn, once per turn).
+func triumph() -> void:
+	if tb.is_client():
+		return
+	for t in tb.state.tokens.duplicate():
+		if not t.has("triumph_by"):
+			continue
+		var by: Dictionary = tb.state.token(int(t.triumph_by))
+		t.erase("triumph_by")
+		if not c().active() or by.is_empty() or not c().alive(t) or not c().can_act(by) or c().flag(by, "downed") or c().rp_now(by) < 1 or c().has_cond(t, "haste"):
+			continue
+		var yes := false
+		if tb._auto_for(by):
+			yes = c().is_current(t) and c().rp_now(by) >= 2      # keeps 1 RP for Dodge / Block
+		else:
+			yes = await tb._ask_for(by, "Thread of Triumph", "[b]%s[/b] scored a critical hit. Spend 1 RP to give them Haste (+2 AP this turn)?%s" % [t.name, "" if c().is_current(t) else " It isn't their turn now."],
+				[{"id": "no", "label": "No"}, {"id": "yes", "label": "Haste (1 RP)"}]) == "yes"
+		if not yes:
+			continue
+		by.rp = int(by.get("rp", 0)) - 1
+		tb._log("   [b]%s[/b] pulls the Thread of Triumph (1 RP)." % by.name)
+		for l in c().rp_spent(by) + a().apply_effects(by, t, [{"cond": "haste", "until": "target_end_this"}, {"ap": "2"}]):
+			tb._log(l)
 
 
 ## Aftershock (0 RP, 1 mana) when your melee attack misses: Half Pierce Physical damage equal to
@@ -751,7 +787,9 @@ func card_attack(att: Dictionary, def: Dictionary, o: Dictionary) -> void:
 	var w: Dictionary = tb._weapon_of(att)
 	var mods := a().attack_mods(att, cd, w)
 	var sp := a().spec(cd)
+	await tb._ask_armor(a().attack_props(att, cd, w), def)
 	var roll := c().roll_attack(att, str(o.kind), w, mods)
+	roll.hold_miss = true
 	var tr: Dictionary = await tb._attack_tricks(att, def, roll, "none")
 	if tr.get("negated", false):
 		return
@@ -774,3 +812,5 @@ func card_attack(att: Dictionary, def: Dictionary, o: Dictionary) -> void:
 	res = await tb._fix_miss(att, def, roll, rr, res, "none")
 	await tb._miss_tricks(att, def, roll, res)
 	await after_attack(att, def, roll, rr, res, {"keywords": cd.keywords})
+	if await tb._group_followups(att, def, roll, res):
+		await tb._sweeping_arc(att, def, w)
