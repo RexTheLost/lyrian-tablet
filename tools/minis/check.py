@@ -8,6 +8,8 @@ Settings come from the environment (nothing about your PC is written in this fil
   LYRIAN_MINI_PACK   the parts-pack folder (the one holding pack.json). Tests that need the full
                      pack read it; without it they use the small stand-in pack in assets/mini_parts.
   LT_WORK            where logs and Godot's user data go (default: ../lt-work beside this project).
+  LT_FIXTURES        the unpacked lyrian-test-fixtures folder (saved characters, tables and minis that
+                     many of our tests read from saves/). Copied into saves/ when missing.
 Each label gets its own user-data folder (APPDATA, LOCALAPPDATA, TEMP, XDG_* on Linux), so jobs
 never share saves and never touch your real Godot settings.
 Scripts named shot_* draw pictures, so they get a real window, placed far off the screen;
@@ -39,6 +41,20 @@ for key, folder in {"APPDATA": "roaming", "LOCALAPPDATA": "local", "TEMP": "temp
     (home / folder).mkdir(parents=True, exist_ok=True)
     env[key] = str(home / folder)
 env.pop("TEST_ONLY", None)
+# Test fixtures: several of our tests read saved characters, tables and minis from the project's saves/
+# folder (which git ignores). LT_FIXTURES names the unpacked lyrian-test-fixtures folder; its saves/ files
+# are copied in when missing. Files already in saves/ are never overwritten.
+fixtures = os.environ.get("LT_FIXTURES", "")
+if fixtures:
+    fx = Path(fixtures) / "saves"
+    if not fx.is_dir():
+        sys.exit(f"STOPPED: LT_FIXTURES is '{fixtures}', which has no saves/ folder")
+    import shutil
+    for f in fx.rglob("*"):
+        dest = project / "saves" / f.relative_to(fx)
+        if f.is_file() and not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, dest)
 draws = task.startswith("shot_")
 cmd = [godot, *(["--position", "-16000,-16000"] if draws else ["--headless"]),
        "--path", str(project), "--log-file", str(evidence / f"{label}-engine.log")]

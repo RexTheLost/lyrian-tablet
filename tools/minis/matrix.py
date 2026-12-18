@@ -2,7 +2,7 @@
 
 usage: python tools/minis/matrix.py <prefix> [--only name,name,...] [--skip name,name,...]
 
-Needs the same environment as check.py (GODOT, LYRIAN_MINI_PACK, optional LT_WORK).
+Needs the same environment as check.py (GODOT, LYRIAN_MINI_PACK, LT_FIXTURES, optional LT_WORK).
 Optional, for the two "character battery" jobs (they build many character files and compare):
   LT_BATTERY_IN    folder of character files for the "battery" job (ours are not shipped:
                    they are converted from a private rules spreadsheet). Without it: job skipped.
@@ -39,6 +39,8 @@ work = Path(os.environ.get("LT_WORK") or project.parent / "lt-work").resolve()
 out = work / "evidence"
 out.mkdir(parents=True, exist_ok=True)
 print("parts pack:", pack, flush=True)
+if not os.environ.get("LT_FIXTURES") and not (project / "saves" / "tables" / "combat-preview.json").is_file():
+    print("WARNING: LT_FIXTURES is not set and saves/ has no test tables: many rules and table jobs will fail", flush=True)
 battery_in, battery_old, edge_old = (os.environ.get(k, "") for k in ("LT_BATTERY_IN", "LT_BATTERY_OLD", "LT_EDGE_OLD"))
 
 jobs = [
