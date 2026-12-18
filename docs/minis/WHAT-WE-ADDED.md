@@ -108,3 +108,15 @@ Mini height follows race and size category, from the pixie (about a third of a h
 ## 13. Rules fixes
 
 About 40 class-ability cards and several reactions now follow their rule text, and the log's privacy scrub is stronger. See FIXES.md.
+
+## 14. Added on 2026-12-18
+
+- **The game finds the full parts pack by itself.** Put the pack folder, named `lyrian-mini-pack`, beside the game, or choose it once inside the game. While the small stand-in pack is in use, the builder and the creator's mini column say so and offer **Choose pack folder...**. The choice is checked, remembered and used at once. New file: `ui/mini_workshop/mini_pack_folder.gd`.
+- **Safer saves.** The table and campaign files are written to a temporary file first and then swapped in, and one backup is kept beside each (`<name>.bak`). If the game ever leaves a broken file, the GM can restore the `.bak` by hand. The campaign autosave skips files that have not changed, and a failed save shows once in the table log. New file: `rules/safe_file.gd`.
+- **The move outline matches the click.** The blue outline no longer offers squares across a rise of 10 ft or more that the click would refuse; it goes around the rise instead.
+- **Laceration Injury and Sickened work as written.** See FIXES.md, entries 36 and 37.
+- **The GM's table when hosting** does less work, and now shows the same as the players' tables: an attacker stays turned toward its target, and a mini that loses HP plays its hit reaction.
+- **A character keeps its mini** when the table saves its file, so the hero still has its mini on another computer.
+- **No leak at Quit** after the table, and no engine error on the campaign's Craft tab.
+
+New tests (see TESTS.md): `regress_move_preview_rise`, `regress_rules_bugs_1218`, `regress_safe_saves`, `regress_host_load`, `shot_host_keep`, `regress_pack_folder`, `regress_quit_leak`, `regress_mini_kept_on_sheet_write`. Picture scripts and a scripted run, for a person to use: `shot_move_preview_rise`, `shot_pack_folder`, `shot_quit_leak`, `quit_leak_run`.

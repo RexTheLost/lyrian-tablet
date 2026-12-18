@@ -22,24 +22,22 @@ You can build a 3D mini from parts: bodies, outfits, hair, hats, cloaks and weap
 ## Get it running in ten minutes
 
 1. **Godot 4.7** (the project says `4.7` in `project.godot`; we used 4.7.2 stable). Use the normal or console build for your system.
-2. **Get the parts pack.** It is a folder of about 477 MB that holds `pack.json`. It is too big to keep in git, so it comes as a separate zip, `lyrian-mini-pack.zip` (about 176 MB). Download it from the Releases page of the repository this branch came from; no account is needed. Unzip it anywhere, for example next to this repository. `lyrian-mini-pack.zip.manifest.txt` lists the zip's SHA-256 and every file in it. To check an unzipped copy, run `python tools/minis/pack_release.py check <pack folder>`.
-3. **Tell the game where the pack is.** Set the environment variable `LYRIAN_MINI_PACK` to that folder.
-   - Windows: `set LYRIAN_MINI_PACK=D:\games\lyrian-mini-pack`
-   - Linux or macOS: `export LYRIAN_MINI_PACK=~/lyrian-mini-pack`
-4. **Start the game with the full pack:**
-   ```
-   godot --path . --script res://tools/private_play.gd
-   ```
-   This script reads `LYRIAN_MINI_PACK`, points the builder at it, and opens the normal main menu.
+2. **Get the parts pack.** It is a folder of about 477 MB that holds `pack.json`. It is too big to keep in git, so it comes as a separate zip, `lyrian-mini-pack.zip` (about 176 MB). Download it from the Releases page of the repository this branch came from; no account is needed. `lyrian-mini-pack.zip.manifest.txt` lists the zip's SHA-256 and every file in it. To check an unzipped copy, run `python tools/minis/pack_release.py check <pack folder>`.
+3. **Put the pack where the game finds it by itself.** Either:
+   - name the unzipped pack folder `lyrian-mini-pack` and put it beside the game's folder (beside the project folder, or beside the game's program for an exported game), or
+   - skip this and choose the folder once inside the game (step 5).
+   The pack folder is the one that holds `pack.json`.
+4. **Start the game normally:** F5 in Godot, or the exported program. Nothing else is needed: no command line and no environment variable.
 5. **Open the builder:** Main menu > **Make a mini** > **Build from parts**. You can also reach it from the character creator's mini panel, or from the mini picker on the table.
+   - If it says "Small stand-in parts pack in use", press **Choose pack folder...** and pick the pack folder. It is checked, remembered and used at once. A wrong folder gives a plain message and changes nothing.
    - To open the builder alone, run: `godot --path . res://tests/mini_builder_launcher.tscn -- --no-update-check --pack=<pack folder>`
 
 **How to tell it worked:**
 
 - Open the builder. The **Body** list should offer 15 bodies, including the heavy bull, centaur and Arachne. The **Outfit** grid should show over a dozen outfits.
-- If you see only one plain body and two outfits, and the creator shows a bare figure, the game is using the small stand-in pack. That means it was not started through `tools/private_play.gd`, or `LYRIAN_MINI_PACK` does not point at the folder that holds `pack.json`.
+- If you see only one plain body and two outfits, a notice "Small stand-in parts pack in use", and a bare figure in the creator, the game is using the small stand-in pack inside the repository (`assets/mini_parts/`). Press **Choose pack folder...**, or check that the `lyrian-mini-pack` folder sits beside the game and holds `pack.json`.
 
-**Important: a normal launch does not use the pack.** A plain F5 in the editor, or a start without `LYRIAN_MINI_PACK`, uses the small stand-in pack inside the repository, `assets/mini_parts/`. Everything else works as in his game. If you use `tools/private_play.gd` with no pack set, it stops with "The mini parts pack is missing".
+**For testers and tools:** the environment variable `LYRIAN_MINI_PACK` still names a pack for one run, and it wins over everything else (Windows: `set LYRIAN_MINI_PACK=%USERPROFILE%\lyrian-mini-pack`; Linux or macOS: `export LYRIAN_MINI_PACK=~/lyrian-mini-pack`). `godot --path . --script res://tools/private_play.gd` also still works: it reads `LYRIAN_MINI_PACK` and opens the normal main menu, and stops with "The mini parts pack is missing" if it is not set. Runs started with `--script` do not look for the pack themselves.
 
 ## The other notes
 
@@ -55,6 +53,7 @@ You can build a 3D mini from parts: bodies, outfits, hair, hats, cloaks and weap
 | [QUESTIONS-FOR-THE-AUTHOR.md](QUESTIONS-FOR-THE-AUTHOR.md) | Rules questions only the author can answer |
 | [NOTES-FOR-AI-ASSISTANTS.md](NOTES-FOR-AI-ASSISTANTS.md) | A short briefing for an AI coding assistant |
 | [CREDITS.md](CREDITS.md) | Who made what |
-| [patches/](patches/) | `start-combat-scroll_for-0.28.18.patch`: only the Start combat window fix, for your untouched 0.28.18 |
+| [IDEAS-AND-SUGGESTIONS.md](IDEAS-AND-SUGGESTIONS.md) | Ideas for you to take or leave, with how hard each is and who it helps |
+| [patches/](patches/) | `start-combat-scroll_for-0.28.18.patch`: only the Start combat window fix, for your untouched 0.28.18. `2026-12-18/`: the per-file diffs of that day's fixes to your files, as a record (see FIXES.md) |
 
 The test runners and pack tools are in `tools/minis/`.

@@ -1,0 +1,64 @@
+--- a/ui/table/table.gd
++++ b/ui/table/table.gd
+@@ -1153,6 +1153,7 @@
+ var _prop_scenes := {}
+ var _prop_tint_mats := {}
+ var props_root: Node3D
++var _props_key := "-"            # PRIVATE BUILD 2026-12-18 (host load; Claude Opus): the prop list the models were made from
+ var prop_nodes: Array = []      # [node, prop dict]
+ 
+ 
+@@ -1247,6 +1248,13 @@
+ 	if props_root == null:
+ 		props_root = Node3D.new()
+ 		map_root.add_child(props_root)
++	# PRIVATE BUILD 2026-12-18 (host load; Claude Opus): the models are made again only when the prop list changed
++	# (the map editor redraws the map for every brushed square)
++	var key := JSON.stringify(state.map.props)
++	if key == _props_key and prop_nodes.size() == props_root.get_child_count():
++		_prop_fog()
++		return
++	_props_key = key
+ 	for n in props_root.get_children():
+ 		n.queue_free()
+ 	prop_nodes.clear()
+@@ -1542,17 +1550,33 @@
+ 
+ func _rebuild_tokens() -> void:
+ 	_draw_light()
++	# PRIVATE BUILD 2026-12-18 (host load; Claude Opus): like a player's table (apply_snapshot), a token whose
++	# signature did not change keeps its node (and its mini) and is only put in place and updated; the rest are made again.
+ 	# throws round (2026-12-11): a mini in the middle of a move carries on with it in its new node (see TokenMini.carry_on)
++	var old := token_nodes
++	token_nodes = {}
+ 	var carry := {}
+-	for id in token_nodes:
+-		carry[id] = _move_of(token_nodes[id])
+-	for id in token_nodes:
+-		token_nodes[id].queue_free()
+-	token_nodes.clear()
+ 	for t in state.tokens:
+-		_make_token(t)
++		var tid := int(t.id)
++		var node = old.get(tid)
++		if is_instance_valid(node) and not node.is_queued_for_deletion() and str(node.get_meta("sig", "")) == _token_sig(t):
++			old.erase(tid)
++			token_nodes[tid] = node
++			node.position = _token_pos(t)
++			_update_token_label(t)
++		else:
++			if is_instance_valid(node):
++				carry[tid] = _move_of(node)
++				old.erase(tid)
++				node.queue_free()
++			_make_token(t)
++	for id in old:
++		if is_instance_valid(old[id]):
++			old[id].queue_free()
+ 	for id in carry:
+ 		_carry_move(id, carry[id])
++	_refresh_token_list()
++	_show_info()
+ 
+ 
+ ## The move a token's mini is in the middle of ([] = none): [clip, position, last clip].

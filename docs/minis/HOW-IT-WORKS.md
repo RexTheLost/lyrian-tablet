@@ -14,8 +14,10 @@ The code lives in `ui/mini_workshop/`. The main pieces are:
 
 ## Finding the pack
 
-- `MiniWorkshop.default_pack` starts as `res://assets/mini_parts`, the small stand-in pack inside the repository.
-- `tools/private_play.gd` sets it from the environment variable `LYRIAN_MINI_PACK` and then opens the normal main menu.
+- `MiniWorkshop.default_pack` takes its first value from `ui/mini_workshop/mini_pack_folder.gd` (added 2026-12-18). It checks, in order: the environment variable `LYRIAN_MINI_PACK`; the folder saved in the game's user data (`user://mini_pack.cfg`); a `lyrian-mini-pack` folder holding `pack.json`, beside the project folder, beside the program, or in user data; and last the small stand-in pack inside the repository, `res://assets/mini_parts`. A folder counts only if its `pack.json` reads, lists bodies, and has pack version 0 to 2.
+- Runs started with `--script` (tests and tools) keep the stand-in and name their pack themselves.
+- While the stand-in is in use, the builder and the creator's mini column show a notice and a **Choose pack folder...** button. A chosen folder is checked, saved to `user://mini_pack.cfg` and used at once.
+- `tools/private_play.gd` still sets the pack from `LYRIAN_MINI_PACK` and then opens the normal main menu.
 - The test launcher `tests/mini_builder_launcher.tscn` takes `--pack=<folder>`.
 - Tests read `LYRIAN_MINI_PACK`, or the pack path given as an argument.
 - A pack is any folder with a `pack.json` in it.

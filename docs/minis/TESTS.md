@@ -26,13 +26,13 @@ Each job gets its own user-data folder, so tests never share saves and never tou
 
 **On a fresh checkout,** his own suite reports 2,578 passed rather than 2,579. His `test_app_log_privacy` crashes before it counts, because it expects a log folder that a fresh checkout does not have. This is the same on his untouched 0.28.18.
 
-**Only his suite:** `godot --headless --path . --script res://tests/run_tests.gd`. This is his own runner and is unchanged.
+**Only his suite:** `godot --headless --path . --script res://tests/run_tests.gd`. This is his own runner. One line was added on 2026-12-18: his campaign test now also removes the `campaign.json.bak` file that the safe saves keep, otherwise its folder stays and the next run fails (FIXES.md, entry 38).
 
 ## What each job proves, and the totals to expect
 
-These totals come from our last full run (44 jobs: 12,551 passed, 0 failed, with the 81 battery rows included). Counts move when tests are added. The edit-mini-hands count moves by a few from run to run (it picks some loadouts at random). What matters is **0 failed** and no job "not ok".
+These totals come from our last full run (52 jobs: 18,135 passed, 0 failed, with the 81 battery rows included). Counts move when tests are added. The edit-mini-hands count moves by a few from run to run (it picks some loadouts at random). What matters is **0 failed** and no job "not ok".
 
-**His suites** (his files, unchanged):
+**His suites** (his files; `run_tests.gd` has one added line, see below):
 
 | Job | Script | Checks | What it proves |
 |---|---|---|---|
@@ -87,6 +87,19 @@ These totals come from our last full run (44 jobs: 12,551 passed, 0 failed, with
 | edit-mini-hands | regress_edit_mini_hands | 53-57 | "Edit this mini" opens the builder holding the sheet's weapons, through preview, builder, Try its moves, save and edit again |
 | start-combat-window | shot_start_combat_many | 18 | Your Start combat window with 17 and 40 tokens: the buttons stay on the screen, the list scrolls, combat starts. **This job opens a real window**, placed far off the screen (it measures real screen positions, so it cannot run headless) |
 
+**Ours, fixes of 2026-12-18** (FIXES.md, entries 35 to 42):
+
+| Job | Script | Checks | What it proves |
+|---|---|---|---|
+| move-preview-rise | regress_move_preview_rise | 5,217 | On 12 small maps, every square the move outline offers is accepted by the click, and every square the click accepts within the move is offered at the right cost. Old code: 883 failed |
+| rules-bugs-1218 | regress_rules_bugs_1218 | 42 | Laceration Injury opens when the last AP is spent, once per turn; Sickened lowers the rolls that use the four stats and nothing else. Old code: 15 failed. It also prints two INFO lines about two armours with no loadout (a report only, see QUESTIONS-FOR-THE-AUTHOR.md) |
+| safe-saves | regress_safe_saves | 49 | Table, campaign and scene saves go through a temporary file and keep one `.bak`; a failed write leaves the old file and is reported; the autosave skips unchanged files. Old code: 20 failed |
+| host-load | regress_host_load | 24 | The GM's change check skips the map picture unless it changed, and the campaign view is checked every 0.25 s; everything that changes is still sent. No network: the link is a stand-in. Old code: 3 failed |
+| host-keep | shot_host_keep | 146 | The GM's table keeps the node and mini of unchanged tokens, and props are made again only when the prop list changes; sword and shield stay in the hands at every step. Old code: 4 failed. **This job opens a real window**, placed off the screen |
+| pack-folder | regress_pack_folder | 50 | Which parts pack a plain launch uses, in order; a wrong folder changes nothing; `--script` runs keep the stand-in. Old code: 1 failed |
+| quit-leak | regress_quit_leak | 13 | Cached minis are freed, so nothing leaks at Quit after the table. Old code: 2 failed |
+| mini-kept | regress_mini_kept_on_sheet_write | 43 | A character file keeps its own mini, byte for byte, when the table writes it (item use, equip, award, interlude, crafting, the online save). Old code: 8 failed |
+
 A job is "ok" only when its exit code is 0, it failed nothing, and it passed something. Any "Node not inside tree" engine error also fails a job.
 
 ## Picture scripts (`shot_*`, `dump_*`)
@@ -117,5 +130,25 @@ These draw sheets or dump poses for a person to look at. They are not pass or fa
     - a thrown-weapon attack on the table;
     - going down at 0 HP through damage;
     - four pixies in one square.
+- **A second click-through sweep (2026-12-18)** ran the same way, on a fresh copy of this build and on an untouched 0.28.18 for the fight items. It found four faults: a hero file losing its mini after a potion, the campaign Craft tab's engine error (both fixed, FIXES.md entries 42 and 43), the Encounter Conclusion offering two of five actions (his game; not changed), and the Bullfolk and Cowfolk minis (a question for the author). Walked through with no fault:
+  - Finish encounter and a second fight: the downed hero comes back at 1 HP with an injury; AP, RP and initiative reset; HP and mana carry over.
+  - Spells from the turn panel (Magic Missile), with mana and AP spent.
+  - A thrown-weapon attack: the weapon returns to the hand, as the Thrown property says.
+  - A hero brought to 0 HP by real damage: Downed and Prone, the mini lies down, and only the rulebook's downed actions are offered.
+  - Conditions: Daze, Stunned, Burning, Prone and Unbalanced, and removing each one.
+  - Save mid-fight, quit, reopen and load: round, order, whose turn, conditions, an injury and a downed hero came back.
+  - Four Tiny pixies in one square; big bodies against walls and next to each other.
+  - Weapon cards, the inventory, and changing weapon mid-fight; bow and musket shots.
+  - The table's Display window: minis off and on, the mark shapes, and all seven sliders.
+  - All 46 race and sub-race picks built to the Review page with an automatic mini; five random characters.
+  - A new campaign with every tab opened (the AI GM tab was not opened), and the Job, Train and Rest interlude actions.
+  - **Not covered in that sweep:**
+    - an area spell and a saving throw;
+    - a spell on an ally;
+    - a lasting spell effect across save and load;
+    - where arrows and bullets start and end (the 3D dice covered the view);
+    - healing a downed hero with a potion (a potion is self only on the table);
+    - the interlude shop;
+    - a real second computer (a second copy with two hero files stood in for it).
 - **A recorded tutorial run** went through getting in, building a character and its mini, and a small fight.
-- **Never tested, by rule:** Play online, Quick Play (the AI GM), the self-updater, online key boxes, the bug-report Send button, and the picture-mini Make button. These reach the internet or someone else's service. Our changes do not touch their code paths, apart from the menu button that leads to them.
+- **Never tested, by rule:** Play online, Quick Play (the AI GM), the self-updater, online key boxes, the bug-report Send button, and the picture-mini Make button. These reach the internet or someone else's service. Our changes do not touch their code paths, apart from the menu button that leads to them, and two changes of 2026-12-18 in `ui/table/table_net.gd` (the host's cheaper change check, and the player's own sheet save after a GM change). Those two are tested only inside one game.

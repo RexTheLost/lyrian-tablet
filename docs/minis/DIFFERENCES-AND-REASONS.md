@@ -17,6 +17,7 @@ For every system we added, and every change to the author's code, this file give
   - `ui/creator/creator.gd` +110 / -11
   - `ui/sheet/sheet_pages.gd` +102 / -16
   - `ui/menu/menu.gd` +57 / -4
+- **The 2026-12-18 fixes** (section 9) came after the numbers above were measured. They change three more of his files (`rules/battle_map.gd`, `rules/campaign.gd` and `tests/run_tests.gd`), so **27 of his files are now changed**, and none are removed. The other files they touch were already in the list. The line counts and the number of new files above are from before these fixes and have not been measured again.
 - **Comments in our code:** every changed block in his files carries a comment that starts `PRIVATE BUILD` (with a date and what it is for) or `PRIVATE PROTOTYPE`. Search for those words to find our code.
 - **Left untouched:** his `.import` and `.uid` files. Godot rewrites them on import, but those changes are not part of this branch.
 
@@ -107,3 +108,37 @@ For every system we added, and every change to the author's code, this file give
   - His build listed one "surprised" box per token with no height limit, so with many tokens the start button went off the screen.
   - Ours puts the boxes in a scroll area, at most half the screen high; with few tokens it looks the same.
   - Why: combat could not be started with 17 or more tokens on a 900-pixel-high screen. A stand-alone patch for his 0.28.18 is in `patches/`.
+
+## 9. Fixes of 2026-12-18
+
+Each change below is marked `PRIVATE BUILD 2026-12-18` in his files. FIXES.md (entries 35 to 43) has how to see each fault, the tests, and what was not done. The per-file diffs are in `patches/2026-12-18/`.
+
+- **Move outline** (`rules/table_state.gd`, `rules/battle_map.gd`, `ui/table/table.gd`):
+  - His build: the click refused a step up of 10 ft or more, but the blue outline did not test it, so it offered squares the click then refused.
+  - Ours: the click's height test is moved, unchanged, into one place (`steep_rise`, `rises_stop`, `rise_refusal`), and the outline's path search uses it, going around a rise instead of across it.
+  - Why: the outline should show only squares the click accepts. The click itself allows exactly what it allowed before.
+- **Laceration Injury and Sickened** (`rules/combat.gd`, `rules/abilities.gd`, `ui/table/table.gd`):
+  - His build: Laceration was checked at the end of the turn when AP was 0, also after Daze or Stun. Sickened was a label only.
+  - Ours: Laceration deals its 1d6 the moment a paid action spends the last AP, once per turn. Sickened lowers the four stats by 1 in rolls that use them (accuracy, damage with Power, saves, ability formulas with dice).
+  - Why: the rulebook says "immediately" for Laceration, and the Sickened keyword says the stats are treated as 1 lower in rolls.
+- **Safe saves** (`rules/campaign.gd`, `ui/table/table.gd`, `ui/table/campaign_panel.gd`, `tests/run_tests.gd`; our new `rules/safe_file.gd`):
+  - His build: the table and campaign files were written straight over the old ones. `Campaign.save` dropped a failure silently. The 20-second autosave rewrote unchanged files.
+  - Ours: write to a temporary file, check it, keep one `.bak`, then rename over the target, the same way his creator already saves heroes. `Campaign.save` and `save_scene` return an Error. The autosave skips unchanged files and logs a failure once. His test suite gets one line, so his campaign test also removes the new `.bak` file.
+  - Why: a crash or a failed write during a save should never destroy a campaign.
+- **The GM's game when hosting** (`ui/table/table_net.gd`, `ui/table/campaign_panel.gd`, `rules/table_state.gd`, `ui/table/table.gd`):
+  - His build: every 0.25 s the host turned the whole table, map picture included, into text to look for a change; the campaign view was checked every frame; and after each action every token, mini and prop was made again.
+  - Ours: the picture is hashed only when it changes; the campaign view is checked on the same 0.25 s timer; tokens whose signature did not change keep their node and mini, the same rule his player-side code already uses; props are made again only when the prop list changes.
+  - Why: less work for the GM's computer, most of all with many minis (not timed on a phone or headset). A visible side effect: on the GM's table an attacker now stays turned toward its target, and a mini that loses HP plays its hit reaction, as on players' tables.
+- **Minis freed at Quit** (`ui/user_minis.gd`):
+  - His build: the cache of generated mini models held nodes outside the tree that were never freed.
+  - Ours: a small holder frees each cached model when the cache lets it go, and the cache is emptied when the program closes.
+  - Why: with our parts minis on the table, hundreds of objects were reported as leaked at Quit (294 with 8 minis; 1,184 with 24 minis over 3 visits). Now 0.
+- **Character files keep their mini** (`ui/table/table.gd` `store_sheet`, `ui/table/table_net.gd` `_save_my_sheet`, `ui/user_minis.gd`):
+  - His build: the table takes the embedded mini off the token's copy of the sheet, and a sheet rebuilt by `Encounter.adjust_sheet` keeps only `Character.CAMPAIGN_KEYS`, so the next write of the character file dropped the mini.
+  - Ours: before writing the character file, the file's own mini is put back, with the same bytes and recipe. The token's copy is not changed.
+  - Why: a hero lost its mini on every other computer after drinking a potion, equipping, or being awarded at the end of an encounter. We did not add `mini_file` to `CAMPAIGN_KEYS`, because that would put the 1.5 MB mini into the token's sheet, the table save, the campaign copy and the network messages.
+- **Finding the parts pack** (ours only: new `ui/mini_workshop/mini_pack_folder.gd`, `mini_workshop.gd`, `creator_mini.gd`):
+  - Before: a plain launch used the small stand-in pack; the full pack needed `tools/private_play.gd` and `LYRIAN_MINI_PACK`.
+  - Now: `LYRIAN_MINI_PACK`, then a folder saved in the game's user data, then a `lyrian-mini-pack` folder beside the project or the program or in user data, then the stand-in. While the stand-in is in use, a notice and a **Choose pack folder...** button show. No file of his is changed.
+  - Why: a player should get the full pack without a command line or an environment variable. The pack folder sits beside the project, not inside it, so Godot never imports it.
+- **The campaign Craft tab** (ours: our GM gathering bonus row in `ui/table/campaign_panel.gd`): the row was added twice and printed an engine error each time the tab opened. One line removed.

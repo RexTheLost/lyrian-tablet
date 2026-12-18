@@ -1,0 +1,11 @@
+--- a/feature/ui/table/table_net.gd
++++ b/feature/ui/table/table_net.gd
+@@ -561,7 +561,7 @@
+ 	if typeof(d) != TYPE_DICTIONARY or str(d.get("name", "")) != str(s.get("name", "")):
+ 		return
+ 	var f := FileAccess.open(Session.sheet_path, FileAccess.WRITE)
+-	f.store_string(JSON.stringify(s, "\t"))
++	f.store_string(JSON.stringify(UserMinis.keep_in_file(s, d), "\t"))      # PRIVATE BUILD 2026-12-18 (the file keeps its own mini; Claude Opus)
+ 	f.close()
+ 	tb._log("[color=#2f6b2a][Online] Your character sheet was updated and saved.[/color]")
+ 

@@ -1,0 +1,44 @@
+--- a/ui/table/campaign_panel.gd
++++ b/ui/table/campaign_panel.gd
+@@ -14,6 +14,7 @@
+ var body: VBoxContainer
+ var tab := "Log"
+ var _save_t := 0.0
++var _save_fail := ""     # PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): the save failure last logged
+ var gather_gm_bonus := 0      # PRIVATE BUILD (inventory): the GM's bonus box for gathering (tools give no number)
+ var _sent_hash := 0
+ var _edit_id := ""               # journal entry being edited
+@@ -78,12 +79,21 @@
+ 		"" if not AiGm.quick_of(c).is_empty() else (" Session %d." % c.session) if c.session > 0 else " Start a session from Campaign → Session."])
+ 
+ 
+-func save_now() -> void:
++## PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): only_if_changed (the autosave) skips a file whose text
++## is the same as its last good save; a failed save goes to the table log once, not every 20 s.
++func save_now(only_if_changed := false) -> void:
+ 	var c := camp()
+ 	if c == null:
+ 		return
+-	c.save_scene(c.current_scene, tb.state.to_dict())
+-	c.save()
++	const SafeFile := preload("res://rules/safe_file.gd")
++	var why := ""
++	if c.save_scene(c.current_scene, tb.state.to_dict(), only_if_changed) != OK:
++		why = SafeFile.last_error
++	if c.save(only_if_changed) != OK:
++		why = SafeFile.last_error
++	if why != "" and why != _save_fail:
++		tb._log("[color=#b03a2e]Campaign not saved: %s. The last saved copy is unchanged.[/color]" % why)
++	_save_fail = why
+ 
+ 
+ func _exit_tree() -> void:
+@@ -97,7 +107,7 @@
+ 	_save_t += delta
+ 	if _save_t >= AUTOSAVE:
+ 		_save_t = 0.0
+-		save_now()
++		save_now(true)      # PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): skip when nothing changed
+ 	# online: share the campaign view with the players when it changes
+ 	if tb.net and tb.net.role == "host" and tb.net.link.open and not tb.net.peers.is_empty():
+ 		var v := c.public_view()

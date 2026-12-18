@@ -1,0 +1,40 @@
+--- a/rules/campaign.gd
++++ b/rules/campaign.gd
+@@ -127,14 +127,14 @@
+ 	_next = int(d.get("next", 1))
+ 
+ 
+-func save() -> void:
++## PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): saved through rules/safe_file.gd (temporary file,
++## rename, one .bak); returns the error instead of dropping it. only_if_changed: the autosave's skip.
++func save(only_if_changed := false) -> Error:
+ 	if dir == "":
+-		return
++		return OK
+ 	DirAccess.make_dir_recursive_absolute(dir.path_join("scenes"))
+-	var f := FileAccess.open(dir.path_join("campaign.json"), FileAccess.WRITE)
+-	if f:
+-		f.store_string(JSON.stringify(to_dict(), "\t"))
+-		f.close()
++	const SafeFile := preload("res://rules/safe_file.gd")
++	return SafeFile.write_text(dir.path_join("campaign.json"), JSON.stringify(to_dict(), "\t"), only_if_changed)
+ 
+ 
+ func new_id() -> String:
+@@ -192,12 +192,11 @@
+ 	return true
+ 
+ 
+-func save_scene(sid: String, table: Dictionary) -> void:
++## PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): as save() above.
++func save_scene(sid: String, table: Dictionary, only_if_changed := false) -> Error:
+ 	DirAccess.make_dir_recursive_absolute(dir.path_join("scenes"))
+-	var f := FileAccess.open(scene_path(sid), FileAccess.WRITE)
+-	if f:
+-		f.store_string(JSON.stringify(table, "\t"))
+-		f.close()
++	const SafeFile := preload("res://rules/safe_file.gd")
++	return SafeFile.write_text(scene_path(sid), JSON.stringify(table, "\t"), only_if_changed)
+ 
+ 
+ func load_scene(sid: String) -> Dictionary:

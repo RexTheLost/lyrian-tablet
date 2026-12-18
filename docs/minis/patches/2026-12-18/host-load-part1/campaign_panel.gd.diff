@@ -1,0 +1,22 @@
+--- a/ui/table/campaign_panel.gd
++++ b/ui/table/campaign_panel.gd
+@@ -16,6 +16,7 @@
+ var _save_t := 0.0
+ var gather_gm_bonus := 0      # PRIVATE BUILD (inventory): the GM's bonus box for gathering (tools give no number)
+ var _sent_hash := 0
++var _share_t := 0.0             # PRIVATE BUILD 2026-12-18 (host load; Claude Opus): time since the last share check
+ var _edit_id := ""               # journal entry being edited
+ var _new_scene_name := "New scene"
+ var _summary := ""
+@@ -99,6 +100,11 @@
+ 		_save_t = 0.0
+ 		save_now()
+ 	# online: share the campaign view with the players when it changes
++	# PRIVATE BUILD 2026-12-18 (host load; Claude Opus): checked on the table's 0.25 s timer, not every frame
++	_share_t += delta
++	if _share_t < TableNet.SNAPSHOT_EVERY:
++		return
++	_share_t = 0.0
+ 	if tb.net and tb.net.role == "host" and tb.net.link.open and not tb.net.peers.is_empty():
+ 		var v := c.public_view()
+ 		var h := JSON.stringify(v).hash()
