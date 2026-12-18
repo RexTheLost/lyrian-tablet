@@ -92,6 +92,8 @@ jobs += [
     ("hat-fit", "regress_hat_fit", [pack]),
     ("weapon-handling", "regress_weapon_handling", [pack]),
     ("weapon-hands-2", "regress_weapon_hands_2", [pack]),
+    ("edit-mini-hands", "regress_edit_mini_hands", [pack]),
+    ("start-combat-window", "shot_start_combat_many", ["-", 17, 40]),   # opens a real window, off the screen
 ]
 EXPECTED_ROWS = {"edge": 54, "battery": None}   # battery: as many rows as files given
 jobs = [j for j in jobs if (not only or j[0] in only) and j[0] not in skip and (project / "tests" / (j[1] + ".gd")).is_file()]
