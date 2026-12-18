@@ -1153,6 +1153,7 @@ var _prop_catalog: Array = []
 var _prop_scenes := {}
 var _prop_tint_mats := {}
 var props_root: Node3D
+var _props_key := "-"            # PRIVATE BUILD 2026-12-18 (host load; Claude Opus): the prop list the models were made from
 var prop_nodes: Array = []      # [node, prop dict]
 
 
@@ -1247,6 +1248,13 @@ func _rebuild_props() -> void:
 	if props_root == null:
 		props_root = Node3D.new()
 		map_root.add_child(props_root)
+	# PRIVATE BUILD 2026-12-18 (host load; Claude Opus): the models are made again only when the prop list changed
+	# (the map editor redraws the map for every brushed square)
+	var key := JSON.stringify(state.map.props)
+	if key == _props_key and prop_nodes.size() == props_root.get_child_count():
+		_prop_fog()
+		return
+	_props_key = key
 	for n in props_root.get_children():
 		n.queue_free()
 	prop_nodes.clear()
@@ -1542,17 +1550,33 @@ func _initials(n: String) -> String:
 
 func _rebuild_tokens() -> void:
 	_draw_light()
+	# PRIVATE BUILD 2026-12-18 (host load; Claude Opus): like a player's table (apply_snapshot), a token whose
+	# signature did not change keeps its node (and its mini) and is only put in place and updated; the rest are made again.
 	# throws round (2026-12-11): a mini in the middle of a move carries on with it in its new node (see TokenMini.carry_on)
+	var old := token_nodes
+	token_nodes = {}
 	var carry := {}
-	for id in token_nodes:
-		carry[id] = _move_of(token_nodes[id])
-	for id in token_nodes:
-		token_nodes[id].queue_free()
-	token_nodes.clear()
 	for t in state.tokens:
-		_make_token(t)
+		var tid := int(t.id)
+		var node = old.get(tid)
+		if is_instance_valid(node) and not node.is_queued_for_deletion() and str(node.get_meta("sig", "")) == _token_sig(t):
+			old.erase(tid)
+			token_nodes[tid] = node
+			node.position = _token_pos(t)
+			_update_token_label(t)
+		else:
+			if is_instance_valid(node):
+				carry[tid] = _move_of(node)
+				old.erase(tid)
+				node.queue_free()
+			_make_token(t)
+	for id in old:
+		if is_instance_valid(old[id]):
+			old[id].queue_free()
 	for id in carry:
 		_carry_move(id, carry[id])
+	_refresh_token_list()
+	_show_info()
 
 
 ## The move a token's mini is in the middle of ([] = none): [clip, position, last clip].
@@ -2435,7 +2459,9 @@ func _recompute_reach() -> void:
 		mm.instance_count = 0
 		_show_hover()
 		return
-	reach = state.move_reach(t, budget, move_mode, climb_full_speed(t))
+	# PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): offer only what the click accepts (no 10 ft rise
+	# unless this move may climb it; the mode the click will use: out of a fight it moves as "move")
+	reach = state.move_reach(t, budget, move_mode, climb_full_speed(t), rises_stop(t, "gm" if gm_move else (move_mode if in_combat() else "move"), gm_move))
 	mm.instance_count = 0
 	_draw_reach_outline(t)
 	_show_hover()
@@ -2540,6 +2566,27 @@ func _move_selected(path: Array[Vector2i]) -> void:
 	await _move_token(t, path, reach, move_mode, gm_move)
 
 
+## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): the click's raised-ground test, shared with the move
+## preview. Does this way of moving stop at a 10 ft rise? Not for the GM, the Climb move, the Climbing
+## condition, climbers, a staff, flyers or chess-piece moves (`mode` as the click uses it).
+func rises_stop(t: Dictionary, mode: String, gm: bool) -> bool:
+	var fm: Dictionary = t.get("free_move", {})
+	return not gm and mode != "climb" and not cmb().has_cond(t, "climbing") and not cmb().has_flag(t, "climber") and not t.has("staff") and not cmb().is_flying(t) and str(fm.get("piece", "")) == ""
+
+
+## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): the height of the first rise on `path` that this
+## move may not walk up (TableState.steep_rise), or 0 when the path is fine. Going down is never refused here.
+func rise_refusal(t: Dictionary, path: Array, mode: String, gm: bool) -> int:
+	if not rises_stop(t, mode, gm):
+		return 0
+	var prev := TableState.cell_of(t)
+	for c in path:
+		if state.steep_rise(prev, c):
+			return state.height_at(c) - state.height_at(prev)
+		prev = c
+	return 0
+
+
 func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in: String, gm: bool) -> void:
 	var ft: int = rch[path[-1]].cost
 	var moves := BattleMap.move_actions(ft, _token_speed(t))
@@ -2557,16 +2604,13 @@ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in:
 		_log("[color=#%s]%s is in the air: no movement until landing (end of turn).[/color]" % [C_BAD.to_html(false), t.name])
 		moving = false
 		return
-	if not gm and mode != "climb" and not cmb().has_cond(t, "climbing") and not cmb().has_flag(t, "climber") and not t.has("staff") and not cmb().is_flying(t) and str(fm.get("piece", "")) == "":
+	# PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): the test moved into rise_refusal(), shared with the move preview
+	var rise_ft_ := rise_refusal(t, path, mode, gm)
+	if rise_ft_ > 0:
 		# raised ground: a 10 ft rise needs climbing (Cave Raider, Ninja Run)
-		var hprev := state.height_at(TableState.cell_of(t))
-		for pc_ in path:
-			var hh := state.height_at(pc_)
-			if hh - hprev >= 10:
-				_log("[color=#%s]A %d ft rise: %s would need to climb (pick Climb in the Move list).[/color]" % [C_BAD.to_html(false), hh - hprev, t.name])
-				moving = false
-				return
-			hprev = hh
+		_log("[color=#%s]A %d ft rise: %s would need to climb (pick Climb in the Move list).[/color]" % [C_BAD.to_html(false), rise_ft_, t.name])
+		moving = false
+		return
 	if in_combat() and not gm and str(fm.get("piece", "")) == "" and path.size() > 1:
 		# the move is declared: enemies may react first (a slow cuts it short; stunned, rooted or
 		# knocked prone cancels it — nothing spent)
@@ -3456,7 +3500,7 @@ func do_check(t: Dictionary, what: String, skill: String, dc: int) -> Dictionary
 			await _check_tricks(t, r)
 			return r
 		"save":
-			var r := Checks.save(dice, ch, dc)
+			var r := Checks.save(dice, ch, dc, -cmb().sick_less(t))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened
 			_log("[b]%s[/b] save vs Potency %d: 2d10 [%d, %d] %+d = [b]%d[/b] %s" % [t.name, r.potency, r.rolls[0], r.rolls[1], r.bonus, r.total, _mark(r.success)])
 			var rerolled := false
 			while true:
@@ -3471,7 +3515,7 @@ func do_check(t: Dictionary, what: String, skill: String, dc: int) -> Dictionary
 					break
 				_pay_trick(o)
 				rerolled = true
-				r = Checks.save(dice, ch, dc)
+				r = Checks.save(dice, ch, dc, -cmb().sick_less(t))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened
 				_log("   %s (%s): rerolled — 2d10 [%d, %d] %+d = [b]%d[/b] %s" % [o.ab.name, o.user.name, r.rolls[0], r.rolls[1], r.bonus, r.total, _mark(r.success)])
 				if str(o.do) == "reroll_fail":
 					break
@@ -3764,12 +3808,12 @@ func save_table(path := "") -> String:
 	DirAccess.make_dir_recursive_absolute(tables_dir())
 	if path == "":
 		path = table_path_for(state.map.name)
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		_log("[color=#%s]Could not save table %s: %s.[/color]" % [C_BAD.to_html(false), path.get_file(), error_string(FileAccess.get_open_error())])
+	# PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): temporary file + rename + one .bak (rules/safe_file.gd);
+	# a failed save leaves the old file as it was and says why in the log
+	const SafeFile := preload("res://rules/safe_file.gd")
+	if SafeFile.write_text(path, JSON.stringify(state.to_dict(), "\t")) != OK:
+		_log("[color=#%s]Could not save table %s: %s.[/color]" % [C_BAD.to_html(false), path.get_file(), SafeFile.last_error])
 		return ""
-	f.store_string(JSON.stringify(state.to_dict(), "\t"))
-	f.close()
 	table_path = path
 	return path
 
@@ -4083,6 +4127,7 @@ func cmb() -> Combat:
 		combat = Combat.new(state, dice, rd, characters)
 		state.vision = func(v, t): return combat.can_see(v, t)
 		state.move_ignore = func(t): return _move_ignore(t)
+		combat.log_line = func(l): _log(l)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Laceration lines from spend_ap
 	return combat
 
 
@@ -6512,7 +6557,7 @@ func _execute_ability_inner(user: Dictionary, ab: Dictionary, targets: Array, x:
 				opts[2].ok = false
 			akind = await _ask_for(user, str(ab.name), "Which attack?", opts) if not _auto_for(user) else "light"
 			if akind != "light" and int(ab.ap) == 1 and c.active():
-				user.ap = int(user.ap) - 1
+				cmb().spend_ap(user, 1)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): paid AP (Laceration)
 		var count := x if str(atk.get("count", "1")) == "x" else int(atk.get("count", "1"))
 		var wpn := a.weapon_for(user, ab, w)
 		var mods := a.attack_mods(user, ab, w)
@@ -6984,7 +7029,7 @@ func _cut_magic(user: Dictionary, ab: Dictionary, targets: Array) -> void:
 		var kind := "heavy"
 		if int(user.get("ap", 0)) >= 1 and c.active() and not _auto_for(user):
 			if await _ask_for(user, str(ab.name), "Overcharge: spend 1 more AP for a Precise attack?", [{"id": "no", "label": "Heavy"}, {"id": "yes", "label": "Precise (+1 AP)"}]) == "yes":
-				user.ap = int(user.ap) - 1
+				cmb().spend_ap(user, 1)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): paid AP (Laceration)
 				kind = "precise"
 		var src := state.token(int(m.src))
 		var pot := c.potency_of(src if not src.is_empty() else tgt)
@@ -8617,7 +8662,7 @@ func _begin_terrain(user: Dictionary, ab: Dictionary, tr: Dictionary, vars: Dict
 		"left": cells, "area": area, "range": maxi(5, int(abl().range_for(user, ab, _weapon_of(user)))), "placed": [], "height": int(tr.get("height", 0))}
 	if int(tr.get("height", 0)) > 0 and int(user.get("mana", 0)) >= 1 and int(user.get("ap", 0)) >= 1 and in_combat() and not _auto_for(user) and tr.get("overcharge", false):
 		if await _ask_for(user, str(ab.name), "Overcharge: 1 AP and 1 mana to raise it another 10 ft?", [{"id": "no", "label": "10 ft"}, {"id": "yes", "label": "20 ft (1 AP, 1 mana)"}]) == "yes":
-			user.ap = int(user.ap) - 1
+			cmb().spend_ap(user, 1)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): paid AP (Laceration)
 			user.mana = int(user.mana) - 1
 			pending_terrain.height = int(tr.height) + 10
 	target_mode = "terrain"
@@ -9245,7 +9290,7 @@ func remote_intent(peer: int, key: String, m: Dictionary) -> void:
 				mp.append_array(cells)
 				await _move_token(t, mp, path_reach(mp, ck.costs), str(rb.mode), false)
 				return
-			var rch := state.move_reach(t, int(rb.budget), str(rb.mode), climb_full_speed(t))
+			var rch := state.move_reach(t, int(rb.budget), str(rb.mode), climb_full_speed(t), rises_stop(t, str(rb.mode) if in_combat() else "move", false))	  # PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): the same reach as the outline
 			var path := BattleMap.path_to(rch, dest) if rch.has(dest) else ([] as Array[Vector2i])
 			if path.is_empty():
 				net.toast(peer, "%s can't reach that square." % t.name)
@@ -9539,8 +9584,9 @@ func store_sheet(t: Dictionary, out: Dictionary) -> void:
 		t.sheet = out
 	var path := str(t.get("character", ""))
 	if path != "" and FileAccess.file_exists(path):
+		var on_disk := UserMinis.for_disk(path, out)      # PRIVATE BUILD 2026-12-18 (the file keeps its own mini; Claude Opus)
 		var f := FileAccess.open(path, FileAccess.WRITE)
-		f.store_string(JSON.stringify(out, "\t"))
+		f.store_string(JSON.stringify(on_disk, "\t"))
 		f.close()
 	if Session.campaign and not is_client():
 		Session.campaign.keep_sheet(Campaign.char_key(out, str(t.get("owner", ""))), out, str(t.get("owner", "")))

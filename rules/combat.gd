@@ -134,6 +134,7 @@ var state: TableState
 var dice: Dice
 var rd: RulesData
 var characters: Dictionary   # token id -> Character (player characters)
+var log_line := Callable()   # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): the table's log, for lines from spend_ap (Laceration)
 
 
 func _init(s: TableState, d: Dice, r: RulesData, chars: Dictionary) -> void:
@@ -322,6 +323,14 @@ func stat_bonus(t: Dictionary, stat: String) -> int:
 	if stat == "power" and (has_cond(t, "imbue_fire") or has_cond(t, "imbue_holy")):
 		b += 1
 	return b
+
+
+## PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened (keyword): "When making a roll that uses Focus, Power,
+## Agility or Toughness, they are treated as 1 lower." Only rolls take it (attack accuracy and damage,
+## saves, ability formulas with dice); profile() and every number that is not a roll (HP, mana, RP,
+## Evasion, Guard, Initiative, Potency) stay as they are.
+func sick_less(t: Dictionary) -> int:
+	return 1 if has_cond(t, "sickened") else 0
 
 
 func _profile_base(t: Dictionary) -> Dictionary:
@@ -1875,7 +1884,7 @@ func set_attack_d20(roll: Dictionary, d20: int, rerolled := false) -> void:
 
 func save_roll(t: Dictionary, potency: int) -> Dictionary:
 	var r := dice.roll(2, 10)
-	var bonus := int(profile(t).toughness)
+	var bonus := int(profile(t).toughness) - sick_less(t)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened
 	if has_cond(t, "save_bonus_next"):
 		bonus += cond_value(t, "save_bonus_next")      # Thread of Defiance cut (Atropos)
 		remove_condition(t, "save_bonus_next")
@@ -2037,10 +2046,8 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 			lines.append("   %s burns for %d." % [t.name, b])
 		t.erase("burn_block")
 		lines.append_array(apply_damage(t, b, true))
-	if injured(t, "Laceration Injury") and alive(t) and t.has("ap") and int(t.ap) <= 0:
-		var ld := int(dice.roll(1, 6).total)      # "If you use all of your available AP in a turn you immediately receive 1d6 true damage"
-		lines.append("   %s's Laceration Injury opens: %d true damage." % [t.name, ld])
-		lines.append_array(apply_damage(t, ld, true))
+	# PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): the Laceration Injury no longer waits for the end of the turn; it opens
+	# the moment the last AP is spent (laceration_spent, from spend_ap and ability costs)
 	lines.append_array(_tick(int(t.id), "end"))
 	if t.has("foretell_turns"):
 		t.foretell_turns = int(t.foretell_turns) - 1     # Foretell: "until the end of your next turn"
@@ -2176,7 +2183,8 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	# effects that last "until the start of your next turn"
 	for k in ["attacked_turn", "arc_used", "charge_used", "duel",
 			"defend", "disengage", "hunker", "retreat", "surprised", "stride_used", "retreat_used",
-			"quick_used", "acted", "free_move", "overwatch", "prepared", "dual_used", "mount_specials", "free_draws"]:
+			"quick_used", "acted", "free_move", "overwatch", "prepared", "dual_used", "mount_specials", "free_draws",
+			"lacerated"]:      # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Laceration once per turn
 		t.erase(k)
 	if alive(t):
 		if has_cond(t, "bleeding"):
@@ -2438,6 +2446,7 @@ func spend_ap(t: Dictionary, n: int) -> bool:
 				return false
 			o.ap = int(o.ap) - n
 			t.ap = int(o.ap)
+			_log_lines(laceration_spent(o, int(o.ap) + n))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus)
 			return true
 	if int(t.get("ap", 0)) < n:
 		return false
@@ -2445,7 +2454,34 @@ func spend_ap(t: Dictionary, n: int) -> bool:
 	for cl in state.tokens:
 		if int(cl.get("clone_of", -1)) == int(t.id):
 			cl.ap = int(t.ap)
+	_log_lines(laceration_spent(t, int(t.ap) + n))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus)
 	return true
+
+
+## PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus). Laceration Injury (rulebook): "If you use all of your available AP in a
+## turn you immediately receive 1d6 true damage." It opens at the moment a paid action spends the last
+## AP (`before`: the AP just before paying), once per turn, only in a fight. AP lost to an effect (Daze,
+## Stun, Shock & Awe) is not "used", and a free action or a reaction (RP only) spends no AP.
+## Ruling: an upkeep paid at the start of the turn is not an action and does not open it.
+func laceration_spent(t: Dictionary, before: int) -> Array[String]:
+	var lines: Array[String] = []
+	if before <= 0 or int(t.get("ap", 0)) > 0 or not active() or flag(t, "lacerated"):
+		return lines
+	if not injured(t, "Laceration Injury") or not alive(t):
+		return lines
+	t.lacerated = true
+	var ld := int(dice.roll(1, 6).total)
+	lines.append("   %s's Laceration Injury opens: %d true damage." % [t.name, ld])
+	lines.append_array(apply_damage(t, ld, true))
+	return lines
+
+
+func _log_lines(lines: Array[String]) -> void:
+	for l in lines:
+		if log_line.is_valid():
+			log_line.call(l)
+		else:
+			state.add_log(l)
 
 
 # ================================================================ movement
@@ -2884,6 +2920,15 @@ func _prepare_or_roll(att: Dictionary, kind: String, w: Dictionary, mods: Dictio
 	var pwr := stat_bonus(att, "power")
 	if pwr != 0:
 		dmg_bonus += pwr * (2 if base == "heavy" else 1)      # +Power: +1 Light / +2 Heavy damage per point
+	# PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened, Focus 1 lower on the accuracy roll (Precise: Focus x 2,
+	# so 2 lower) and Power 1 lower on the damage roll where the roll has Power in it (Heavy: 2 x Power;
+	# not unarmed without training "1", an improvised Light "2d4", a thrown rock or an ability's own dice)
+	if sick_less(att) > 0 and base in ["light", "heavy", "precise"]:
+		if not mods.get("no_focus", false):
+			acc_bonus -= 2 if base == "precise" else 1
+		if not w.get("untrained_unarmed", false) and not mods.has("expr") and not has_cond(att, "no_power") \
+				and not (w.get("improvised", false) and base != "heavy"):
+			dmg_bonus -= 2 if base == "heavy" and not w.get("improvised", false) else 1
 	if has_flag(att, "bravado") and has_cond(att, "tipsy"):
 		dmg_bonus += 2 if base == "heavy" else 1      # Spirited Bravado: +1 Power while Tipsy
 	if has_cond(att, "next_damage") and not is_opportunity(kind):
