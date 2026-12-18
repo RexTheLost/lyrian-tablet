@@ -218,6 +218,20 @@ func _on_msg(from: int, m: Dictionary) -> void:
 
 
 ## Host: every die the rules roll is shown on every player's table too (landing on that value).
+## Host: the players' tables show this action on the token's mini (older players ignore it).
+func anim(id: int, target: int, roles: Array, fallback: String) -> void:
+	if role == "host" and link != null and link.open:
+		for pid in peers:
+			link.send(int(pid), {"k": "anim", "id": id, "target": target, "roles": roles, "fb": fallback})
+
+
+## Host (equip-on-mini prototype): the players' tables show the same flying object (only a picture).
+func shot(id: int, target: int, what: Dictionary) -> void:
+	if role == "host" and link != null and link.open:
+		for pid in peers:
+			link.send(int(pid), {"k": "shot", "id": id, "target": target, "shot": what})
+
+
 func dice_rolled(sides: int, value: int) -> void:
 	if role == "host" and link != null and link.open and not peers.is_empty():
 		_dice_out.append([sides, value])
@@ -355,6 +369,20 @@ func toast(peer: int, text: String) -> void:
 
 func _client_msg(m: Dictionary) -> void:
 	match str(m.get("k", "")):
+		"anim":
+			var ta: Dictionary = tb.state.token(int(m.get("id", -1)))
+			var td: Dictionary = tb.state.token(int(m.get("target", -1)))
+			if not ta.is_empty():
+				tb.mini_attack(ta, td if not td.is_empty() else ta, m.get("roles", []), str(m.get("fb", "attack")))
+		"shot":
+			var sa: Dictionary = tb.state.token(int(m.get("id", -1)))
+			var sd: Dictionary = tb.state.token(int(m.get("target", -1)))
+			if not sa.is_empty() and m.get("shot") is Dictionary:
+				var aim = null
+				var at: Array = (m.shot as Dictionary).get("at", [])
+				if at.size() == 2:
+					aim = Vector2i(int(at[0]), int(at[1]))
+				tb.fly_shot(sa, sd if not sd.is_empty() else sa, m.shot, aim)
 		"snap":
 			_snap = m
 			_seq = int(m.get("seq", 0))

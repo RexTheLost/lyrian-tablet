@@ -172,6 +172,11 @@ func attack() -> void:
 		attack_t = 0.45
 
 
+func act(_roles: Array, fallback := "attack") -> void:
+	if fallback == "attack":
+		attack()
+
+
 func hit() -> void:
 	if not down:
 		hit_t = 0.3
