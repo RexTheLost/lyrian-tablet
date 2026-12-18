@@ -5,9 +5,9 @@ For every system we added, and every change to the author's code, this file give
 ## The size of the change
 
 - **334 files differ:** 310 are new, 24 of his are changed, and none are removed.
-- **GDScript:** his 155 files hold 58,855 lines; ours hold 289 files and 87,769 lines.
-  - 134 script files are new, with 26,257 lines.
-  - 110 of the new scripts are tests, with 17,996 lines.
+- **GDScript:** his 155 files hold 58,855 lines; ours hold 289 files and 87,925 lines.
+  - 134 script files are new, with 26,413 lines.
+  - 110 of the new scripts are tests, with 18,081 lines.
 - **His 24 changed files:** +3,106 / -370 lines. The biggest are:
   - `ui/table/table.gd` +1,125 / -105
   - `rules/combat.gd` +732 / -92
@@ -54,7 +54,7 @@ For every system we added, and every change to the author's code, this file give
 - **Ours:** our own clip library per body shape lives in the pack (`moves/`, listed in `moves/moves.json`), keyed on his 62-bone skeleton.
   - `MiniAssembler.pick_moves` chooses each role (idle, walk, attack, block, dodge, miss, cast, hit, throw...) from what the hands hold.
   - A worn part can say it cannot follow raised-arm moves (`no_arms_up`), or name gentler stand-ins (`swap_moves`).
-  - Hand rules decide which hand acts: a pole in the right hand is held still (`_PH` clips) while the left attacks; beside a shield the left hand throws; a light (torch, lantern, flask) never attacks or throws, and beside a gun its arm stays down (`light_keep`); two shields never throw. An arm a clip does not move keeps the mini's own idle pose.
+  - Hand rules decide which hand acts: a pole in the right hand is held still (`_PH` clips) while the left attacks; beside a shield the left hand throws; a light (torch, lantern, flask) never attacks or throws, and beside a gun its arm stays down (`light_keep`); two shields never throw; a light is never the guard hand; a shield or light beside a left-hand throw is held as at rest; giant scissors and twinblades are never drawn one-handed. An arm a clip does not move keeps the mini's own idle pose.
   - His Sword_Slash is kept where it fits.
   - Hosts send the move to players (`ui/table/table_net.gd`: `anim` messages). Swarms accept the same calls (`ui/table/swarm_mini.gd`).
 - **Why:** one slash for every weapon looked wrong for a bow, a staff or a shield. The hand rules stop the wrong item from being swung or thrown (a shield thrown, a lantern used as a club) and stop a spear passing through the legs. Choosing moves from the hands needs no new data in character files.

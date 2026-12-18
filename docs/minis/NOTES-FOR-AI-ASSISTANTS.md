@@ -25,7 +25,7 @@ python tools/minis/check.py first-import import
 python tools/minis/matrix.py run1
 ```
 
-Expect 0 failed in every job. Our last full run had 44 jobs and 12,009 passed, including the author's suite (`run_tests`: 2,579 passed). The battery job is skipped unless `LT_BATTERY_IN` is set. TESTS.md lists every job.
+Expect 0 failed in every job. Our last full run had 44 jobs and 12,551 passed, including the author's suite (`run_tests`: 2,579 passed). The battery job is skipped unless `LT_BATTERY_IN` is set. TESTS.md lists every job.
 
 ## Current issues Verbose Barred is still working on
 
@@ -36,10 +36,10 @@ These are known, they are being worked on, and later updates from Verbose Barred
   - small tears or chips at the chest, shoulder and skirt slit;
   - the boar's bare fist behind the cuff beside a shield.
 - **Two-hand sword moves on the big bodies:**
-  - the left arm sinks into the chest in the guard and the raised cuts;
+  - the guard has flared elbows; the boar's right forearm still sinks into the belly;
   - a thin sliver shows at the bull's skirt slit in the thrust;
   - the bull plays the rising cut for every two-hand attack, as a stand-in.
-- **Weapon handling:** some hand pairs put an item inside the body (looked at by eye: a shield in left-hand throws, a lantern or flask beside a gun or as the guard hand, giant scissors drawn into the hip); centaur and arachne have no block move. The lantern shows as a blue bottle.
+- **Weapon handling:** a few pairs still put an item into another or the body (a thrown blade crossing a held shield, a tower shield + dagger poke, the pickaxe chop); centaur and arachne have no block move. The lantern shows as a blue bottle.
 
 KNOWN-ISSUES.md has the full list. Please do not try to "fix" these by rebuilding, deleting or hand-editing pack files, or by changing `swap_moves` or `no_arms_up` in `pack.json`. The fixes are made in our model tools, and arrive as replaced pack files.
 

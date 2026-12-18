@@ -30,7 +30,7 @@ Each job gets its own user-data folder, so tests never share saves and never tou
 
 ## What each job proves, and the totals to expect
 
-These totals come from our last full run (44 jobs: 12,009 passed, 0 failed, with the 81 battery rows included). Counts move when tests are added. What matters is **0 failed** and no job "not ok".
+These totals come from our last full run (44 jobs: 12,551 passed, 0 failed, with the 81 battery rows included). Counts move when tests are added. The edit-mini-hands count moves by a few from run to run (it picks some loadouts at random). What matters is **0 failed** and no job "not ok".
 
 **His suites** (his files, unchanged):
 
@@ -83,8 +83,8 @@ These totals come from our last full run (44 jobs: 12,009 passed, 0 failed, with
 | recipe-file | regress_recipe_file | 88 | The recipe in the character file, including damaged and hostile files |
 | hat-fit | regress_hat_fit | 1,018 | Every hat on every hair and body |
 | weapon-handling | regress_weapon_handling | 1,192 | A pole in the right hand is held still while the left hand attacks; beside a shield the left hand throws; a held arm with no track in a move keeps its idle pose |
-| weapon-hands-2 | regress_weapon_hands_2 | 1,035 | A light (torch, lantern, flask) never draws, attacks or throws; a gun beside a light keeps the light arm down; two shields never throw |
-| edit-mini-hands | regress_edit_mini_hands | 54 | "Edit this mini" opens the builder holding the sheet's weapons, through preview, builder, Try its moves, save and edit again |
+| weapon-hands-2 | regress_weapon_hands_2 | 1,576 | A light (torch, lantern, flask) never draws, attacks, throws or guards; a gun beside a light keeps the light arm down; a shield or light beside a left-hand throw stays held; no one-hand draw of giant scissors or a twinblade; two shields never throw |
+| edit-mini-hands | regress_edit_mini_hands | 53-57 | "Edit this mini" opens the builder holding the sheet's weapons, through preview, builder, Try its moves, save and edit again |
 | start-combat-window | shot_start_combat_many | 18 | Your Start combat window with 17 and 40 tokens: the buttons stay on the screen, the list scrolls, combat starts. **This job opens a real window**, placed far off the screen (it measures real screen positions, so it cannot run headless) |
 
 A job is "ok" only when its exit code is 0, it failed nothing, and it passed something. Any "Node not inside tree" engine error also fails a job.

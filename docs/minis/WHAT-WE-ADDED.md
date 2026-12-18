@@ -55,7 +55,7 @@ On the table, a parts mini wears the character's equipped armour and holds its w
 
 - When it attacks, blocks, dodges, misses, casts or is hit, it plays a move that fits what it holds: one-hand sword, two-hand sword, sword and shield, spear, staff, axe, bow, pistol, musket, wand, flask, and others.
 - A host's table sends the moves to the players' tables.
-- The hands follow simple rules. A spear or staff in the right hand is held upright at the side while the left hand attacks. Beside a shield, the left hand throws. A torch, lantern or flask is never swung or thrown as a weapon; the weapon in the other hand moves instead. Two shields never throw.
+- The hands follow simple rules. A spear or staff in the right hand is held upright at the side while the left hand attacks. Beside a shield, the left hand throws. A torch, lantern or flask is never swung, thrown or raised as a guard; the weapon in the other hand moves instead, and the light stays low. Two shields never throw.
 
 ![A mini with sword and shield on the table](pictures/table-mini-sword-shield.png)
 
