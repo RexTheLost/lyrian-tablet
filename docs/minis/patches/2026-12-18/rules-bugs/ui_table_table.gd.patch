@@ -1,0 +1,55 @@
+--- a/ui/table/table.gd
++++ b/ui/table/table.gd
+@@ -3456,7 +3456,7 @@
+ 			await _check_tricks(t, r)
+ 			return r
+ 		"save":
+-			var r := Checks.save(dice, ch, dc)
++			var r := Checks.save(dice, ch, dc, -cmb().sick_less(t))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened
+ 			_log("[b]%s[/b] save vs Potency %d: 2d10 [%d, %d] %+d = [b]%d[/b] %s" % [t.name, r.potency, r.rolls[0], r.rolls[1], r.bonus, r.total, _mark(r.success)])
+ 			var rerolled := false
+ 			while true:
+@@ -3471,7 +3471,7 @@
+ 					break
+ 				_pay_trick(o)
+ 				rerolled = true
+-				r = Checks.save(dice, ch, dc)
++				r = Checks.save(dice, ch, dc, -cmb().sick_less(t))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened
+ 				_log("   %s (%s): rerolled — 2d10 [%d, %d] %+d = [b]%d[/b] %s" % [o.ab.name, o.user.name, r.rolls[0], r.rolls[1], r.bonus, r.total, _mark(r.success)])
+ 				if str(o.do) == "reroll_fail":
+ 					break
+@@ -4083,6 +4083,7 @@
+ 		combat = Combat.new(state, dice, rd, characters)
+ 		state.vision = func(v, t): return combat.can_see(v, t)
+ 		state.move_ignore = func(t): return _move_ignore(t)
++		combat.log_line = func(l): _log(l)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Laceration lines from spend_ap
+ 	return combat
+ 
+ 
+@@ -6512,7 +6513,7 @@
+ 				opts[2].ok = false
+ 			akind = await _ask_for(user, str(ab.name), "Which attack?", opts) if not _auto_for(user) else "light"
+ 			if akind != "light" and int(ab.ap) == 1 and c.active():
+-				user.ap = int(user.ap) - 1
++				cmb().spend_ap(user, 1)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): paid AP (Laceration)
+ 		var count := x if str(atk.get("count", "1")) == "x" else int(atk.get("count", "1"))
+ 		var wpn := a.weapon_for(user, ab, w)
+ 		var mods := a.attack_mods(user, ab, w)
+@@ -6984,7 +6985,7 @@
+ 		var kind := "heavy"
+ 		if int(user.get("ap", 0)) >= 1 and c.active() and not _auto_for(user):
+ 			if await _ask_for(user, str(ab.name), "Overcharge: spend 1 more AP for a Precise attack?", [{"id": "no", "label": "Heavy"}, {"id": "yes", "label": "Precise (+1 AP)"}]) == "yes":
+-				user.ap = int(user.ap) - 1
++				cmb().spend_ap(user, 1)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): paid AP (Laceration)
+ 				kind = "precise"
+ 		var src := state.token(int(m.src))
+ 		var pot := c.potency_of(src if not src.is_empty() else tgt)
+@@ -8617,7 +8618,7 @@
+ 		"left": cells, "area": area, "range": maxi(5, int(abl().range_for(user, ab, _weapon_of(user)))), "placed": [], "height": int(tr.get("height", 0))}
+ 	if int(tr.get("height", 0)) > 0 and int(user.get("mana", 0)) >= 1 and int(user.get("ap", 0)) >= 1 and in_combat() and not _auto_for(user) and tr.get("overcharge", false):
+ 		if await _ask_for(user, str(ab.name), "Overcharge: 1 AP and 1 mana to raise it another 10 ft?", [{"id": "no", "label": "10 ft"}, {"id": "yes", "label": "20 ft (1 AP, 1 mana)"}]) == "yes":
+-			user.ap = int(user.ap) - 1
++			cmb().spend_ap(user, 1)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): paid AP (Laceration)
+ 			user.mana = int(user.mana) - 1
+ 			pending_terrain.height = int(tr.height) + 10
+ 	target_mode = "terrain"

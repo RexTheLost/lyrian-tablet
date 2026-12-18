@@ -26,6 +26,11 @@ const OPP_RP := {"opp_light": 0, "opp_heavy": 1, "opp_precise": 1}
 const SIZE_ORDER := ["Tiny", "Small", "Medium", "Large", "Huge"]
 const THROWN_RANGE := 15
 const ROCK_RANGE := 40
+## What each weapon group does (Keen, Wild Swing, Armor Pierce...): data/weapon_groups.json.
+const WeaponGroups := preload("res://rules/weapon_groups.gd")
+## What is in hand during a fight: draw, sheathe, swap, drop, pick up, disarm.
+const Hands := preload("res://rules/hands.gd")
+const ARMOR_ITEMS := ["armor--light-", "armor--medium-", "armor--heavy-"]     # (Clothing isn't armor)
 const INJURIES := ["Main Hand Injury", "Muscle Injury", "Spirit Circuit Injury", "Off Hand Injury",
 	"Leg Injury", "Head Injury", "Wound Injury", "Eye Injury", "Laceration Injury", "Foot Injury"]
 const INJURY_TEXT := {
@@ -43,7 +48,9 @@ const RUNTIME_KEYS := ["ap", "rp", "initiative", "prone", "downed", "mortal", "s
 	"disengage", "retreat", "hunker", "play_dead", "stride_used", "retreat_used", "downed_count", "downed_safe", "injury_prevented", "moved_ft", "trampled", "elev", "rescuing", "piece_check",
 	"temp_hp", "conditions", "used", "used_on", "enc_used", "circuit_used", "quick_used", "acted",
 	"effects", "free_move", "mana_discount", "daze_next", "attacked_recently", "stealth_attack",
-	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped", "instinct_used", "dual_used", "mount_specials"]
+	"overwatch", "prepared", "grappling", "grappled_by", "grabbing", "turn_start_edge", "escaped", "instinct_used", "dual_used", "mount_specials",
+	"delayed", "triumph_by", "combo", "attacked_turn", "arc_used", "charge_used", "duel", "hidden_used", "drawn_weapons", "armor_worn",
+	"hands", "drawn", "free_draws", "dropped", "disarmed_of"]
 
 ## Conditions with rules effects in code (X = the condition's value). Others are labels the GM
 ## rules on (charm, fear, challenge...).
@@ -110,6 +117,7 @@ const CONDITIONS := {
 	"anti_shield": "Anti-Shield (no Shield abilities on it)", "arcane_power": "Arcane Power +X (Arcane damage)",
 	"dirge": "Dirge of Despair (-1d4 to one roll)", "battle_cast": "Battle Cast (next spell safe)",
 	"disarmed": "Disarmed", "rage": "Rage (melee +2 AP; only opportunity / Rage reactions)",
+	"ki_sense": "Ki Sense (no Trick Attacks from those it sensed)",
 	"static": "Static", "haste": "Haste (+2 AP this turn)", "gloom": "Gloom (Dark II type)",
 	"silenced": "Silenced (no Spells)", "spirit_stigma": "Spirit Stigma", "thread_defiance": "Thread of Defiance (+2 saves)", "thread_deliverance": "Thread of Deliverance (+2 Dodge, +4 Block)", "thread_triumph": "Thread of Triumph (crit range +1)",
 	"fire_type": "Fire II type", "immovable": "Immovable", "earth_type": "Earth II type", "water_type": "Water II type", "focus_fire": "Focus Fire target (+1 Power for its grunts)", "gluttony": "Gluttony (engulfed)",
@@ -126,6 +134,7 @@ var state: TableState
 var dice: Dice
 var rd: RulesData
 var characters: Dictionary   # token id -> Character (player characters)
+var log_line := Callable()   # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): the table's log, for lines from spend_ap (Laceration)
 
 
 func _init(s: TableState, d: Dice, r: RulesData, chars: Dictionary) -> void:
@@ -147,6 +156,8 @@ func profile(t: Dictionary) -> Dictionary:
 	var p := _profile_base(t)
 	if t.has("extra_weapons") and p.has("weapons"):
 		p.weapons = (t.extra_weapons as Array) + (p.weapons as Array)     # Imaginary Weapon, a grabbed chair, Shooting Form
+	if characters.has(int(t.id)):
+		_fit_weapons(t, p)
 	var fb := stat_bonus(t, "focus")
 	var pb := stat_bonus(t, "power")
 	if fb != 0:
@@ -192,6 +203,108 @@ func profile(t: Dictionary) -> Dictionary:
 	return p
 
 
+## What depends on the wielder right now: the longsword's grip, the lance's mount.
+func _fit_weapons(t: Dictionary, p: Dictionary) -> void:
+	var ws: Array = p.weapons
+	ws.append_array(Hands.missiles(self, t))
+	var out_of_use := false
+	for i in ws.size():
+		var w: Dictionary = ws[i]
+		if (w.get("props", {}) as Dictionary).has("versatile") and w.get("both_hands", false) and str(t.get("grip", "")) == "one":
+			# Versatile: "as a One-Handed weapon and no other weapon or shield, you gain +4 Block"
+			w = w.duplicate()
+			w.two_handed = false
+			ws[i] = w
+			p.block = int(p.get("block", 0)) + int(w.props.versatile.block)
+		if w.get("mounted_only", false) and not (t.has("mount") or (p.get("flags", []) as Array).has("own_mount") or is_arachne(characters.get(int(t.id)))):
+			w = w.duplicate()
+			w.unusable = "%s can only be used while mounted" % str(w.name)
+			ws[i] = w
+			out_of_use = true
+	if out_of_use:
+		_set_reach(p)      # an unusable weapon threatens nobody
+
+
+## Versatile: "At the start of your turn, before you make any attacks you may choose".
+func grip_check(t: Dictionary) -> Dictionary:
+	if not active():
+		return {"ok": true, "why": ""}
+	if not is_current(t):
+		return {"ok": false, "why": "choose the grip at the start of your turn"}
+	if flag(t, "attacked_turn"):
+		return {"ok": false, "why": "already attacked this turn"}
+	return {"ok": true, "why": ""}
+
+
+func set_grip(t: Dictionary, grip: String) -> Array[String]:
+	var chk := grip_check(t)
+	if not chk.ok or not grip in ["one", "two"]:
+		return ["[color=#9c2a1c]%s: %s.[/color]" % [t.name, chk.why if not chk.ok else "no such grip"]] as Array[String]
+	t.grip = grip
+	return ["[b]%s[/b] takes the longsword in %s (Versatile)." % [t.name, "one hand: +4 Block" if grip == "one" else "two hands: 5d6 Heavy, criticals +1d4"]] as Array[String]
+
+
+## A sniper scope in hand: its bonus to Perception past 60 ft ({} = none).
+func scope_of(t: Dictionary) -> Dictionary:
+	if characters.has(int(t.id)):
+		for w in profile(t).weapons:
+			if (w.get("props", {}) as Dictionary).has("snipe"):
+				return w.props.snipe
+	return {}
+
+
+## Does it wear no armor (Shearing)? A stat block doesn't say: the GM is asked once per fight.
+func unarmored(t: Dictionary) -> bool:
+	var ch: Character = characters.get(int(t.id))
+	if ch == null:
+		return str(t.get("armor_worn", "")) == "no"
+	var worn: Array = ch.items.keys().filter(func(id): return int(ch.items[id]) > 0) if ch.equipped.is_empty() else [ch.equipped.get("armor", "")]
+	return not worn.any(func(id): return ARMOR_ITEMS.has(str(id)))
+
+
+func armor_unknown(t: Dictionary) -> bool:
+	return not characters.has(int(t.id)) and not t.has("armor_worn")
+
+
+## Dueling (one turn's record): {"target", "count", "void", "used"}. "This property cannot be used if
+## you target any other enemy during your turn or if you spend AP making a Heavy attack against the target."
+func note_target(t: Dictionary, target: Dictionary) -> void:
+	if not active() or not is_current(t) or not characters.has(int(t.id)) or not hostile(t, target):
+		return
+	var d: Dictionary = t.get("duel", {"target": int(target.id), "count": 0, "void": false, "used": false})
+	if int(d.target) != int(target.id):
+		d.void = true
+	t.duel = d
+
+
+func _note_duel(att: Dictionary, target: Dictionary, roll: Dictionary) -> Array[String]:
+	var seen: Array = roll.get("duel_seen", [])
+	if is_opportunity(str(roll.kind)) or int(roll.get("by", -1)) != int(att.id) or seen.has(int(target.id)):
+		return []      # (a missed attack saved by a trick is resolved again: still one attack)
+	note_target(att, target)
+	if not att.has("duel") or not is_current(att) or not hostile(att, target):
+		return []
+	seen.append(int(target.id))
+	roll.duel_seen = seen
+	var dueling: Dictionary = roll.get("props", {}).get("dueling", {})
+	var exempt: Array = WeaponGroups.table().groups["Dueling Weapons"].dueling.heavy_exempt
+	if str(roll.kind).ends_with("heavy") and roll.get("paid_ap", false) and not exempt.has(str(roll.get("ability", ""))):
+		att.duel.void = true
+	if dueling.is_empty() or roll.get("offhand", false):
+		return []
+	att.duel.count = int(att.duel.count) + 1
+	if int(att.duel.count) == int(dueling.attacks) and not att.duel.void:
+		return ["   Dueling: %s's next Dodge or Block against %s costs 0 RP (until their next turn starts)." % [att.name, target.name]]
+	return []
+
+
+func duel_ready(def: Dictionary, roll: Dictionary) -> bool:
+	var d: Dictionary = def.get("duel", {})
+	if d.is_empty() or d.void or d.used or int(d.target) != int(roll.get("by", -1)):
+		return false
+	return int(d.count) >= int(WeaponGroups.table().groups["Dueling Weapons"].dueling.attacks)
+
+
 ## An injury's penalties count unless a Demonblood Potion is ignoring it (the first one).
 func injured(t: Dictionary, inj: String) -> bool:
 	var list: Array = t.get("injuries", [])
@@ -212,10 +325,19 @@ func stat_bonus(t: Dictionary, stat: String) -> int:
 	return b
 
 
+## PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened (keyword): "When making a roll that uses Focus, Power,
+## Agility or Toughness, they are treated as 1 lower." Only rolls take it (attack accuracy and damage,
+## saves, ability formulas with dice); profile() and every number that is not a roll (HP, mana, RP,
+## Evasion, Guard, Initiative, Potency) stay as they are.
+func sick_less(t: Dictionary) -> int:
+	return 1 if has_cond(t, "sickened") else 0
+
+
 func _profile_base(t: Dictionary) -> Dictionary:
 	var ch: Character = characters.get(int(t.id))
 	if ch != null:
-		var p := character_profile(ch, rd)
+		var p := character_profile(ch, rd, Hands.changed(self, t))
+		Hands.fit_shield(self, t, p)
 		_apply_attachments(t, ch, p)
 		if not (p.near_ally as Dictionary).is_empty() and _heroic_ally_near(t):
 			for k in p.near_ally:      # Loyalty: within 5 ft of a heroic ally
@@ -229,7 +351,8 @@ func _profile_base(t: Dictionary) -> Dictionary:
 	return generic_profile()
 
 
-static func character_profile(ch: Character, data: RulesData) -> Dictionary:
+## `hands`: what is held now, if a fight changed it ({} = the sheet's loadout).
+static func character_profile(ch: Character, data: RulesData, hands := {}) -> Dictionary:
 	var p := {"rank": "grunt" if ch.is_grunt else "pc", "humanoid": true,
 		"max_ap": ch.max_ap(), "max_rp": ch.max_rp(), "init_bonus": ch.initiative(),
 		"focus": ch.stat("focus"), "power": ch.stat("power"), "agility": ch.stat("agility"),
@@ -239,7 +362,7 @@ static func character_profile(ch: Character, data: RulesData) -> Dictionary:
 	p.light = {"acc": Checks.accuracy_bonus(ch, Checks.LIGHT), "dmg": Checks.basic_damage_expr(ch, Checks.LIGHT)}
 	p.heavy = {"acc": Checks.accuracy_bonus(ch, Checks.HEAVY), "dmg": Checks.basic_damage_expr(ch, Checks.HEAVY)}
 	p.heavy_2h_dmg = Checks.basic_damage_expr(ch, Checks.HEAVY, true)
-	p.weapons = weapons_for(ch, data)
+	p.weapons = weapons_for(ch, data, hands)
 	_set_reach(p)
 	_apply_passives(ch, data, p)
 	return p
@@ -318,8 +441,8 @@ static func _set_reach(p: Dictionary) -> void:
 	var r := 5
 	var rmin := 5
 	for w in p.weapons:
-		if not w.ranged and int(w.reach) > r:
-			r = int(w.reach)
+		if str(w.get("unusable", "")) == "" and not w.ranged and int(w.get("threat_reach", w.reach)) > r:
+			r = int(w.get("threat_reach", w.reach))
 			rmin = int(w.get("reach_min", 5))
 	p.reach = r
 	p.reach_min = rmin
@@ -350,15 +473,29 @@ static func _monster_attack(s: String, focus: int, fallback_dmg: String) -> Dict
 ## The weapons a character carries, as attack options. Unarmed is always there.
 ## Ranged weapons read "Range: 120ft" from the item text; Polearm-style text ("+5ft range on your
 ## weapon attacks and your threatened range becomes 5-10ft") gives 10 ft reach.
-static func weapons_for(ch: Character, data: RulesData) -> Array:
+const WandProperty := preload("res://rules/wand_property.gd")
+
+
+static func weapons_for(ch: Character, data: RulesData, hands := {}) -> Array:
 	var out := []
+	var slots: Dictionary = hands
+	if slots.is_empty() and data:
+		slots = CharacterBuilder.EquipmentSlots.resolve(ch.equipped, ch.items, data)
 	if data:
-		for id in ch.items:
+		var held: Array = ch.items.keys() if slots.is_empty() else [slots.main, slots.off]
+		for slot_index in held.size():
+			var id: String = str(held[slot_index])
+			if id == "" or (hands.is_empty() and int(ch.items.get(id, 0)) <= 0):
+				continue
 			var it := data.find("items", "itemId", str(id))
 			if it.is_empty() or not is_weapon(it):
 				continue
 			var w := weapon_info(it)
+			w.item_id = str(id)
+			if not slots.is_empty() and not CharacterBuilder.EquipmentSlots.two_hands(it) and (slots.off != "" or slots.shield != ""):
+				w.two_handed = false
 			var need := Proficiency.needed_for_item(data, it)
+			w.group = need
 			if need != "" and not _proficient(ch, need, data):
 				# "Using a weapon in which you aren't proficient negates any weapon group bonuses and
 				# you treat the weapon as an improvised weapon."
@@ -366,6 +503,26 @@ static func weapons_for(ch: Character, data: RulesData) -> Array:
 				w.reach = 5
 				w.reach_min = 5
 				w.name = "%s (not proficient: improvised)" % w.name
+			w.mounted_only = WeaponGroups.mounted_only(need)
+			# the hand this weapon leaves free is really free (older sheets don't say: not known)
+			w.both_hands = not slots.is_empty() and slots.shield == "" and (slots.main == "" or slots.off == "")
+			w.props = {} if w.get("improvised", false) else WeaponGroups.for_wielder(str(id), need, ch, data, func(g): return _proficient(ch, g, data))
+			if id in WandProperty.IDS:
+				var count := maxi(1, int(ch.items.get(id, 0)))
+				var meta: Dictionary = ch.creation.get("item_meta", {}).get(id, {})
+				var copies: Array
+				if slots.is_empty():
+					copies = WandProperty.inventory_copies(meta, count)
+				else:
+					var slot := "main" if slot_index == 0 else "off"
+					copies = [WandProperty.held_copy(meta, count, slot, slots.main == slots.off)]
+				for copy in copies:
+					var wand := w.duplicate()
+					wand.wand_key = "%s/%d" % [id, copy]
+					wand.wand_name = WandProperty.copy_title(w.name, copy, count)
+					wand.built_in = WandProperty.built_ins(meta, copy)
+					out.append(wand)
+				continue
 			if w.has("switch_range"):
 				# Two ordinary attack modes, one physical weapon. A generic Thrown Attack is separate.
 				w.switch_slot = out.size()
@@ -376,11 +533,31 @@ static func weapons_for(ch: Character, data: RulesData) -> Array:
 				out.append(missile)
 			else:
 				out.append(w)
+	if not _can_attack_unarmed(ch, slots, data):
+		return out
 	# Older hand-authored sheets without a proficiency list retain their original damage.
 	var untrained := not ch.proficiencies.has(Proficiency.UNARMED) and (not ch.creation.is_empty() or not ch.proficiencies.is_empty())
 	out.append({"name": "Unarmed", "ranged": false, "range": 5, "reach": 5, "reach_min": 5,
 		"two_handed": false, "untrained_unarmed": untrained})
 	return out
+
+## Unknown loadouts retain the historical fallback. When both hands are known to be occupied,
+## extra hands or Gun Martial Arts (pistols in both hands) can still allow normal unarmed attacks.
+static func _can_attack_unarmed(ch: Character, slots: Dictionary, data: RulesData) -> bool:
+	if slots.is_empty():
+		return true
+	var main := data.find("items", "itemId", str(slots.main))
+	var both_hands: bool = CharacterBuilder.EquipmentSlots.two_hands(main) or (slots.main != "" and (slots.off != "" or slots.shield != ""))
+	if not both_hands:
+		return true
+	var dual_pistols: bool = slots.shield == "" and str(slots.main).begins_with("pistol--") and str(slots.off).begins_with("pistol--")
+	for index in ch.abilities:
+		var ability := data.by_index(str(index))
+		if ability.get("trueAbilityId", "") == "extra-arms":
+			return true
+		if dual_pistols and ability.get("abilityId", "") == "gun-martial-arts":
+			return true
+	return false
 
 
 static func _proficient(ch: Character, need: String, data: RulesData) -> bool:
@@ -390,6 +567,19 @@ static func _proficient(ch: Character, need: String, data: RulesData) -> bool:
 	if p.has(need) or (need == "Gauntlets" and p.has(Proficiency.UNARMED)):
 		return true
 	return p.has(Proficiency.ALL_MELEE) and Proficiency.groups(data).common_melee.has(need)
+
+
+## A weapon made by an ability (Imaginary Weapon, Transmute Weapon): "works exactly like a normal
+## weapon", so it keeps its group's properties if its maker is proficient.
+func conjured_weapon(t: Dictionary, it: Dictionary) -> Dictionary:
+	var w := weapon_info(it)
+	var ch: Character = characters.get(int(t.id))
+	w.item_id = str(it.get("itemId", ""))
+	w.group = Proficiency.needed_for_item(rd, it)
+	w.mounted_only = WeaponGroups.mounted_only(w.group)
+	if ch != null and (w.group == "" or _proficient(ch, w.group, rd)):
+		w.props = WeaponGroups.for_wielder(w.item_id, w.group, ch, rd, func(g): return _proficient(ch, g, rd))
+	return w
 
 
 ## Any weapon item: plain, Channeling (staffs, wands), Specialized (guns, whips, lances) and
@@ -427,8 +617,17 @@ static func weapon_info(it: Dictionary) -> Dictionary:
 				or RegEx.create_from_string("(?i)threatened range becomes (5-)?10\\s*ft").search(txt):
 			w.reach = 10
 			w.reach_min = 5
+	if "threatened range is still 5ft" in txt.to_lower():
+		w.threat_reach = 5
 	# damage type: weapons are Physical; a wand fires an element (Arcane unless changed)
 	w.dtype = "arcane" if "wand" in nm.to_lower() else "physical"
+	# PRIVATE BUILD (inventory, fault 9): artifice guns say their damage type in their text ("Attacks
+	# with this weapon deal Arcane damage", the Stun Gun's "does normal Lightning damage"); the Shock
+	# Stick's Lightning only once activated, so it stays with the GM
+	if "attacks with this weapon deal arcane damage" in txt.to_lower():
+		w.dtype = "arcane"
+	elif "does normal lightning damage" in txt.to_lower() and not "until it is activated" in txt.to_lower():
+		w.dtype = "lightning"
 	return w
 
 
@@ -441,19 +640,27 @@ func dual_wield_index(t: Dictionary, used: Dictionary, kind: String) -> int:
 		return -1
 	if not characters.has(int(t.id)):
 		return -1       # wielded One-Handed weapons: characters only (stat-block attacks aren't weapons)
-	if bool(used.get("two_handed", false)) or str(used.get("name", "")) == "Unarmed" or bool(used.get("improvised", false)):
+	if str(used.get("name", "")) == "Unarmed" or bool(used.get("improvised", false)):
 		return -1
+	var props: Dictionary = used.get("props", {})
 	var ws: Array = profile(t).weapons
+	if bool(used.get("two_handed", false)):
+		# Twin Strike: an equipped twinblade counts as both weapons for a dual wield attack.
+		return ws.find(used) if props.has("twin_strike") and Hands.known(self, t) else -1
 	var seen_used := false
 	for i in ws.size():
 		var w: Dictionary = ws[i]
-		if bool(w.get("two_handed", false)) or str(w.get("name", "")) == "Unarmed" or bool(w.get("improvised", false)):
+		if bool(w.get("two_handed", false)) or str(w.get("name", "")) == "Unarmed" or bool(w.get("improvised", false)) or w.get("draws_itself", false):
 			continue
 		if used.has("switch_slot") and w.get("switch_slot", -1) == used.switch_slot:
 			continue      # melee/ranged modes belong to the same item
 		if not seen_used and w == used:
 			seen_used = true       # the weapon that just attacked (a second copy of it still counts)
 			continue
+		if str(w.get("unusable", "")) != "":
+			continue
+		if props.has("giant_killer") and (w.get("props", {}) as Dictionary).has("giant_killer"):
+			continue      # Sling: "Cannot be dual wielded with another sling"
 		return i
 	return -1
 
@@ -768,6 +975,8 @@ func add_condition(t: Dictionary, n: String, value := 0, until := {}, source := 
 		return lines
 	if n == "play_dead":
 		t.play_dead = true
+	if n == "disarmed":
+		lines.append_array(Hands.disarm(self, t))
 	var keep := inherit_keep and bool(c.get(n, {}).get("keep", false))
 	if keep:
 		until = {}
@@ -1675,7 +1884,7 @@ func set_attack_d20(roll: Dictionary, d20: int, rerolled := false) -> void:
 
 func save_roll(t: Dictionary, potency: int) -> Dictionary:
 	var r := dice.roll(2, 10)
-	var bonus := int(profile(t).toughness)
+	var bonus := int(profile(t).toughness) - sick_less(t)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened
 	if has_cond(t, "save_bonus_next"):
 		bonus += cond_value(t, "save_bonus_next")      # Thread of Defiance cut (Atropos)
 		remove_condition(t, "save_bonus_next")
@@ -1748,6 +1957,9 @@ func start(surprised: Array = [], first_shot := -1, start_phase := false, mode :
 		return a.tie > b.tie)
 	state.combat = {"active": true, "phase": "start" if start_phase else "turns", "round": 1,
 		"order": entries.map(func(e): return e.id), "turn": -1, "concluded": [], "mode": mode}
+	for e in entries:
+		if int(e.id) > EVENT_ID_BASE:
+			Hands.begin_fight(self, state.token(int(e.id)))
 	lines.append("[b]%s starts.[/b] Order: " % ("Skill encounter" if mode == "skill" else "Combat") + ", ".join(entries.map(func(e): return order_name(int(e.id)))))
 	if start_phase:
 		lines.append("Encounter Start: each character may use one Encounter Start ability, then begin round 1.")
@@ -1804,12 +2016,23 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 	if t.is_empty():
 		return lines
 	lines.append_array(zone_trigger(t, "end"))
-	if has_cond(t, "scorpion_venom") and alive(t):
-		# homebrew Scorpionfolk Venom Stinger: once, at the end of the poisoned creature's next turn
+	t.erase("sand_strike")      # a Sand Ambush attack that never came
+	if has_cond(t, "scorpion_venom") and alive(t) and conds(t).scorpion_venom.get("skip_end", false):
+		conds(t).scorpion_venom.erase("skip_end")      # stung during this turn: it hits at the end of the next one
+	elif has_cond(t, "scorpion_venom") and alive(t):
+		# homebrew Scorpionfolk Venom Stinger: once, at the end of the poisoned creature's next turn,
+		# "1d8 full pierce Poison damage" (Poison resistance and weakness count; rulebook "Damage Types")
 		remove_condition(t, "scorpion_venom")
 		var r := dice.roll(1, 8)
-		lines.append("   %s takes 1d8 %s Scorpion Venom damage (full pierce)." % [t.name, str(r.rolls)])
-		lines.append_array(apply_damage(t, int(r.total)))
+		var vd := int(r.total)
+		var vm := type_mult(t, "poison")
+		if vm != 1.0:
+			vd = int(floor(vd * vm))
+		var vdr := int((_monster_type_info(t).get("dr", {}) as Dictionary).get("poison", 0)) + type_dr(t, "poison")
+		vd = maxi(0, vd - vdr)
+		lines.append("   %s takes 1d8 %s Scorpion Venom Poison damage (full pierce)%s." % [t.name, str(r.rolls),
+			(": %d after Poison resistance" % vd) if vd != int(r.total) else ""])
+		lines.append_array(apply_damage(t, vd, false, "poison"))
 	if has_cond(t, "burning") and alive(t):
 		var b := cond_value(t, "burning")
 		if bool(t.get("burn_block", false)):
@@ -1823,10 +2046,8 @@ func _end_of_turn(t: Dictionary) -> Array[String]:
 			lines.append("   %s burns for %d." % [t.name, b])
 		t.erase("burn_block")
 		lines.append_array(apply_damage(t, b, true))
-	if injured(t, "Laceration Injury") and alive(t) and t.has("ap") and int(t.ap) <= 0:
-		var ld := int(dice.roll(1, 6).total)      # "If you use all of your available AP in a turn you immediately receive 1d6 true damage"
-		lines.append("   %s's Laceration Injury opens: %d true damage." % [t.name, ld])
-		lines.append_array(apply_damage(t, ld, true))
+	# PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): the Laceration Injury no longer waits for the end of the turn; it opens
+	# the moment the last AP is spent (laceration_spent, from spend_ap and ability costs)
 	lines.append_array(_tick(int(t.id), "end"))
 	if t.has("foretell_turns"):
 		t.foretell_turns = int(t.foretell_turns) - 1     # Foretell: "until the end of your next turn"
@@ -1860,11 +2081,13 @@ func burden_of(t: Dictionary) -> Dictionary:
 	var ch: Character = characters.get(int(t.id))
 	if ch == null:
 		return {}
-	var key := "%s|%d|%d" % [str(ch.items), ch.abilities.size(), ch.burden_limit]
+	# PRIVATE BUILD (inventory): containers (Fuel Cartridge Pack, Adventurer's Kit, empty bags) take their
+	# burden off; the key also follows what is stowed and the materials held
+	var key := "%s|%d|%d|%s|%s" % [str(ch.items), ch.abilities.size(), ch.burden_limit, str(ch.inventory), str(ch.materials)]
 	var hit: Dictionary = _burden_cache.get(int(t.id), {})
 	if str(hit.get("key", "")) != key:
 		var b := CharacterBuilder.from_dict(ch.to_dict(), rd)
-		hit = {"key": key, "carried": b.burden()}
+		hit = {"key": key, "carried": maxi(0, b.burden() - int(Inventory.burden_relief(ch, rd, ch.materials).relief))}
 		_burden_cache[int(t.id)] = hit
 	return {"carried": int(hit.carried) + cond_value(t, "burdened"),
 		"limit": ch.burden_limit - 5 * ch.starvation}
@@ -1899,6 +2122,8 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 	lines.append_array(check_burden(t))
 	lines.append_array(_tick(int(t.id), "start"))
 	lines.append_array(expire_zones(int(t.id)))
+	if not flag(t, "mortal"):
+		lines.append_array(land_delayed(t))
 	lines.append_array(zone_trigger(t, "start"))
 	if has_cond(t, "in_pot") and alive(t):
 		# Drop in Pot: Heavy full-pierce damage at the start of its turn
@@ -1958,8 +2183,10 @@ func _begin_turn(t: Dictionary) -> Array[String]:
 		t.ap = maxi(0, int(t.ap) - 1)
 		t.erase("daze_next")
 	# effects that last "until the start of your next turn"
-	for k in ["defend", "disengage", "hunker", "retreat", "surprised", "stride_used", "retreat_used",
-			"quick_used", "acted", "free_move", "overwatch", "prepared", "dual_used", "mount_specials"]:
+	for k in ["attacked_turn", "arc_used", "charge_used", "duel",
+			"defend", "disengage", "hunker", "retreat", "surprised", "stride_used", "retreat_used",
+			"quick_used", "acted", "free_move", "overwatch", "prepared", "dual_used", "mount_specials", "free_draws",
+			"lacerated"]:      # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Laceration once per turn
 		t.erase(k)
 	if alive(t):
 		if has_cond(t, "bleeding"):
@@ -2200,6 +2427,18 @@ func skill_check_event(t: Dictionary, ev: Dictionary, skill: String) -> Dictiona
 	return out
 
 
+## Mana spent outside an ability (the Magic Staff's push).
+func spend_mana(t: Dictionary, n: int) -> Array[String]:
+	var lines: Array[String] = []
+	t.mana = maxi(0, int(t.get("mana", 0)) - n)
+	if has_cond(t, "mana_crash"):
+		remove_condition(t, "mana_crash")      # Mage's Blood: the next time they use mana, 4d6+8 damage
+		var mc := dice.roll(4, 6)
+		lines.append("   %s's circuits crash: 4d6 %s + 8 damage." % [t.name, str(mc.rolls)])
+		lines.append_array(apply_damage(t, int(mc.total) + 8))
+	return lines
+
+
 func spend_ap(t: Dictionary, n: int) -> bool:
 	if t.has("clone_of"):
 		var o := state.token(int(t.clone_of))      # a body double spends its maker's AP
@@ -2209,6 +2448,7 @@ func spend_ap(t: Dictionary, n: int) -> bool:
 				return false
 			o.ap = int(o.ap) - n
 			t.ap = int(o.ap)
+			_log_lines(laceration_spent(o, int(o.ap) + n))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus)
 			return true
 	if int(t.get("ap", 0)) < n:
 		return false
@@ -2217,7 +2457,34 @@ func spend_ap(t: Dictionary, n: int) -> bool:
 	for cl in state.tokens:
 		if int(cl.get("clone_of", -1)) == int(t.id):
 			cl.ap = int(t.ap)
+	_log_lines(laceration_spent(t, int(t.ap) + n))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus)
 	return true
+
+
+## PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus). Laceration Injury (rulebook): "If you use all of your available AP in a
+## turn you immediately receive 1d6 true damage." It opens at the moment a paid action spends the last
+## AP (`before`: the AP just before paying), once per turn, only in a fight. AP lost to an effect (Daze,
+## Stun, Shock & Awe) is not "used", and a free action or a reaction (RP only) spends no AP.
+## Ruling: an upkeep paid at the start of the turn is not an action and does not open it.
+func laceration_spent(t: Dictionary, before: int) -> Array[String]:
+	var lines: Array[String] = []
+	if before <= 0 or int(t.get("ap", 0)) > 0 or not active() or flag(t, "lacerated"):
+		return lines
+	if not injured(t, "Laceration Injury") or not alive(t):
+		return lines
+	t.lacerated = true
+	var ld := int(dice.roll(1, 6).total)
+	lines.append("   %s's Laceration Injury opens: %d true damage." % [t.name, ld])
+	lines.append_array(apply_damage(t, ld, true))
+	return lines
+
+
+func _log_lines(lines: Array[String]) -> void:
+	for l in lines:
+		if log_line.is_valid():
+			log_line.call(l)
+		else:
+			state.add_log(l)
 
 
 # ================================================================ movement
@@ -2260,6 +2527,19 @@ func move_cost_ap(t: Dictionary, feet: int, mode := "move") -> int:
 			return AP_COST.sneak
 		_:
 			return BattleMap.move_actions(feet, speed_of(t))
+
+
+## Use the chosen melee weapon when it threatens the target. If the chosen weapon can't
+## threaten, use another held melee weapon (including an available unarmed attack).
+func opportunity_weapon(att: Dictionary, def: Dictionary, preferred: Dictionary) -> Dictionary:
+	var weapons: Array = profile(att).weapons
+	var distance := distance_ft(att, def)
+	var eligible: Array = weapons.filter(func(w):
+		return str(w.get("unusable", "")) == "" and not w.get("ranged", false) and distance <= int(w.get("threat_reach", w.get("reach", 5))) \
+			and maxi(distance, 5) >= int(w.get("reach_min", 5)))
+	if eligible.has(preferred):
+		return preferred
+	return {} if eligible.is_empty() else eligible[0]
 
 
 ## Enemies whose melee threat range `mover` leaves when stepping from `from` to `to`.
@@ -2384,22 +2664,35 @@ func is_opportunity(kind: String) -> bool:
 	return kind.begins_with("opp_")
 
 
-## Can `att` make this attack on `def` with weapon `w` right now?
-## Returns {ok, why, cover, distance, ranged, cost_ap, cost_rp}.
-## mods (from abilities): free (the ability already paid), range_ft, ranged, prone_ok, downed_ok,
-## artillery.
-func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary, mods := {}) -> Dictionary:
-	var r := {"ok": false, "why": "", "cover": "none", "distance": 0, "ranged": false,
-		"cost_ap": 0 if mods.get("free", false) else int(AP_COST.get(kind, 0)), "cost_rp": int(OPP_RP.get(kind, 0))}
-	var p := profile(att)
+func attack_cost(att: Dictionary, kind: String, mods := {}) -> Dictionary:
+	var r := {"cost_ap": 0 if mods.get("free", false) else int(AP_COST.get(kind, 0)), "cost_rp": int(OPP_RP.get(kind, 0))}
 	if flag(att, "prone") and not mods.get("prone_ok", false) and kind != "rock":
 		# "All attacks without the Prone keyword cost +1 AP and RP while prone"
 		if is_opportunity(kind):
 			r.cost_rp += 1
 		elif not mods.get("free", false):
 			r.cost_ap += 1
-	if has_cond(att, "unbalanced") and not is_opportunity(kind) and not mods.get("free", false):
-		r.cost_ap += 1
+	if has_cond(att, "unbalanced") and not is_opportunity(kind) and (not mods.get("free", false) or mods.get("zero_ap", false)):
+		r.cost_ap += 1      # "Your next attack that costs AP (even 0 AP) costs 1 extra AP."
+	if not mods.get("free", false):
+		r.cost_ap += int(mods.get("extra_ap", 0))      # Giant Killer's overcharge
+	return r
+
+
+## Can `att` make this attack on `def` with weapon `w` right now?
+## Returns {ok, why, cover, distance, ranged, cost_ap, cost_rp}.
+## mods (from abilities): free (the ability already paid), range_ft, ranged, prone_ok, downed_ok,
+## artillery.
+func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary, mods := {}) -> Dictionary:
+	var r := attack_cost(att, kind, mods)
+	r.merge({"ok": false, "why": "", "cover": "none", "distance": 0, "ranged": false})
+	if is_opportunity(kind) and w.get("ranged", false):
+		r.why = "opportunity attacks need a melee weapon"
+		return r
+	if str(w.get("unusable", "")) != "" and kind != "rock":
+		r.why = str(w.unusable)
+		return r
+	var p := profile(att)
 	if att.has("staff") and str(att.staff.get("mode", "aerial")) == "aerial" and not flag(att, "airship_fire") \
 			and kind in ["light", "heavy", "precise", "thrown_light", "thrown_heavy"]:
 		r.why = "in Aerial Mode only airship weapons (switch to Hover Mode for normal attacks)"
@@ -2452,6 +2745,9 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 			if int(att.get("ap", 0)) < r.cost_ap:
 				r.why = "needs %d AP (has %d)" % [r.cost_ap, int(att.get("ap", 0))]
 				return r
+		elif int(att.get("ap", 0)) < r.cost_ap:
+			r.why = "Unbalanced: needs %d AP" % r.cost_ap      # a 0 AP attack
+			return r
 		if flag(att, "mortal") or not can_act(att):
 			r.why = "%s can't act" % att.name
 			return r
@@ -2467,34 +2763,10 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 		return r
 	var d := distance_ft(att, def)
 	r.distance = d
-	var max_range := int(w.get("reach", 5))
-	var min_range := int(w.get("reach_min", 5))
-	if mods.has("range_ft"):
-		max_range = int(mods.range_ft)
-		min_range = 0
-		r.ranged = bool(mods.get("ranged", max_range > 5 and d > 5))
-	elif kind == "rock":
-		max_range = ROCK_RANGE
-		min_range = 0
-		r.ranged = true
-	elif kind.begins_with("thrown"):
-		max_range = THROWN_RANGE
-		min_range = 0
-		r.ranged = d > 5
-	elif w.get("ranged", false) and not is_opportunity(kind):
-		max_range = int(w.range)
-		min_range = 0
-		r.ranged = true
-	elif is_opportunity(kind):
-		max_range = int(p.reach)
-		min_range = 0
-	else:
-		min_range = 0
-		if has_cond(att, "lunge") and kind in ["light", "heavy", "precise"]:
-			max_range *= 2
-		if has_cond(att, "mana_razor") and kind in ["light", "heavy", "precise"]:
-			max_range += cond_value(att, "mana_razor")
-			r.ranged = d > int(w.get("reach", 5))
+	var limits := attack_range(att, kind, w, p, d, mods)
+	var max_range := int(limits.max_ft)
+	var min_range := int(limits.min_ft)
+	r.ranged = limits.ranged
 	if d > max_range or d < min_range:
 		r.why = "out of range (%d ft, range %d ft)" % [d, max_range]
 		return r
@@ -2508,12 +2780,82 @@ func attack_check(att: Dictionary, def: Dictionary, kind: String, w: Dictionary,
 	return r
 
 
+## Effective reach/range before checking cover or a particular target.
+func attack_range(att: Dictionary, kind: String, w: Dictionary, p: Dictionary, d: int, mods := {}) -> Dictionary:
+	var ranged := false
+	var max_range := int(w.get("reach", 5))
+	var min_range := int(w.get("reach_min", 5))
+	if mods.has("range_ft"):
+		max_range = int(mods.range_ft)
+		min_range = 0
+		ranged = bool(mods.get("ranged", max_range > 5 and d > 5))
+	elif kind == "rock":
+		max_range = ROCK_RANGE
+		min_range = 0
+		ranged = true
+	elif kind.begins_with("thrown"):
+		max_range = THROWN_RANGE
+		min_range = 0
+		ranged = d > 5
+	elif w.get("ranged", false) and not is_opportunity(kind):
+		max_range = int(w.range)
+		min_range = 0
+		ranged = true
+	elif is_opportunity(kind):
+		max_range = int(w.get("threat_reach", w.get("reach", p.reach)))
+		min_range = 0
+	else:
+		min_range = 0
+		if has_cond(att, "lunge") and kind in ["light", "heavy", "precise"]:
+			max_range *= 2
+		if has_cond(att, "mana_razor") and kind in ["light", "heavy", "precise"]:
+			max_range += cond_value(att, "mana_razor")
+			ranged = d > int(w.get("reach", 5))
+	return {"min_ft": min_range, "max_ft": max_range, "ranged": ranged}
+
+
 ## Roll accuracy and damage up front (the rulebook's recommended order; the defender sees both
 ## before choosing a reaction). The natural 20 is kept even if Block later cancels the crit.
 ## mods (from abilities): name, acc_mod, no_focus, expr (damage override), dmg_bonus, sure_hit,
 ## full_pierce, half_pierce, lock_on, block_crush, crushing, trick, no_pinpoint, free, prone_ok.
 func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Dictionary:
-	var p := profile(att)
+	var r := _prepare_or_roll(att, kind, w, mods, profile(att), false)
+	if sand_hidden(att) or att.get("sand_strike", false):
+		r.no_dodge = true      # Sand Ambush: "Your next attack while hidden this way cannot be Dodged"
+	att.erase("sand_strike")
+	return r
+
+
+# ================================================================ homebrew Scorpionfolk (data/homebrew)
+
+## Hidden by Sand Ambush ("you dig in and become hidden until you move or take an action other than
+## Sand Ambush").
+func sand_hidden(t: Dictionary) -> bool:
+	return has_cond(t, "hiding") and bool(conds(t).hiding.get("sand", false))
+
+
+## Moving or any other action ends a Sand Ambush (plain Hiding keeps its own rules).
+func end_sand_ambush(t: Dictionary, why: String) -> Array[String]:
+	if not sand_hidden(t):
+		return [] as Array[String]
+	return reveal(t, why + ", which ends its Sand Ambush")
+
+
+## Sand Ambush "You cannot use this while engaged in melee": read as an able enemy right next to it.
+func next_to_enemy(t: Dictionary) -> bool:
+	for e in state.tokens:
+		if hostile(e, t) and alive(e) and not flag(e, "downed") and e.has("cell") and distance_ft(t, e) <= BattleMap.FEET:
+			return true
+	return false
+
+
+## Girtablilu: "You suffer a -10 penalty to swimming and climbing checks."
+func climb_check_mod(t: Dictionary) -> int:
+	return -10 if has_breakthrough(t, "girtablilu--scorpionfolk-") else 0
+
+
+## Unmodified sheet values. The live table also applies current conditions.
+static func base_attack_numbers(p: Dictionary, kind: String, w: Dictionary) -> Dictionary:
 	var base := kind.trim_prefix("opp_").trim_prefix("thrown_")
 	var acc_bonus := 0
 	var expr := ""
@@ -2533,8 +2875,32 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 	if w.get("improvised", false) and base in ["heavy", "light", "precise"]:
 		# improvised weapons: Heavy 2d6+Power, Light 2d4 (no Power)
 		expr = ("2d6+%d" % int(p.power)) if base == "heavy" else "2d4"
+	var grip: Dictionary = WeaponGroups.active(w, kind).get("two_handed_grip", {})
+	if not grip.is_empty():
+		acc_bonus += int(WeaponGroups.by_kind(grip, kind))      # a pistol steadied with both hands
 	if w.get("untrained_unarmed", false) and base in ["light", "heavy", "precise"]:
 		expr = "1"
+	return {"accuracy": acc_bonus, "damage": expr}
+
+
+## Evaluate one-use effects on a token copy so a preview never spends them or rolls the dice.
+func attack_option(att: Dictionary, kind: String, w: Dictionary, p: Dictionary) -> Dictionary:
+	var option := _prepare_or_roll(att.duplicate(true), kind, w, {}, p, true)
+	option.kind = kind
+	option.ap = attack_cost(att, kind).cost_ap
+	option.range_ft = attack_range(att, kind, w, p, 0).max_ft
+	return option
+
+
+func _prepare_or_roll(att: Dictionary, kind: String, w: Dictionary, mods: Dictionary, p: Dictionary, preview: bool) -> Dictionary:
+	var base := kind.trim_prefix("opp_").trim_prefix("thrown_")
+	var props := WeaponGroups.active(w, kind, mods)
+	if mods.get("no_props", false) and w.has("props"):
+		w = w.duplicate()
+		w.erase("props")      # an attack the weapon has no part in
+	var numbers := base_attack_numbers(p, kind, w)
+	var acc_bonus := int(numbers.accuracy)
+	var expr := str(numbers.damage)
 	if injured(att, "Eye Injury"):
 		acc_bonus -= 3
 	if mods.get("no_focus", false):
@@ -2557,6 +2923,15 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 	var pwr := stat_bonus(att, "power")
 	if pwr != 0:
 		dmg_bonus += pwr * (2 if base == "heavy" else 1)      # +Power: +1 Light / +2 Heavy damage per point
+	# PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened, Focus 1 lower on the accuracy roll (Precise: Focus x 2,
+	# so 2 lower) and Power 1 lower on the damage roll where the roll has Power in it (Heavy: 2 x Power;
+	# not unarmed without training "1", an improvised Light "2d4", a thrown rock or an ability's own dice)
+	if sick_less(att) > 0 and base in ["light", "heavy", "precise"]:
+		if not mods.get("no_focus", false):
+			acc_bonus -= 2 if base == "precise" else 1
+		if not w.get("untrained_unarmed", false) and not mods.has("expr") and not has_cond(att, "no_power") \
+				and not (w.get("improvised", false) and base != "heavy"):
+			dmg_bonus -= 2 if base == "heavy" and not w.get("improvised", false) else 1
 	if has_flag(att, "bravado") and has_cond(att, "tipsy"):
 		dmg_bonus += 2 if base == "heavy" else 1      # Spirited Bravado: +1 Power while Tipsy
 	if has_cond(att, "next_damage") and not is_opportunity(kind):
@@ -2573,9 +2948,14 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		remove_condition(att, "next_max")
 	if has_cond(att, "max_melee") and not w.get("ranged", false) and not kind.begins_with("thrown"):
 		maxed = true                      # Victory or Death: melee weapon attacks this turn
+	if props.has("charger") and active() and is_current(att) and not flag(att, "charge_used") and int(att.get("moved_ft", 0)) >= int(props.charger.moved_ft):
+		maxed = true                      # Lance: the first attack after moving 20 ft this turn
+		att.charge_used = true
 	if maxed:
 		expr = str(Dice.max_expr(expr))   # "the dice are maximised instead of rolling"
-	if not is_opportunity(kind) and not mods.get("free", false):
+	var unbalanced := 0
+	if has_cond(att, "unbalanced") and not is_opportunity(kind) and (not mods.get("free", false) or mods.get("zero_ap", false)):
+		unbalanced = 1      # paid with the attack (resolve)
 		remove_condition(att, "unbalanced")
 	var next_lock := false
 	var next_trick := false
@@ -2603,13 +2983,18 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		mods = mods.duplicate()
 		mods.dtype = str(att.next_dtype)      # Unconventional Weapon
 		att.erase("next_dtype")
+	var stealth_pierce := false
 	if has_cond(att, "shadow_pierce"):
+		stealth_pierce = not mods.get("full_pierce", false)
 		mods = mods.duplicate()
 		mods.full_pierce = true               # out of the shadow (Hide in Shadows)
 		remove_condition(att, "shadow_pierce")
 	var sure_pierce := has_cond(att, "next_sure_pierce")
 	if sure_pierce:
 		remove_condition(att, "next_sure_pierce")      # Heaven's Fall Dive
+	if preview:
+		return {"accuracy": acc_bonus, "damage": expr, "bonus": dmg_bonus,
+			"max_one_die": has_cond(att, "max_one_die") and "d" in expr}
 	var d20 := dice.d20()
 	var dmg := dice.roll_expr(expr)
 	if has_cond(att, "max_one_die") and not (dmg.rolls as Array).is_empty():
@@ -2623,35 +3008,49 @@ func roll_attack(att: Dictionary, kind: String, w: Dictionary, mods := {}) -> Di
 		mods = mods.duplicate()
 		mods.sure_hit = true
 		mods.full_pierce = true
-	return {"kind": kind, "weapon": str(w.get("name", "")), "d20": d20, "acc_bonus": acc_bonus,
+	var armor_pierce: Dictionary = props.get("armor_pierce", {}) if kind in ["light", "heavy", "precise"] and w.get("ranged", false) else {}
+	return {"kind": kind, "by": int(att.get("id", -1)), "stealth_pierce": stealth_pierce, "weapon": str(w.get("name", "")), "d20": d20, "acc_bonus": acc_bonus,
+		"armor_pierce": armor_pierce, "props": props, "ability": str(mods.get("ability", "")), "offhand": mods.get("offhand", false), "hidden_draw": mods.get("hidden_draw", false),
+		"unbalanced_ap": unbalanced, "extra_ap": int(mods.get("extra_ap", 0)), "paid_ap": not mods.get("free", false) or int(mods.get("ap_cost", 0)) > 0,
 		"accuracy": d20 + acc_bonus, "expr": expr, "damage": maxi(0, int(dmg.total) + dmg_bonus), "dice": dmg.rolls,
 		"dmg_bonus": dmg_bonus, "name": str(mods.get("name", "")),
 		"sure_hit": kind == "rock" or mods.get("sure_hit", false),
 		"full_pierce": kind == "rock" or mods.get("full_pierce", false),
 		"half_pierce": mods.get("half_pierce", false), "lock_on": mods.get("lock_on", false) or next_lock,
 		"block_crush": mods.get("block_crush", false), "crushing": mods.get("crushing", false),
-		"dtype": _attack_type(att, w, mods), "ranged": bool(w.get("ranged", false)) or kind.begins_with("thrown") or kind == "rock",
+		"dtype": _attack_type(att, w, mods, kind), "ranged": bool(w.get("ranged", false)) or kind.begins_with("thrown") or kind == "rock",
 		# Hidden Attacker: "This only applies to attacks with an AP cost of 2 or less."
 		"trick": mods.get("trick", false) or next_trick or (int(mods.get("ap_cost", 0)) <= 2 and attacks_from_stealth(att, not bool(w.get("ranged", false)) and not kind.begins_with("thrown") and kind != "rock")),
 		"free": mods.get("free", false),
-		"prone_ok": mods.get("prone_ok", false),
+		"prone_ok": mods.get("prone_ok", false), "delayed": mods.get("delayed", false),
 		"pinpoint": int(p.focus) if base == "precise" and not mods.get("no_pinpoint", false) else 0}
+
+
+## Ki Sense: `def` sensed whoever made this roll, so it gets no stealth or surprise bonus against them.
+func sensed(def: Dictionary, roll: Dictionary) -> bool:
+	return roll.has("by") and (conds(def).get("ki_sense", {}).get("ids", []) as Array).any(func(i): return int(i) == int(roll.by))
+
+
+## Is this roll a Trick Attack against `def`?
+func tricked(def: Dictionary, roll: Dictionary) -> bool:
+	return roll.get("trick", false) and not sensed(def, roll)
 
 
 ## What the defender may do: [{id: "none"|"dodge"|"block", rp, ok, why}].
 ## Downed defenders can't react (sure hit, full pierce). Defend makes the next one cost 0 RP.
 func reactions_for(def: Dictionary, roll := {}) -> Array:
-	var cost := 0 if flag(def, "defend") else 1
-	if roll.get("trick", false) and not (has_flag(def, "instinct") and not flag(def, "instinct_used")):
+	var cost := 0 if flag(def, "defend") or duel_ready(def, roll) else 1
+	if tricked(def, roll) and not (has_flag(def, "instinct") and not flag(def, "instinct_used")):
 		cost *= 2   # Trick Attack: double RP to react
 	var out := [{"id": "none", "rp": 0, "ok": true, "why": ""}]
 	var can := alive(def) and not flag(def, "downed") and not flag(def, "mortal")
 	for id in ["dodge", "block"]:
 		var ok := can and (not active() or rp_now(def) >= cost)
-		if id == "dodge" and has_cond(def, "steel_aura"):
+		var undodgeable: bool = id == "dodge" and bool(roll.get("no_dodge", false))
+		if id == "dodge" and has_cond(def, "steel_aura") or undodgeable:
 			ok = false
 		out.append({"id": id, "rp": cost, "ok": ok,
-			"why": "" if ok else ("downed" if not can else "no RP left")})
+			"why": "" if ok else ("downed" if not can else ("can't be Dodged" if undodgeable else "no RP left"))})
 	return out
 
 
@@ -2671,6 +3070,13 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 		evasion = dodge_of(def) + int(cv.evasion) + int(extra.get("dodge_bonus", 0))   # Lock On ignores the Dodge bonus
 	elif reaction == "block" and not roll.get("block_crush", false):
 		guard = block_of(def) + int(cv.guard) + int(extra.get("guard_bonus", 0))       # Block Crush ignores Block's extra Guard
+	# Resolve against the actual defender, including redirections and shared rolls. Guard is
+	# attack-local; Pinpoint and damage-type effects still run in their usual order.
+	var pierce: Dictionary = roll.get("armor_pierce", {})
+	var guard_ignored := 0
+	if guard > 0 and not pierce.is_empty() and distance_ft(att, def) <= int(pierce.range_ft):
+		guard_ignored = mini(guard, int(pierce.points))
+		guard -= guard_ignored
 	var accuracy := int(roll.accuracy) + cond_value(def, "illumination") - int(extra.get("acc_penalty", 0))
 	if has_flag(def, "empty_sky") and is_flying(def) and bool(roll.get("ranged", false)):
 		evasion += 2     # Master of the Empty Sky: +2 cover bonus against ranged attacks while flying
@@ -2692,19 +3098,45 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 		hit = false     # Darting Mirage: only critical hits and Sure Hit attacks land
 	if extra.get("auto_hit", false):
 		hit = true      # VIP Protection: "this attack automatically hits you"
-	var crit_on := 20 - cond_value(def, "expose") - (1 if has_cond(att, "keen") else 0) - (1 if has_cond(att, "thread_triumph") else 0)
-	var crit: bool = hit and not blocked and ((int(roll.d20) >= crit_on and not roll.sure_hit) or roll.get("force_crit", false)) and not has_flag(def, "headless")
+	var props: Dictionary = roll.get("props", {})
+	var crit_on := 20 - cond_value(def, "expose") - int(props.get("keen", {}).get("crit_range", 0)) - (1 if has_cond(att, "keen") else 0) - (1 if has_cond(att, "thread_triumph") or roll.get("triumph", false) else 0)
+	# would it have been a critical without the Block? (Overpower and Versatile keep their extra die)
+	var would_crit: bool = hit and (not blocked or sure or extra.get("auto_hit", false) or accuracy >= evasion) \
+		and ((int(roll.d20) >= crit_on and not roll.sure_hit) or roll.get("force_crit", false)) and not has_flag(def, "headless")
+	var crit: bool = would_crit and not blocked
 	var raw: int = Dice.max_expr(roll.expr) + int(roll.get("dmg_bonus", 0)) if crit else int(roll.damage)
+	var group_notes := []
+	if hit:
+		if (would_crit or roll.get("keep_crit_die", false)) and roll.has("crit_extra"):
+			raw += int(roll.crit_extra.total)
+			group_notes.append("%s +%d (%s)" % [roll.crit_extra.name, int(roll.crit_extra.total), roll.crit_extra.expr])
+		if blocked and props.has("hollow_blow"):
+			var hb := int(WeaponGroups.by_kind(props.hollow_blow, str(roll.kind)))
+			raw += hb
+			group_notes.append("Hollow Blow +%d" % hb)
+		if props.has("whip_crack") and distance_ft(att, def) == int(props.whip_crack.at_ft):
+			raw += int(props.whip_crack.damage)
+			group_notes.append("Whip Crack +%d" % int(props.whip_crack.damage))
+		if props.has("shearing") and unarmored(def):
+			raw += int(props.shearing.damage)
+			group_notes.append("Shearing +%d" % int(props.shearing.damage))
 	if has_flag(att, "last_rites") and "undead" in str(_type_of(def)).to_lower():
 		raw += 2 if str(roll.kind).ends_with("heavy") else 1
 	var dti := _monster_type_info(def)
 	var dmain := DamageTypes.main_of(str(roll.get("dtype", "")))
 	var opts := {"blocked": blocked, "dodged": reaction == "dodge", "pinpoint": int(roll.pinpoint),
 		"half_pierce": crit or roll.get("half_pierce", false),
-		"full_pierce": roll.full_pierce or downed or (dmain != "" and (dti.get("pierce", []) as Array).has(dmain))}
+		"no_floor": int(extra.get("after_no_damage", 0)) > 0,
+		"full_pierce": (roll.full_pierce and not (roll.get("stealth_pierce", false) and sensed(def, roll))) or downed or (dmain != "" and (dti.get("pierce", []) as Array).has(dmain))}
 	var dmg := 0
 	var absorbed := 0
-	if hit:
+	# Wild Swing: a miss "still deals 4 (Light) or 8 (Heavy/Precise)... reduced by guard (to a minimum of 1)"
+	var wild: bool = not hit and props.has("wild_swing") and not roll.get("delayed", false)
+	if wild:
+		raw = int(WeaponGroups.by_kind(props.wild_swing, str(roll.kind)))
+		opts = {"dodged": reaction == "dodge"}
+	var lands: bool = hit or wild
+	if lands:
 		var barrier := cond_value(def, "barrier")
 		if barrier > 0:
 			# ASSUMPTION: a barrier (Guard 0) takes the raw damage; what's left goes straight to HP
@@ -2718,27 +3150,95 @@ func preview(att: Dictionary, def: Dictionary, roll: Dictionary, reaction: Strin
 	var shield := int(extra.get("shield", 0))
 	if str(extra.get("shield_type", "")) != "" and DamageTypes.main_of(str(roll.get("dtype", ""))) != str(extra.shield_type):
 		shield = 0     # "DR 100 against Fire damage": only that type
-	if hit and shield > 0:
+	if lands and shield > 0:
 		dmg = maxi(0, dmg - shield)
 	# damage resistance / weakness by type (after Guard; rulebook "Damage Types")
 	var tmult := type_mult(def, str(roll.get("dtype", "")))
-	if hit and dmg > 0 and tmult != 1.0:
+	if lands and dmg > 0 and tmult != 1.0:
 		dmg = int(floor(dmg * tmult))
 	var tdr := int((dti.get("dr", {}) as Dictionary).get(dmain, 0)) + type_dr(def, str(roll.get("dtype", "")))
-	if hit and dmg > 0 and tdr > 0:
+	if lands and dmg > 0 and tdr > 0:
 		dmg = maxi(0, dmg - tdr)
-	if hit and dmg > 0 and wound:
+	if lands and dmg > 0 and wound:
 		dmg += 1
 	if extra.get("survive", false) and dmg >= int(def.get("hp", 0)) + int(def.get("temp_hp", 0)):
 		dmg = maxi(0, int(def.get("hp", 0)) + int(def.get("temp_hp", 0)) - 1)   # Undying Justice: left at 1 HP
+	if roll.get("delayed", false):
+		dmg = 0      # Delayed Hit: nothing now, the damage lands at the start of the attacker's next turn
+		absorbed = 0
+	var miss_damage := dmg if wild else 0
+	if wild:
+		dmg = 0      # still a miss: "On damage effects do not trigger from this damage"
 	return {"hit": hit, "crit": crit, "nat20": int(roll.d20) == 20, "evasion": evasion,
-		"guard": guard, "raw": raw, "damage": dmg, "reaction": reaction, "cover": cover,
+		"would_crit": would_crit, "group_notes": group_notes, "miss_damage": miss_damage,
+		"guard": guard, "guard_ignored_by_weapon": guard_ignored, "raw": raw, "damage": dmg, "reaction": reaction, "cover": cover,
 		"sure_hit": sure, "downed_target": downed, "absorbed": absorbed, "shield": shield,
 		"accuracy": accuracy, "dtype": str(roll.get("dtype", "")), "type_mult": tmult}
 
 
+## Overpower / Versatile: the extra die of a critical (also one that is Blocked), rolled once, only
+## when the d20 is good enough; the defender sees it before choosing.
+func roll_crit_die(att: Dictionary, def: Dictionary, roll: Dictionary, reaction := "none", cover := "none", extra := {}) -> void:
+	var expr := WeaponGroups.crit_die(roll.get("props", {}), str(roll.kind))
+	if expr == "" or roll.has("crit_extra") or not preview(att, def, roll, reaction, cover, extra).would_crit:
+		return
+	roll.crit_extra = {"expr": expr, "total": int(dice.roll_expr(expr).total),
+		"name": WeaponGroups.title("overpower" if roll.props.has("overpower") else "versatile")}
+
+
+## Wild Swing's damage from a miss lands (after anything that could still save the miss).
+func land_miss(att: Dictionary, res: Dictionary) -> Array[String]:
+	var def := state.token(int(res.get("target_id", -1)))
+	if def.is_empty() or res.get("hit", false):
+		return []
+	var lines: Array[String] = []
+	if not res.get("miss_counted", false):
+		res.miss_counted = true      # (a final miss: Rapid Correction / Offbeat Recovery had their chance)
+		lines.append_array(ally_missed(att, res))
+	if res.get("miss_landed", false) or (int(res.get("miss_damage", 0)) <= 0 and int(res.get("absorbed", 0)) <= 0):
+		return lines
+	res.miss_landed = true
+	lines.append("   Wild Swing: the miss still deals %d damage (after Guard %d)." % [int(res.miss_damage), int(res.guard)])
+	_wear_barrier(def, int(res.absorbed))
+	dmg_source = att
+	lines.append_array(apply_damage(def, int(res.miss_damage), false, str(res.get("dtype", ""))))
+	dmg_source = {}
+	return lines
+
+
+## Songs whose bonus drops after an ally's miss (spec effect "after_ally_miss": the new aura value).
+## Secret Art: Full Combo (0.13.3): "If an ally misses an attack, this bonus is reduced to +1." An
+## ally is another creature on the singer's side; the text names no range and no end, so any ally's
+## miss counts and the song keeps +1 until it ends (singing it again starts at +4). Offbeat Recovery
+## used on that miss (res.combo_kept: the singers it protects) "make[s] it not count as a miss".
+## PRIVATE BUILD 2026-12-13.
+func ally_missed(att: Dictionary, res: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	for a in state.tokens:
+		if int(a.id) == int(att.id) or str(a.get("side", "")) != str(att.get("side", "")):
+			continue
+		if (res.get("combo_kept", []) as Array).has(int(a.id)):
+			continue
+		for e in a.get("effects", []):
+			if not e.has("after_ally_miss") or (e.get("aura", {}) as Dictionary).is_empty():
+				continue
+			var low := int(e.after_ally_miss)
+			if int(e.aura.get("value", 0)) > low:
+				e.aura.value = low
+				lines.append("   %s: %s missed, so %s's song bonus drops to +%d." % [e.get("name", "Song"), att.name, a.name, low])
+	return lines
+
+
+## The song effects `singer` has whose bonus an ally's miss would still lower (Full Combo at +4).
+func miss_sensitive_songs(singer: Dictionary) -> Array:
+	return (singer.get("effects", []) as Array).filter(func(e): return e.has("after_ally_miss") \
+		and int((e.get("aura", {}) as Dictionary).get("value", 0)) > int(e.after_ally_miss))
+
+
 ## Resolve an attack once the defender has chosen. Pays the attacker's AP / RP and the
 ## defender's RP, applies the damage, and returns the result plus log lines.
+## roll.again: the same attack once more, after something saved its miss (Rapid Correction, Offbeat
+## Recovery). Both sides have paid for it, and it is logged as the same attack.
 func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: String, cover: String, extra := {}) -> Dictionary:
 	var kind := str(roll.kind)
 	# Grapple: attacks directed at the grappled target hit the grappler, who can't defend
@@ -2755,20 +3255,40 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 			guard_in = def_in
 			def = g
 	def.attacked_recently = true     # no Hide until the end of its next turn
-	if roll.get("trick", false) and has_flag(def, "instinct"):
+	if tricked(def, roll) and has_flag(def, "instinct"):
 		def.instinct_used = true     # Instinct: only the first stealth attack each encounter loses its Trick Attack
 	if not is_opportunity(kind):
 		remove_condition(att, "lunge")
 	att.erase("stealth_attack")
-	if has_cond(att, "hiding"):
+	var props: Dictionary = roll.get("props", {})
+	var group_lines := _note_duel(att, def_in, roll)
+	if active() and is_current(att) and not is_opportunity(kind):
+		att.attacked_turn = true
+	if int(roll.get("by", -1)) == int(att.id):
+		att.erase("drawn")      # Hidden Weapon: only "the next attack you make"
+	var again: bool = roll.get("again", false)
+	if props.has("hidden_weapon") and active():
+		if roll.get("hidden_draw", false):
+			att.hidden_used = true
+		var drawn: Array = att.get("drawn_weapons", [])
+		if not drawn.has(str(roll.weapon)):
+			att.drawn_weapons = drawn + [str(roll.weapon)]      # in hand now: no longer hidden this fight
+	if has_cond(att, "hiding") and props.has("stealthy_throwing"):
+		# "Making an attack while stealthed with this weapon does not break your stealth"; only "the first
+		# attack the hidden attacker makes gains the Trick Attack keyword"
+		conds(att).hiding.trick_spent = true
+	elif has_cond(att, "hiding"):
 		remove_condition(att, "hiding")  # attacking ends Hiding (the attack itself was from stealth)
-	if active():
+	if active() and not again:
 		var prone_extra := 1 if flag(att, "prone") and kind != "rock" and not roll.get("prone_ok", false) else 0
 		if is_opportunity(kind):
 			att.rp = int(att.get("rp", 0)) - int(OPP_RP.get(kind, 0)) - prone_extra
 		elif not roll.get("free", false):
-			spend_ap(att, int(AP_COST.get(kind, 0)) + prone_extra)
+			spend_ap(att, int(AP_COST.get(kind, 0)) + prone_extra + int(roll.get("extra_ap", 0)))
 			att.acted = true
+		if int(roll.get("unbalanced_ap", 0)) > 0:
+			spend_ap(att, int(roll.unbalanced_ap))
+			group_lines.append("   Unbalanced: this attack cost %s 1 extra AP." % att.name)
 	var react := reaction
 	var opts_ok := false
 	var react_cost := 0
@@ -2779,26 +3299,36 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 	if str(extra.get("free_reaction", "")) != "" and react == str(extra.free_reaction):
 		opts_ok = true      # a reaction ability already paid for this Dodge / Block
 		react_cost = 0
+	if again and str(roll.get("reacted", "none")) != "none":
+		opts_ok = true      # paid the first time (a Dodge turned into a Block is free)
 	if not opts_ok:
 		react = "none"
+	if not again:
+		roll.reacted = react
 	var hallow_lines: Array[String] = []
-	if react != "none" and active():
-		if flag(def, "defend"):
+	if react != "none" and active() and not again:
+		if duel_ready(def, roll) and str(extra.get("free_reaction", "")) == "":
+			def.duel.used = true
+			group_lines.append("   Dueling: %s's %s costs 0 RP." % [def.name, react.capitalize()])
+		elif flag(def, "defend"):
 			def.erase("defend")
 		else:
 			def.rp = int(def.get("rp", 0)) - react_cost
 			hallow_lines = rp_spent(def)
+	roll_crit_die(att, def, roll, react, cover, extra)
 	var res := preview(att, def, roll, react, cover, extra)
+	res.target_id = int(def.id)
 	if has_cond(def, "illumination"):
 		remove_condition(def, "illumination")   # consumed even on a miss
-	if int(res.absorbed) > 0:
-		var left := cond_value(def, "barrier") - int(res.absorbed)
-		if left <= 0:
-			remove_condition(def, "barrier")
-		else:
-			conds(def).barrier.value = left
+	if res.hit:
+		_wear_barrier(def, int(res.absorbed))
 	if res.crit and has_cond(def, "expose"):
 		remove_condition(def, "expose")
+	if res.crit and has_cond(att, "thread_triumph"):
+		# Thread of Triumph: gone once its bearer scores a critical; its giver may then spend 1 RP on Haste
+		att.triumph_by = int(conds(att).thread_triumph.get("source", -1))
+		remove_condition(att, "thread_triumph")
+		roll.triumph = true      # (one roll against several targets keeps its crit range)
 	def.erase("surprised")   # "until they take their first turn or are attacked once"
 	def.erase("play_dead")
 	var lines: Array[String] = []
@@ -2819,15 +3349,23 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 		"block": "Blocks (Guard %d)" % res.guard}[react]
 	if res.downed_target and not roll.sure_hit:
 		react_txt = "is downed (sure hit, full pierce)"
+	if again:
+		head = "   The same attack, now %s" % ("a Precise Attack" if kind.ends_with("precise") else "with Lock On")
 	lines.append("%s — %s vs Evasion %d, damage %s %s = %d; %s %s." % [head, acc_txt, res.evasion,
 		roll.expr, str(roll.dice), roll.damage, def.name, react_txt])
 	if not res.hit:
 		lines.append("   [color=#7a6446]Miss.[/color]")
+		if not roll.get("hold_miss", false):
+			lines.append_array(land_miss(att, res))
 	else:
 		var crit_txt := "  [color=#8a5a1e]CRITICAL — max damage %d, half-pierce[/color]" % res.raw if res.crit else ""
 		if res.nat20 and react == "block":
 			crit_txt = "  [color=#8a5a1e](natural 20, blocked: no crit)[/color]"
 		var notes := ""
+		if not (res.group_notes as Array).is_empty():
+			notes += ", " + ", ".join(res.group_notes)
+		if int(res.guard_ignored_by_weapon) > 0:
+			notes += ", weapon ignores %d Guard" % int(res.guard_ignored_by_weapon)
 		if int(res.absorbed) > 0:
 			notes += ", barrier absorbs %d" % res.absorbed
 		if int(res.shield) > 0:
@@ -2841,9 +3379,71 @@ func resolve(att: Dictionary, def_in: Dictionary, roll: Dictionary, reaction: St
 		if has_flag(att, "true_death") and int(res.damage) > 0 and not bool(roll.get("ranged", false)) and str(roll.get("weapon", "")) != "":
 			def.max_hp = maxi(1, int(def.get("max_hp", 1)) - int(res.damage))   # True Death: max HP lowered too
 			lines.append("   %s's max HP drops to %d (True Death)." % [def.name, int(def.max_hp)])
+		if roll.get("delayed", false):
+			roll.keep_crit_die = bool(res.would_crit)
+			lines.append_array(hold_damage(att, def, roll, bool(res.crit)))
+	lines.append_array(group_lines)
+	if int(extra.get("after_no_damage", 0)) > 0 and int(res.damage) + int(res.miss_damage) <= 0:
+		lines.append_array(add_condition(att, "mandate", 0, until_start_of(int(def.id)), int(def.id)))     # Unmoving Mountain
 	res.lines = lines
 	res.roll = roll
 	return res
+
+
+## A barrier loses what it absorbed.
+func _wear_barrier(def: Dictionary, absorbed: int) -> void:
+	if absorbed <= 0:
+		return
+	var left := cond_value(def, "barrier") - absorbed
+	if left <= 0:
+		remove_condition(def, "barrier")
+	else:
+		conds(def).barrier.value = left
+
+
+## An attack's damage roll landing outside the attack itself (Delayed Hit, Devil's Blow): no accuracy
+## and no reaction, but barrier, Guard, piercing, damage type and wounds as they are now.
+func take_roll(att: Dictionary, def: Dictionary, roll: Dictionary, why: String) -> Array[String]:
+	var r := roll.duplicate()
+	r.sure_hit = true
+	r.delayed = false
+	var res := preview(att, def, r, "none", "none")
+	_wear_barrier(def, int(res.absorbed))
+	var lines: Array[String] = ["   %s: %s takes %d (damage roll %d, Guard %d)." % [why, def.name, int(res.damage), int(res.raw), int(res.guard)]] as Array[String]
+	dmg_source = att
+	lines.append_array(apply_damage(def, int(res.damage), false, str(res.dtype)))
+	dmg_source = {}
+	return lines
+
+
+## Delayed Hit: token.delayed = [{by, roll}], what will land on it and whose turn start that waits for.
+func hold_damage(att: Dictionary, def: Dictionary, roll: Dictionary, crit: bool) -> Array[String]:
+	var r := roll.duplicate(true)
+	r.force_crit = crit
+	if not active():
+		return take_roll(att, def, r, "Delayed Hit")      # no turns to wait for
+	var held: Array = def.get("delayed", [])
+	held.append({"by": int(att.id), "roll": r})
+	def.delayed = held
+	return ["   No damage yet: it lands at the start of %s's next turn, against %s's Guard then." % [att.name, def.name]] as Array[String]
+
+
+func land_delayed(att: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	for def in state.tokens.duplicate():
+		for d in (def.get("delayed", []) as Array).duplicate():
+			if int(d.by) != int(att.id):
+				continue
+			_drop_delayed(def, d)
+			if alive(def):
+				lines.append_array(take_roll(att, def, d.roll, "The delayed hit lands"))
+	return lines
+
+
+func _drop_delayed(def: Dictionary, d: Dictionary) -> void:
+	(def.delayed as Array).erase(d)
+	if (def.delayed as Array).is_empty():
+		def.erase("delayed")
 
 
 ## Take damage: temporary HP first, then HP. Handles downed, mortally wounded and death.
@@ -2918,6 +3518,10 @@ func apply_damage(t: Dictionary, dmg: int, true_damage := false, dtype := "") ->
 				var lost: Array = sb.get("lost_summons", [])
 				lost.append(int(t.id))       # Quick Revive brings back the most recent one
 				sb.lost_summons = lost
+				if active() and str(t.get("lost_ends", "")) != "":
+					# Summon Animal: "When an animal summoned through this ability dies, you cannot use
+					# this ability again until the end of the encounter"
+					sb.enc_used = (sb.get("enc_used", []) as Array) + ["lost:" + str(t.lost_ends)]
 		if str(t.get("kind", "")) == "mount" and t.has("rider"):
 			# a slain mount throws its rider: "forcefully dismounted and knocked prone in their square";
 			# from a flying mount "he begins to fall to the ground and takes falling damage as normal"
@@ -2982,6 +3586,9 @@ func mortal_vanish(t: Dictionary) -> Array[String]:
 			if int((oc[n] as Dictionary).get("source", -1)) == tid and str(n) != "prone":
 				remove_condition(o, str(n))
 				lines.append("   %s's %s (from %s) vanishes." % [o.name, str(n).capitalize(), t.name])
+		for d in (o.get("delayed", []) as Array).duplicate():
+			if int(d.by) == tid:
+				_drop_delayed(o, d)
 	for z in state.zones.duplicate():
 		if int(z.get("owner", -1)) == tid:
 			state.zones.erase(z)
@@ -3101,12 +3708,15 @@ func do_action(t: Dictionary, id: String) -> Dictionary:
 			act = a
 	if act.is_empty() or not act.ok or act.target:
 		return {"ok": false, "lines": [], "why": act.get("why", "not available")}
-	if id == "escape":
-		return escape_grapple(t, false)
-	if id == "flee":
-		return flee(t)
+	var sand := end_sand_ambush(t, str(act.get("name", id)))
+	if id == "escape" or id == "flee":
+		var er: Dictionary = escape_grapple(t, false) if id == "escape" else flee(t)
+		var el: Array = sand.duplicate()
+		el.append_array(er.get("lines", []))
+		er.lines = el
+		return er
 	spend_ap(t, int(act.cost))
-	var lines: Array[String] = []
+	var lines: Array[String] = sand
 	match id:
 		"hide":
 			add_condition(t, "hiding")
@@ -3377,6 +3987,10 @@ func ryujin_options(t: Dictionary) -> Array:
 ##   Anti-Air Weapon Sight: 0 AP (a shell): +4 accuracy with ranged attacks vs flying targets until
 ##   the start of your next turn.   Silencer / Transforming Weapon: noted only.
 
+## PRIVATE BUILD (inventory): rulebook "Reload Artifice (Small Shell): 2 AP. You reload an artifice item with a
+## small shell in your possession." (his table charged 1 AP and took no shell)
+const RELOAD_AP := 2
+
 const ATTACHMENTS := ["blaster-weapon", "elemental-weapon-artifice", "buster-weapon", "anti-air-weapon-sight", "silencer", "transforming-weapon"]
 
 
@@ -3391,13 +4005,16 @@ func _apply_attachments(t: Dictionary, ch: Character, p: Dictionary) -> void:
 		match w.attachment:
 			"blaster-weapon":
 				if bool(on.get(str(w.name), false)):
+					w.artifice_damage_override = true
 					w.ranged = true
 					w.range = 80
 					w.reach_min = 0
 					w.dtype = el
 					w.name = str(w.name) + " (blaster)"
+					w.props = {}      # an elemental blast, not a blow with the weapon
 			"elemental-weapon-artifice":
 				if bool(on.get(str(w.name), false)):
+					w.artifice_damage_override = true
 					w.dtype = el
 
 
@@ -3412,7 +4029,7 @@ func attachment_actions(t: Dictionary) -> Array:
 	for wn in ch.attachments:
 		var a: Dictionary = ch.attachments[wn]
 		if spent.get(wn, false) and not on.get(wn, false):
-			out.append({"id": "reload", "weapon": wn, "cost": 1, "name": "%s: reload a shell (1 AP)" % wn})
+			out.append({"id": "reload", "weapon": wn, "cost": RELOAD_AP, "name": "%s: reload a Small Shell (%d AP)" % [wn, RELOAD_AP]})
 			continue
 		match str(a.get("item", "")):
 			"blaster-weapon":
@@ -3440,7 +4057,12 @@ func use_attachment(t: Dictionary, id: String, weapon: String) -> Array[String]:
 		return ["[color=#9c2a1c]%s needs %d AP on its turn.[/color]" % [act.name, int(act.cost)]] as Array[String]
 	var spent: Dictionary = t.get("shell_spent", {})
 	if id == "reload":
+		var rch: Character = characters.get(int(t.id))
+		var owned := int(rch.items.get("small-shell", 0)) - int(t.get("shell_taken", 0)) if rch != null else 0
+		if owned <= 0:
+			return ["[color=#9c2a1c]%s has no Small Shell to reload with.[/color]" % t.name] as Array[String]
 		spend_ap(t, int(act.cost))
+		t.shell_taken = int(t.get("shell_taken", 0)) + 1      # the table takes it off the sheet (take_reload_shells)
 		spent.erase(weapon)
 		t.shell_spent = spent
 		return ["[b]%s[/b] reloads a shell into the %s (%d AP)." % [t.name, weapon, int(act.cost)]] as Array[String]
@@ -3501,8 +4123,24 @@ func type_mult(t: Dictionary, dtype: String) -> float:
 	return mult
 
 
-## The type of a basic / ability attack: the ability's type, a monster's own attack type, the weapon's.
-func _attack_type(att: Dictionary, w: Dictionary, mods: Dictionary) -> String:
+## Firing a proficient wand offers its built-ins and the wielder's current masteries.
+func wand_choices(t: Dictionary, w: Dictionary) -> Array:
+	if not w.has("wand_key") or not WeaponGroups.active(w, "light").has("magic_blast") or w.get("artifice_damage_override", false):
+		return []
+	var choices: Array = w.built_in.duplicate()
+	for element in masteries(t):
+		if ELEMENTS.has(element) and not choices.has(element):
+			choices.append(element)
+	return choices
+
+
+func wand_element(t: Dictionary, w: Dictionary, choices: Array) -> String:
+	var selected := str(WandProperty.dictionary(t.get("wand_firing")).get(w.wand_key, ""))
+	return selected if choices.has(selected) else str(choices[0])
+
+
+## An explicit ability type, melee imbue or monster attack type takes precedence over the weapon.
+func _attack_type(att: Dictionary, w: Dictionary, mods: Dictionary, kind: String) -> String:
 	if str(mods.get("dtype", "")) != "":
 		return str(mods.dtype)
 	if not w.get("ranged", false):
@@ -3512,6 +4150,11 @@ func _attack_type(att: Dictionary, w: Dictionary, mods: Dictionary) -> String:
 	var mt := str(_monster_type_info(att).get("attack_type", ""))
 	if mt != "":
 		return mt
+	if w.has("wand_key") and not w.get("artifice_damage_override", false):
+		if kind not in ["light", "heavy", "precise"] or w.get("improvised", false):
+			return "physical"  # a generic throw or an improvised attack does not fire Magic Blast
+		var choices := wand_choices(att, w)
+		return wand_element(att, w, choices)
 	return str(w.get("dtype", "physical"))
 
 
@@ -3576,8 +4219,8 @@ func can_hide(t: Dictionary) -> Dictionary:
 	return {"ok": true, "why": ""}
 
 
-func search_range(t: Dictionary) -> int:
-	return 30 + 10 * (maxi(0, skill_bonus(t, "Perception")) / 5)
+func search_range(t: Dictionary, bonus := 0) -> int:
+	return 30 + 10 * (maxi(0, skill_bonus(t, "Perception") + bonus) / 5)
 
 
 ## Search (2 AP): reveals hidden enemies in a 20x20 ft area within range (here: around the searcher,
@@ -3585,9 +4228,12 @@ func search_range(t: Dictionary) -> int:
 func search(t: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	var rng := search_range(t)
+	var scope := scope_of(t)
+	var far := search_range(t, int(scope.get("perception", 0)))      # Snipe: through the scope, past 60 ft
 	for e in state.tokens:
-		if is_hidden_from(e, t) and distance_ft(t, e) <= rng + 10:
-			lines.append_array(reveal(e, "found by %s's Search" % t.name))
+		var d := distance_ft(t, e)
+		if is_hidden_from(e, t) and (d <= rng + 10 or (not scope.is_empty() and d > int(scope.beyond_ft) and d <= far + 10)):
+			lines.append_array(reveal(e, "found by %s's Search%s" % [t.name, "" if d <= rng + 10 else " through the scope"]))
 	if lines.is_empty():
 		lines.append("   Nothing hidden found within %d ft." % rng)
 	return lines
@@ -3625,7 +4271,7 @@ func check_overwatch(mover: Dictionary) -> Array[String]:
 ## Is this attack made from stealth (Trick Attack)? Hidden, or the one melee attack after moving
 ## next to the target, and not inside an enemy Overwatch.
 func attacks_from_stealth(att: Dictionary, melee: bool) -> bool:
-	if not (has_cond(att, "hiding") or (melee and flag(att, "stealth_attack"))):
+	if not ((has_cond(att, "hiding") and not conds(att).hiding.get("trick_spent", false)) or (melee and flag(att, "stealth_attack"))):
 		return false
 	return watched_by(att).is_empty()
 
@@ -3633,7 +4279,9 @@ func attacks_from_stealth(att: Dictionary, melee: bool) -> bool:
 ## After a normal move: hiding ends, but ending next to an enemy keeps one melee stealth attack.
 func after_move(t: Dictionary, mode: String) -> Array[String]:
 	var lines: Array[String] = []
-	if mode == "sneak":
+	if mode == "sneak" and sand_hidden(t):
+		lines.append_array(end_sand_ambush(t, "moved"))      # Sand Ambush: hidden "until you move"
+	elif mode == "sneak":
 		for e in state.tokens:
 			if hostile(e, t) and alive(e) and cover_between(e, t) == "none":
 				lines.append_array(reveal(t, "no cover from %s after sneaking" % e.name))
@@ -3690,7 +4338,7 @@ func do_target_action(t: Dictionary, tg: Dictionary, id: String) -> Dictionary:
 	if active() and (not is_current(t) or int(t.get("ap", 0)) < cost):
 		return {"ok": false, "why": "needs %d AP on its turn" % cost, "lines": []}
 	spend_ap(t, cost)
-	var lines: Array[String] = []
+	var lines: Array[String] = end_sand_ambush(t, id.capitalize())
 	match id:
 		"grapple":
 			tg.grappled_by = int(t.id)
@@ -3816,7 +4464,8 @@ func prepare(t: Dictionary, ap: int, text: String) -> Dictionary:
 		return {"ok": false, "why": "needs %d AP" % ap, "lines": []}
 	t.ap = 0
 	t.prepared = {"ap": ap, "text": text}
-	var lines: Array[String] = ["[b]%s[/b] prepares (%d AP): %s" % [t.name, ap, text]] as Array[String]
+	var lines: Array[String] = end_sand_ambush(t, "Prepare")
+	lines.append("[b]%s[/b] prepares (%d AP): %s" % [t.name, ap, text])
 	lines.append_array(next_turn())
 	return {"ok": true, "lines": lines}
 
@@ -3896,7 +4545,7 @@ func end_interrupt() -> Array[String]:
 # ---------------------------------------------------------------- zones
 ## Lasting areas from abilities (Flame Wall, Spike Field, Ixith Swarm, Oil Slick, Static Field...):
 ## state.zones = [{id, name, owner, cells: [[x, y]] or follow + radius (around the owner),
-##   trigger: "start" | "end" | "enter", who: "enemies" | "allies" | "all", effects: [...],
+##   trigger: "start" | "end" | "enter" | "leave" | "stars", who: "enemies" | "allies" | "all", effects: [...],
 ##   save: bool (effects only on a failed save), expire: "owner_start" | ""}].
 
 func zone_cells(z: Dictionary) -> Array[Vector2i]:
@@ -3941,6 +4590,8 @@ func zone_trigger(t: Dictionary, trig: String) -> Array[String]:
 	var lines: Array[String] = []
 	if not alive(t):
 		return lines
+	if trig == "end" and _in_domain(t):
+		return lines      # Molten Domain: what triggers on ending a turn here (Poison Spore...) doesn't
 	for z in state.zones.duplicate():
 		if trig == "end" and z.has("end_effects") and in_zone(z, t):
 			# a second trigger on the same area (Web Flask: Slowed walking in, Rooted ending a turn there)
@@ -3959,6 +4610,34 @@ func zone_enter(t: Dictionary, from_cell: Vector2i) -> Array[String]:
 		if str(z.get("trigger", "")) == "enter" and in_zone(z, t) and not in_zone(z, t, from_cell):
 			lines.append_array(_zone_apply(z, t))
 	return lines
+
+
+## A willing move out of or through a zone (Molten Domain): some step began inside it. The step that
+## enters doesn't count; once per move. `walked` = every square stood on, the starting one first.
+func zone_leave(t: Dictionary, walked: Array) -> Array[String]:
+	var lines: Array[String] = []
+	var n := BattleMap.size_cells(t.size)
+	for z in state.zones.duplicate():
+		if str(z.get("trigger", "")) != "leave" or not alive(t):
+			continue
+		var o := state.token(int(z.owner))
+		if not o.is_empty() and absi(z_of(t) - z_of(o)) > int(z.get("radius", 5)):
+			continue      # passing high over (or under) the burning ground
+		for i in walked.size() - 1:
+			if state.map.footprint(walked[i], n).any(func(cc): return in_zone(z, t, cc)):
+				lines.append_array(_zone_apply(z, t))
+				break
+	return lines
+
+
+## On the ground of a domain that burns other areas' end-of-turn effects away (whoever it belongs to).
+func _in_domain(t: Dictionary) -> bool:
+	for z in state.zones:
+		if bool(z.get("smother", false)):
+			var zc := zone_cells(z)
+			if state.cells_of(t).any(func(cc): return zc.has(cc)):
+				return true
+	return false
 
 
 func _zone_apply(z: Dictionary, t: Dictionary) -> Array[String]:
@@ -4013,6 +4692,9 @@ func expire_zones(owner_id: int) -> Array[String]:
 		if int(z.owner) == owner_id and str(z.get("expire", "")) == "owner_start":
 			state.zones.erase(z)
 			lines.append("   %s ends." % z.name)
+	for z in state.zones:
+		if int(z.owner) == owner_id and z.has("stars"):
+			z.due = true      # Starfall: the attacks need reactions, so the table makes them (_stars_fall)
 	return lines
 
 
@@ -4249,6 +4931,9 @@ func finish_conclusion() -> Array[String]:
 		for n in cs:
 			if bool(cs[n].get("keep", false)):
 				kept[n] = cs[n]
+		if t.has("dropped"):
+			lines.append("   Left on the ground by %s: %s (still on the sheet: the GM rules if it can't be picked up)." % [t.name,
+				", ".join((t.dropped as Array).map(func(d): return Hands.label(self, str(d.item))))])
 		for k in RUNTIME_KEYS:
 			if k != "prone":
 				t.erase(k)

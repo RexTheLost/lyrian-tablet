@@ -238,6 +238,7 @@ func _build_shell() -> void:
 	next_btn.custom_minimum_size = Vector2(120, 44)
 	next_btn.pressed.connect(func(): _show_step(step + 1))
 	bar.add_child(next_btn)
+	CreatorMini.attach(self, root)      # PRIVATE BUILD 2026-12-17 (builder pieces; Claude Opus): the live mini beside the steps
 
 
 func _show_step(i: int) -> void:
@@ -362,6 +363,7 @@ func _popup_open() -> bool:
 
 
 func _refresh() -> void:
+	CreatorMini.changed(self)      # PRIVATE BUILD 2026-12-17 (builder pieces; Claude Opus): rebuilds only when the mini really changed
 	var errs := b.all_errors()
 	for i in STEPS.size():
 		var ok: bool = errs[ERR_KEYS[i]].is_empty()
@@ -1348,7 +1350,113 @@ func _step_skills() -> void:
 
 # ================================================================ 6. equipment
 
+func _equipment_loadout() -> void:
+	var owned := b.owned_equipment()
+	if owned.is_empty():
+		return
+	var panel := _card()
+	var toggle := CheckButton.new()
+	toggle.text = "Choose equipped gear"
+	toggle.button_pressed = not b.equipped.is_empty()
+	toggle.tooltip_text = "Select what you wield and wear. With this off the sheet uses its original carried-equipment rules."
+	panel.add_child(toggle)
+	toggle.toggled.connect(func(enabled: bool):
+		b.equipped = {"main": "", "off": "", "shield": "", "armor": ""} if enabled else {}
+		_rebuild())
+	if b.equipped.is_empty():
+		return
+	var slots := CharacterBuilder.EquipmentSlots.resolve(b.equipped, owned, b.rd)
+	var locked := CharacterBuilder.EquipmentSlots.two_hands(b.item(slots.main))
+	for slot in CharacterBuilder.EquipmentSlots.SLOTS:
+		var row := HBoxContainer.new()
+		panel.add_child(row)
+		row.add_child(_label({"main": "Main hand", "off": "Off hand", "shield": "Shield", "armor": "Armor"}[slot]))
+		var ids := []
+		var names := []
+		for id in owned:
+			var it := b.item(id)
+			if int(owned[id]) > 0 and CharacterBuilder.EquipmentSlots.accepts(slot, it):
+				if slot == "off" and slots.main == id and int(owned[id]) < 2:
+					continue
+				ids.append(id)
+				names.append(str(it.name))
+		var pick := _option(ids, slots[slot], names)
+		pick.set_item_text(0, "Empty")
+		pick.disabled = locked and slot in ["off", "shield"]
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(pick)
+		pick.item_selected.connect(func(i: int):
+			var chosen: String = pick.get_item_metadata(i)
+			slots[slot] = chosen
+			if chosen != "" and slot in ["off", "shield"]:
+				slots["shield" if slot == "off" else "off"] = ""
+			b.equipped = CharacterBuilder.EquipmentSlots.resolve(slots, owned, b.rd)
+			_rebuild())
+
+
+var wand_edit_copy := {}  # which copy's built-ins the editor is showing
+
+
+func _wand_equipment() -> void:
+	var owned := b.owned_equipment()
+	var slots := CharacterBuilder.EquipmentSlots.resolve(b.equipped, owned, b.rd)
+	for id in Combat.WandProperty.IDS:
+		var count := int(owned.get(id, 0))
+		if count < 1:
+			continue
+		var box := _card()
+		box.add_child(_heading(str(b.item(id).name) + " · built-in elements"))
+		var meta: Dictionary = b.item_meta.get(id, {})
+		var copy := clampi(int(wand_edit_copy.get(id, 1)), 1, count)
+		if count > 1:
+			var row := HBoxContainer.new()
+			box.add_child(row)
+			row.add_child(_label("Edit wand copy"))
+			var number := _spin(copy, 1, count)
+			row.add_child(number)
+			number.value_changed.connect(func(v): wand_edit_copy[id] = int(v); _rebuild())
+			for slot in ["main", "off"]:
+				if slots.get(slot, "") != id:
+					continue
+				var both: bool = slots.get("main", "") == slots.get("off", "")
+				var selected := Combat.WandProperty.held_copy(meta, count, slot, both)
+				row.add_child(_label(slot.capitalize() + " hand uses copy"))
+				var hand := _spin(selected, 1, count)
+				row.add_child(hand)
+				hand.value_changed.connect(func(v):
+					var prefs := Combat.WandProperty.dictionary(meta.get("wand_slots")).duplicate()
+					var other := "off" if slot == "main" else "main"
+					if both and Combat.WandProperty.held_copy(meta, count, other, true) == int(v):
+						prefs[other] = selected
+					prefs[slot] = int(v)
+					meta.wand_slots = prefs
+					b.item_meta[id] = meta
+					_rebuild())
+		var grid := GridContainer.new()
+		grid.columns = 3
+		box.add_child(grid)
+		var built_in := Combat.WandProperty.built_ins(meta, copy)
+		for element in Combat.ELEMENTS:
+			var option := CheckBox.new()
+			option.text = str(element).capitalize()
+			option.button_pressed = built_in.has(element)
+			option.disabled = option.button_pressed and built_in.size() == 1
+			grid.add_child(option)
+			option.toggled.connect(func(enabled):
+				var updated := built_in.duplicate()
+				if enabled: updated.append(element)
+				else: updated.erase(element)
+				if updated.is_empty(): return
+				var config := Combat.WandProperty.dictionary(meta.get("wand_elements")).duplicate()
+				config[str(copy)] = updated
+				meta.wand_elements = config
+				b.item_meta[id] = meta
+				_rebuild())
+
+
 func _step_equipment() -> void:
+	_equipment_loadout()
+	_wand_equipment()
 	content.add_child(_label("%d Clim for starting equipment%s. Burden limit %d. Weapons" % [b.clim_budget(), " (with Rich Parents)" if b.clim_budget() > RulesConst.START_CLIM else "", b.burden_limit()] + " are groups: describe your weapon to the GM and pick its group. Items without a fixed price need the GM.", 15, C_DIM))
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
@@ -1511,17 +1619,7 @@ func _step_review() -> void:
 		prow.add_child(pb)
 		prow.add_child(_label("  %s · %s · %s" % ["Parchment" if str(print_opts.style) == "parchment" else "Ink-saving", "Summary + ability pages" if bool(print_opts.long) else "One page", str(print_opts.paper).capitalize() if print_opts.paper == "letter" else "A4"], 15, C_DIM))
 	# the 3D mini this character uses on the table ("" = matched to the race)
-	var mrow := HBoxContainer.new()
-	nc.add_child(mrow)
-	var mid := str(keep.get("mini", ""))
-	var minfo := MiniPicker.info(mid)
-	mrow.add_child(_label("3D mini  ", 18))
-	mrow.add_child(_label(str(minfo.get("name", "")) if mid != "" else "Automatic (matches the race)", 16))
-	var mbtn := Button.new()
-	# the Sheet Maker has no bundled minis: only your own, made from a picture (saved in the file)
-	mbtn.text = "From picture…" if Session.sheet_maker else "Choose…"
-	mbtn.pressed.connect(_choose_mini)
-	mrow.add_child(mbtn)
+	CreatorMini.row(self, nc)      # PRIVATE BUILD 2026-12-17 (builder pieces; Claude Opus): replaces the old 11-line row (built for the character, stock, or the player's own)
 
 	var errs := b.all_errors()
 	var problems := []
@@ -1635,6 +1733,7 @@ func _save() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(save_dir())
 	var path := save_path_for(b.name)
+	CreatorMini.before_save(self)      # PRIVATE BUILD 2026-12-17 (builder pieces; Claude Opus): an automatic mini is saved as the character's mini
 	var data := b.build().to_dict()
 	data.merge(keep, true)      # campaign state (injuries, materials...) isn't the creator's to drop
 	data["complete"] = b.is_complete()

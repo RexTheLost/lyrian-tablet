@@ -1,0 +1,20 @@
+--- a/ui/table/table.gd
++++ b/ui/table/table.gd
+@@ -3764,12 +3764,12 @@
+ 	DirAccess.make_dir_recursive_absolute(tables_dir())
+ 	if path == "":
+ 		path = table_path_for(state.map.name)
+-	var f := FileAccess.open(path, FileAccess.WRITE)
+-	if f == null:
+-		_log("[color=#%s]Could not save table %s: %s.[/color]" % [C_BAD.to_html(false), path.get_file(), error_string(FileAccess.get_open_error())])
++	# PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): temporary file + rename + one .bak (rules/safe_file.gd);
++	# a failed save leaves the old file as it was and says why in the log
++	const SafeFile := preload("res://rules/safe_file.gd")
++	if SafeFile.write_text(path, JSON.stringify(state.to_dict(), "\t")) != OK:
++		_log("[color=#%s]Could not save table %s: %s.[/color]" % [C_BAD.to_html(false), path.get_file(), SafeFile.last_error])
+ 		return ""
+-	f.store_string(JSON.stringify(state.to_dict(), "\t"))
+-	f.close()
+ 	table_path = path
+ 	return path
+ 

@@ -36,6 +36,7 @@ var subrace_name := ""
 var clan_name := ""
 var class_steps := {}         # classId -> steps bought (1-8)
 var items := {}               # itemId -> quantity
+var equipped := {}            # main, off, shield, armor; {} uses the legacy inventory
 var clim := 0
 var exp_unspent := 0
 var ip := 0
@@ -67,8 +68,9 @@ var hungry_days := 0          # (Ruminant Metabolism: the first day without food
 var armory := {}              # Dimensional Armory: itemId -> count (no burden)
 var soulmate := ""            # Soulmate (Lifesense, Faithful Shield): their name
 var crafted: Array = []       # crafts with their mods [{item, name, mods}] (alchemy cores, stock flavours)
+var inventory := {}           # PRIVATE BUILD: copies that differ, containers, cloak/accessory (rules/inventory.gd)
 const CAMPAIGN_KEYS := ["mini", "injuries", "materials", "temp_hp", "temp_mana", "class_credits", "animals", "staffs", "attachments", "ryujin", "talismans", "procurement",
-	"respec_credits", "genes", "glove", "farm", "food_bonus", "starvation", "ate", "hungry_days", "armory", "soulmate", "crafted"]
+	"respec_credits", "genes", "glove", "farm", "food_bonus", "starvation", "ate", "hungry_days", "armory", "soulmate", "crafted", "inventory"]
 
 
 func stat(n: String) -> int:
@@ -181,18 +183,21 @@ func creation_errors() -> Array[String]:
 
 
 func to_dict() -> Dictionary:
-	return {"name": name, "ruleset": ruleset, "main": main, "sub": sub, "stat_bonus": stat_bonus,
+	var d := {"name": name, "ruleset": ruleset, "main": main, "sub": sub, "stat_bonus": stat_bonus,
 		"skills": skills, "expertises": expertises, "skill_bonus": skill_bonus, "transmuter_points": transmuter_points,
 		"spirit_core": spirit_core, "armor_guard": armor_guard, "armor_block": armor_block,
 		"has_shield": has_shield, "guard_bonus": guard_bonus, "is_grunt": is_grunt,
 		"armor_penalty": armor_penalty, "abilities": abilities, "race_name": race_name,
 		"subrace_name": subrace_name, "clan_name": clan_name, "class_steps": class_steps,
-		"items": items, "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation,
+		"items": items, "equipped": equipped.duplicate(), "clim": clim, "exp_unspent": exp_unspent, "ip": ip, "creation": creation,
 		"shield_block": shield_block, "proficiencies": proficiencies, "languages": languages,
 		"size": size, "burden_limit": burden_limit, "extra": extra,
 		"injuries": injuries, "materials": materials, "temp_hp": temp_hp, "temp_mana": temp_mana, "class_credits": class_credits, "animals": animals, "staffs": staffs, "attachments": attachments, "ryujin": ryujin, "talismans": talismans, "procurement": procurement,
 		"respec_credits": respec_credits, "genes": genes, "glove": glove, "farm": farm, "food_bonus": food_bonus, "starvation": starvation,
 		"ate": ate, "hungry_days": hungry_days, "armory": armory, "soulmate": soulmate, "crafted": crafted, "mini": mini}
+	if not inventory.is_empty():
+		d.inventory = inventory      # PRIVATE BUILD: only when something differs, so old sheets stay byte-identical
+	return d
 
 
 static func from_dict(d: Dictionary) -> Character:

@@ -1,0 +1,47 @@
+--- a/ui/user_minis.gd
++++ b/ui/user_minis.gd
+@@ -9,6 +9,32 @@
+ 
+ static var _scenes := {}        # hash -> generated scene (duplicated per token)
+ 
++# PRIVATE BUILD 2026-12-18 (quit leak; code: Opus): the cached model is a node outside the tree, and nothing freed it,
++# so every mini shown stayed in memory and Quit reported hundreds of leaked objects. A small holder now frees it when
++# the cache lets it go (erase, clear, or the end of the program). The cache and what it shows are unchanged.
++class _Held extends RefCounted:
++	var node: Node
++
++	func _init(n: Node) -> void:
++		node = n
++
++	func _notification(what: int) -> void:
++		if what == NOTIFICATION_PREDELETE and is_instance_valid(node):
++			node.free()
++
++
++# PRIVATE BUILD 2026-12-18 (quit leak; code: Opus): Godot checks for leaks before it lets go of static variables,
++# so the cache is emptied when the program closes (its root window leaves the tree), once hooked.
++static var _hooked := false
++
++
++static func _release_at_exit() -> void:
++	var tree := Engine.get_main_loop() as SceneTree
++	if _hooked or tree == null or tree.root == null:
++		return
++	_hooked = true
++	tree.root.tree_exiting.connect(func(): _scenes.clear())
++
+ 
+ static func dir() -> String:
+ 	if OS.has_feature("template"):
+@@ -131,8 +157,9 @@
+ 		if n == null:
+ 			return null
+ 		PictureMini.use_vertex_colours(n)
+-		_scenes[h] = n
+-	return (_scenes[h] as Node).duplicate() as Node3D
++		_scenes[h] = _Held.new(n)      # PRIVATE BUILD 2026-12-18 (quit leak; code: Opus): held, freed when let go
++		_release_at_exit()
++	return ((_scenes[h] as _Held).node as Node).duplicate() as Node3D
+ 
+ 
+ ## Animation names in the model (for the clip mapping).

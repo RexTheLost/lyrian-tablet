@@ -1,0 +1,28 @@
+{
+  "pack_version": 0,
+  "pack_name": "Stand-in pack (male pilot parts, reduced)",
+  "resin": "#6b6b6e",
+  "filters": { "Race": ["human", "catfolk"] },
+  "bodies": {
+    "std_m": {
+      "name": "Standard, male", "file": "bodies/std_m.glb",
+      "pieces": ["head", "rest"],
+      "attach": {
+        "head_top": [-0.0005, 0.9996, -0.0004],
+        "hand_r": [-0.2314, 0.468, 0.0133],
+        "hand_l": [0.2322, 0.4654, 0.012],
+        "upper_back": [0.0, 0.76, -0.0908]
+      }
+    }
+  },
+  "parts": {
+    "head/short": { "name": "Short hair", "slot": "head", "fits": ["std_m"], "file": {"std_m": "head/short.std_m.glb"}, "attach": "body", "hides": ["head"], "regions": ["skin", "hair"], "tags": "human short swap-head", "attach_points": { "head_top": [0.0, 1.0, 0.0] } },
+    "hair/tied": { "name": "Tied-back hair", "slot": "hair", "fits": ["std_m"], "file": "hair/tied.glb", "attach": "body", "regions": ["hair"], "tags": "long", "clash": ["head"] },
+    "outfit/traveller": { "name": "Traveller leathers", "slot": "outfit", "fits": ["std_m"], "file": {"std_m": "outfit/traveller.std_m.glb"}, "attach": "body", "hides": ["rest"], "regions": ["leather"], "tags": "traveller ranger rogue" },
+    "outfit/robe": { "name": "Mage robe", "slot": "outfit", "fits": ["std_m"], "file": {"std_m": "outfit/robe.std_m.glb"}, "attach": "body", "hides": ["rest"], "regions": ["cloth1"], "tags": "mage caster robe bulky" },
+    "cloak/hooded": { "name": "Hooded cloak", "slot": "cloak", "fits": ["std_m"], "file": "cloak/hooded.glb", "attach": "body", "regions": ["cloth2"], "tags": "hooded", "clash": ["ears", "bulky"] },
+    "cloak/fur_cape": { "name": "Short fur cape", "slot": "cloak", "fits": ["std_m"], "file": "cloak/fur_cape.glb", "attach": "body", "regions": ["fur"], "tags": "cape" },
+    "ears/cat": { "name": "Cat ears (stand-in)", "slot": "ears", "fits": ["*"], "file": "ears/cat.glb", "attach": "head_top", "offset": [0, -0.012, 0], "scale": 1.0, "regions": ["fur"], "tags": "catfolk" },
+    "hand/staff": { "name": "Staff (stand-in)", "slot": "hand", "fits": ["*"], "file": "hand/staff.glb", "attach": "hand", "offset": [0, 0, 0.02], "scale": 1.0, "regions": ["wood", "gem"], "tags": "mage staff" }
+  }
+}

@@ -2498,6 +2498,7 @@ func test_campaign_files() -> void:
 			DirAccess.remove_absolute(d.path_join("scenes").path_join(f))
 		DirAccess.remove_absolute(d.path_join("scenes"))
 		DirAccess.remove_absolute(d.path_join("campaign.json"))
+		DirAccess.remove_absolute(d.path_join("campaign.json.bak"))      # PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): the save's one backup
 		DirAccess.remove_absolute(d)
 
 

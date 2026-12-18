@@ -135,10 +135,10 @@
  },
  "ki-sense": {
   "target": "self",
-  "note": "You sense every creature within 40 ft without Presence Concealment; their attacks on you get no Trick Attack until your next turn.",
+  "note": "You sense every creature within 40 ft without Presence Concealment (they stay hidden); their attacks on you get no Trick Attack or stealth bonus until your next turn.",
   "self": [
    {
-    "reveal": "40"
+    "ki_sense": 40
    }
   ]
  },
@@ -1885,9 +1885,14 @@
  "vengeance": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "no_keywords": [
+    "Lock On",
+    "Block Crush"
+   ],
+   "gains": "vip_down"
   },
-  "note": "If your VIP is at 0 HP or lower: Lock On and Block Crush."
+  "note": "Lock On and Block Crush only while your VIP is at 0 HP or lower."
  },
  "at-your-side": {
   "note": "Teleport up to 40 ft to a square next to your VIP.",
@@ -2017,9 +2022,10 @@
  "delayed-hit": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "delayed": true
   },
-  "note": "Deals no damage now: on hit (even guarded) the target takes Heavy damage at the start of your next turn, against its Guard then. Undo the damage now and apply it then."
+  "note": "Deals no damage now: on hit (even guarded) the target takes Heavy damage at the start of your next turn, against its Guard then."
  },
  "attacks-from-the-past": {
   "flags": [
@@ -2145,7 +2151,11 @@
  "devil-s-blow": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "no_keywords": [
+    "Full Pierce"
+   ],
+   "nat1_backfire": true
   },
   "note": "If you roll a 1 for accuracy you take full pierce damage equal to the damage roll, and regain the mana spent."
  },
@@ -3270,9 +3280,13 @@
  "flushing-shot": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "sidestep_out": true
   },
-  "note": "The target may sidestep out of cover to avoid it; otherwise it has Sure Hit."
+  "note": "The target may sidestep out of cover to avoid it; otherwise it has Sure Hit.",
+  "requires": {
+   "in_cover": true
+  }
  },
  "steady-stance": {
   "target": "self",
@@ -3448,7 +3462,7 @@
   "trick": {
    "on": "miss",
    "who": "ally",
-   "range": 60,
+   "range": "idol_song",
    "do": "offbeat"
   }
  },
@@ -3456,11 +3470,17 @@
   "target": "self",
   "effect": {
    "kind": "song",
+   "aura": {
+    "stat": "damage",
+    "value": 4,
+    "radius": 30
+   },
+   "after_ally_miss": 1,
    "upkeep": {
     "ap": 1
    }
   },
-  "note": "Allies within 30 ft: +4 damage (doubled on Heavy); after a miss it drops to +1."
+  "note": "Allies within 30 ft: +4 damage (doubled on Heavy); after an ally's miss it drops to +1 (Offbeat Recovery can stop that for an ability)."
  },
  "piercing-stab": {
   "target": "multi",
@@ -4293,18 +4313,16 @@
   "note": "Holy damage, Artillery."
  },
  "call-to-grace": {
-  "note": "Reaction (0 RP): Sanctify's healing (the stacks are spent).",
+  "note": "When a Sanctified enemy attacks an ally: the one attacked heals 3 + Focus, the attacker loses 1 Sanctify.",
   "target": "ally_or_self",
   "range": 60,
-  "requires": {
-   "cond": "sanctify"
-  },
+  "answers": true,
   "effects": [
    {
-    "heal": "c_sanctify"
+    "heal": "3+focus"
    },
    {
-    "remove": "sanctify"
+    "actor_lose": "sanctify"
    }
   ]
  },
@@ -4379,12 +4397,13 @@
   "note": "Opportunity attack (1 RP). Your next basic opportunity attack on it before your next turn costs 0 RP."
  },
  "molten-domain": {
-  "note": "Until your next turn: enemies leaving or moving through the 5 ft around you become Burning Focus x 3 (here: ending a turn in it; apply leaving by hand).",
+  "note": "Until your next turn: enemies willingly leaving or moving through the 5 ft around you become Burning Focus x 3. Nothing else triggers on ending a turn there.",
   "target": "self",
   "zone": {
    "follow": true,
    "radius": 5,
-   "trigger": "end",
+   "trigger": "leave",
+   "smother": true,
    "who": "enemies",
    "effects": [
     {
@@ -4686,12 +4705,14 @@
  },
  "starfall": {
   "target": "multi",
+  "point": true,
   "range": 360,
+  "stars": 4,
   "attack": {
    "kind": "light",
    "weapon": "none"
   },
-  "note": "A 25x25 ft area: at the start of your next turn 4 Arcane Light attacks split between the enemies there (resolve them then)."
+  "note": "A 25x25 ft area: at the start of your next turn 4 Arcane Light attacks split between the enemies there."
  },
  "corona-burst": {
   "target": "enemy",
@@ -4797,8 +4818,13 @@
  },
  "deckbreaker": {
   "target": "enemy",
+  "cheaper_vs": "stagger",
   "attack": {
-   "kind": "light"
+   "kind": "light",
+   "no_keywords": [
+    "Lock On"
+   ],
+   "gains": "exposing_edge"
   },
   "on_damage": [
    {
@@ -4859,9 +4885,16 @@
  "divine-smite": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "no_keywords": [
+    "Full Pierce"
+   ],
+   "gains": "hp_under_max"
   },
-  "note": "Holy damage. If its HP is below your max base damage: Full Pierce and maximum damage."
+  "note": "Holy damage. If its HP is below your max base damage: Full Pierce and maximum damage.",
+  "requires": {
+   "cond": "mark_justice"
+  }
  },
  "tag_rotation": {
   "note": "You and an adjacent willing ally swap places without provoking (for two other allies, swap them by hand). AP or RP.",
@@ -5004,17 +5037,23 @@
  "secret-art--beaver-timber-fang": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
-  },
-  "effects": [
-   {
-    "dmg": "light"
-   },
-   {
-    "prone": true
+   "kind": "heavy",
+   "no_keywords": [
+    "Sure Hit"
+   ],
+   "then": {
+    "kind": "light",
+    "gives": [
+     "sure_hit"
+    ],
+    "on_hit": [
+     {
+      "prone": true
+     }
+    ]
    }
-  ],
-  "note": "Then a Sure Hit Light attack that knocks it Prone even at 0 damage."
+  },
+  "note": "A normal Heavy attack, then a Sure Hit Light attack that knocks it Prone even at 0 damage."
  },
  "start-dash": {
   "target": "self",
@@ -5907,9 +5946,14 @@
  "secret-art--divine-judgement": {
   "target": "enemy",
   "attack": {
-   "kind": "heavy"
+   "kind": "heavy",
+   "no_keywords": [
+    "Full Pierce"
+   ],
+   "gains": "hp_under_max",
+   "kills_at_0": true
   },
-  "note": "Sure Hit, Holy damage. If its HP is below your max base damage: Full Pierce and maximum damage.",
+  "note": "Sure Hit, Holy damage. If its HP is below your max base damage: Full Pierce and maximum damage. Kills at 0 HP.",
   "requires": {
    "cond": "mark_justice"
   }
@@ -6193,8 +6237,9 @@
   ]
  },
  "purification-circle": {
-  "note": "Every ally within 20 ft of a point within 120 ft (pick them): one debuff each.",
-  "target": "allies_in_range",
+  "note": "Every ally within 20 ft of a point within 120 ft: one debuff each.",
+  "target": "allies_in_area",
+  "point": true,
   "range": 120,
   "cleanse": {
    "count": 1,
@@ -6202,14 +6247,16 @@
   }
  },
  "radiant-halo": {
-  "target": "allies_in_range",
+  "target": "allies_in_area",
+  "point": true,
+  "alt_rp": 1,
   "range": 120,
   "effects": [
    {
     "heal": "11+2*power"
    }
   ],
-  "note": "Allies within 15 ft of a point (pick them). 2 AP, or 1 RP even off your turn."
+  "note": "Allies within 15 ft of a point. 2 AP, or 1 RP even off your turn."
  },
  "secret-art--walking-church": {
   "target": "ally_or_self",
@@ -6904,7 +6951,7 @@
   "target": "self",
   "reaction": {
    "for": "self",
-   "in_effect": "earth-stance",
+   "in_effect": "steadfast-earth-stance",
    "after_no_damage": true,
    "acc_penalty": "0"
   }
@@ -6985,7 +7032,15 @@
   "target": "enemy",
   "attack": {
    "kind": "heavy",
-   "count": "3"
+   "count": "3",
+   "no_keywords": [
+    "Lock On",
+    "Sure Hit"
+   ],
+   "on_miss": [
+    "lock_on",
+    "sure_hit"
+   ]
   },
   "note": "After the first miss the rest gain Lock On; after the second, Sure Hit."
  },
@@ -7030,18 +7085,26 @@
   "effect": {
    "kind": "stance"
   },
+  "combo_start": true,
   "note": "Your first move each turn is a sidestep through enemies."
  },
  "lightning-lariat": {
   "target": "enemy",
-  "move": {
-   "feet": "speed"
+  "charge": {
+   "trick_over": 60
   },
+  "combo": [
+   "heavenly-lightning-stance",
+   "secret-art--lightning-release"
+  ],
   "attack": {
    "kind": "heavy",
-   "weapon": "none"
+   "weapon": "none",
+   "no_keywords": [
+    "Trick Attack"
+   ]
   },
-  "note": "A straight line; over 60 ft moved: Trick Attack. Overcharge X mana: +2X speed."
+  "note": "You run in a straight line next to the target, then attack; over 60 ft moved: Trick Attack. Overcharge X mana: +2X speed."
  },
  "living-lightning": {
   "target": "self",
@@ -7057,6 +7120,7 @@
   "effect": {
    "kind": "transformation"
   },
+  "combo_start": true,
   "self": [
    {
     "cond": "lightning_release",
@@ -9225,7 +9289,11 @@
   "attack": {
    "kind": "light",
    "weapon": "none",
-   "type": "dark"
+   "type": "dark",
+   "no_keywords": [
+    "Full Pierce"
+   ],
+   "pay_pierce": "power+3"
   },
   "note": "Half Pierce. You may take Power + 3 true damage to give it Full Pierce."
  },
@@ -10463,9 +10531,9 @@
    "monster": [
     "wolf",
     "boar",
-    "giant-spider",
-    "cheetah"
-   ]
+    "giant-spider"
+   ],
+   "lost_ends": true
   },
   "note": "A random animal within 40 ft; it acts only when you spend your AP on its basic actions."
  },
@@ -10677,6 +10745,13 @@
    }
   ]
  },
+ "m:divine-smite": {
+  "target": "enemy",
+  "attack": {
+   "kind": "heavy"
+  },
+  "note": "Holy damage. Against a Demon in its Divine Release: Full Pierce and maximum damage."
+ },
  "m:bestial-command": {
   "target": "ally",
   "effects": [
@@ -10694,7 +10769,9 @@
   },
   "attack": {
    "kind": "light",
-   "weapon": "none"
+   "weapon": "none",
+   "melee": true,
+   "type": "physical"
   },
   "on_damage": [
    {
@@ -10707,16 +10784,18 @@
     "cond": "scorpion_venom"
    }
   ],
-  "note": "Homebrew. Poison: 1d8 full pierce at the end of the target's next turn (doesn't stack). Paralytic Venom: Dazed if it was already poisoned."
+  "note": "Homebrew. A melee tail strike (Physical; 10 ft reach for a Girtablilu, still melee). Scorpion Venom: 1d8 full pierce Poison damage at the end of the target's next turn (doesn't stack). Paralytic Venom: Dazed if it was already poisoned."
  },
  "sand-ambush": {
   "target": "self",
+  "not_engaged": true,
   "effects": [
    {
-    "cond": "hiding"
+    "cond": "hiding",
+    "mark": "sand"
    }
   ],
-  "note": "Homebrew. Only on loose ground and not in melee (GM). The next attack while hidden can't be Dodged (GM)."
+  "note": "Homebrew. Hidden until you move or take another action; the next attack while hidden this way can't be Dodged. Not usable next to an enemy. Loose ground is for the GM."
  },
  "ground-sense": {
   "note": "Homebrew. Knows where moving or standing creatures within 30 ft on the same ground are (GM)."

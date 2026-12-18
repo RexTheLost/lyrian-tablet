@@ -1,0 +1,15 @@
+--- a/rules/table_state.gd
++++ b/rules/table_state.gd
+@@ -26,7 +26,11 @@
+ var zones: Array = []            # lasting ability areas (Combat zones)
+ var placed: Array = []           # ability terrain on the map: [{name, cells: [[x, y, old terrain]]}]
+ var terrain_dirty := false      # ability terrain changed by the rules (a mortal wound): redraw the map
+-var bg := ""                     # map image under the grid (base64 JPEG, or PNG when it has see-through parts), "" = none
++var bg := "":                    # map image under the grid (base64 JPEG, or PNG when it has see-through parts), "" = none
++	set(v):      # PRIVATE BUILD 2026-12-18 (host load; Claude Opus): count changes, so the host hashes the image only when it changed
++		bg = v
++		bg_rev += 1
++var bg_rev := 0                  # PRIVATE BUILD 2026-12-18 (host load; Claude Opus): +1 each time bg is set
+ var bg_rect := []                # where the image lies, in squares [x, y, w, h]; [] = over the whole map
+ var heights := {}                # raised / sunken ground from abilities: "x,y" -> feet (Terracing +10, Fissure -20)
+ var light := "bright"            # the scene's light: bright (day), dim (weak light, a moon), dark (no light)

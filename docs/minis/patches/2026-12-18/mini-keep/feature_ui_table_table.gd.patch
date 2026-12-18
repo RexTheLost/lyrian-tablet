@@ -1,0 +1,13 @@
+--- a/feature/ui/table/table.gd
++++ b/feature/ui/table/table.gd
+@@ -9560,8 +9560,9 @@
+ 		t.sheet = out
+ 	var path := str(t.get("character", ""))
+ 	if path != "" and FileAccess.file_exists(path):
++		var on_disk := UserMinis.for_disk(path, out)      # PRIVATE BUILD 2026-12-18 (the file keeps its own mini; Claude Opus)
+ 		var f := FileAccess.open(path, FileAccess.WRITE)
+-		f.store_string(JSON.stringify(out, "\t"))
++		f.store_string(JSON.stringify(on_disk, "\t"))
+ 		f.close()
+ 	if Session.campaign and not is_client():
+ 		Session.campaign.keep_sheet(Campaign.char_key(out, str(t.get("owner", ""))), out, str(t.get("owner", "")))

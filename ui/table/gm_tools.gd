@@ -28,6 +28,7 @@ var ev_form := {"name": "Cave Collapse", "hp": 5, "hazard": 3, "dc": 15, "initia
 	"on_turn": "", "fail": "", "crit_fail": "Reduce the Hazard Counter by 1.", "description": "", "auto_hazard": true}
 # checks / awards
 var chk_skill := "Perception"
+var chk_far := false          # what they look for is more than 60 ft away (a sniper scope helps)
 var chk_dc := 15
 var picked := {}        # token id -> bool (checks and awards)
 var aw := {"exp": 100, "ip": 0, "clim": 0}
@@ -431,6 +432,11 @@ func _checks_tab() -> void:
 	var r := _row()
 	r.add_child(_option(RulesConst.SKILLS.keys(), chk_skill, func(s): chk_skill = s))
 	r.add_child(_spin(0, 60, chk_dc, "DC ", func(v): chk_dc = int(v)))
+	var far := CheckBox.new()
+	far.text = "Perception: more than 60 ft away (sniper scope +10)"
+	far.button_pressed = chk_far
+	far.toggled.connect(func(on): chk_far = on)
+	body.add_child(far)
 	_pick_list()
 	var b := _row()
 	b.add_child(tb._button("Roll the check", _group_check))
@@ -446,6 +452,8 @@ func _group_check() -> void:
 			continue
 		n += 1
 		var bonus: int = tb.cmb().skill_bonus(t, chk_skill)
+		if chk_far and chk_skill == "Perception":
+			bonus += int(tb.cmb().scope_of(t).get("perception", 0))
 		var d: int = tb.dice.d20()
 		var pass_: bool = d + bonus >= chk_dc
 		if pass_:
@@ -627,7 +635,7 @@ func _rest_tab() -> void:
 	r.add_child(nc)
 	var names := _party().map(func(o): return str(o.name))
 	var short := {"none": "No action", "medical": "Medical Kit", "camping": "Camping Kit", "cook": "Cook (Culinary Kit)", "surgery": "Surgery Kit",
-		"artificer": "Artificer's Kit", "patching": "Patch equipment", "sweet_dreams": "Sweet Dreams", "trail_mix": "Make Trail Mix"}
+		"artificer": "Artificer's Kit", "patching": "Patch equipment", "sweet_dreams": "Sweet Dreams", "trail_mix": "Make Trail Mix", "make_shell": "Make a Small Shell"}
 	var head := _row()
 	for h in [["Character", 150], ["Rest action", 190], ["On whom", 150], ["Eats", 170]]:
 		var hl := Label.new()
@@ -648,7 +656,7 @@ func _rest_tab() -> void:
 		l.clip_text = true
 		row.add_child(l)
 		var acts := Rest.ACTIONS.keys().filter(func(a): return (a != "sweet_dreams" or _has_ab(t, "sweet-dreams")) and (a != "trail_mix" or _has_ab(t, "trail-mix")) \
-			and Rest.has_item(sh, Rest.needs_item(a)))
+			and Rest.has_item(sh, Rest.needs_item(a)) and (a != "make_shell" or Rest.has_item(sh, "artificer-s-kit") or Rest.has_item(sh, "shell-converter")))
 		var ao := _option(acts.map(func(a): return short.get(a, a)), short.get(str(p.action), "No action"), func(v):
 			for a in short:
 				if short[a] == v:
@@ -723,11 +731,14 @@ func _do_rest() -> void:
 				mats.Food = int(mats.Food) - n * 40
 				var sh2 := sh.duplicate(true)
 				sh2.materials = mats
-				var stocks := int((sh.get("items", {}) as Dictionary).get("gourmet-cooking-stock", 0))
-				if stocks >= n:
-					cook_buff = Rest.stock_buff(sh)
-					tb.store_sheet(t, sh2)
-					tb.adjust_character(t, 0, 0, 0, {"gourmet-cooking-stock": -n})
+				# PRIVATE BUILD (inventory): one stock is a pack of 10 servings (its text; overseer ruling
+				# 2026-12-11), one serving per meal; the flavours are those of the stock copies used
+				var served := Inventory.serve(sh2, "gourmet-cooking-stock", n)
+				if served.ok:
+					cook_buff = Rest.stock_buff_mods(served.mods)
+					tb.store_sheet(t, served.sheet)
+					if int(served.spent) > 0:
+						tb.adjust_character(t, 0, 0, 0, {"gourmet-cooking-stock": -int(served.spent)})
 				else:
 					tb.store_sheet(t, sh2)
 				cooked += n
@@ -758,6 +769,17 @@ func _do_rest() -> void:
 					tb.store_sheet(tg, tsh)
 			"artificer", "patching":
 				tb._log("   %s patches gear (%s)." % [t.name, Rest.ACTIONS[p.action]])
+			"make_shell":
+				# PRIVATE BUILD (inventory): the kit's "create an Artifice Shell" was only a log line
+				var fm: Dictionary = (sh.get("materials", {}) as Dictionary).duplicate() if typeof(sh.get("materials")) == TYPE_DICTIONARY else {}
+				if int(fm.get("Magical Fuel", 0)) < Rest.SHELL_FUEL:
+					tb._log("   %s has too little Magical Fuel for a shell (%d of %d)." % [t.name, int(fm.get("Magical Fuel", 0)), Rest.SHELL_FUEL])
+				else:
+					fm["Magical Fuel"] = int(fm["Magical Fuel"]) - Rest.SHELL_FUEL
+					var sh3 := sh.duplicate(true)
+					sh3.materials = fm
+					tb.store_sheet(t, Encounter.adjust_sheet(tb.rd, sh3, 0, 0, 0, {"small-shell": 1}))
+					tb._log("   %s makes a Small Shell (%d Magical Fuel)." % [t.name, Rest.SHELL_FUEL])
 	# HP back, food, starvation
 	for t in _party():
 		var p: Dictionary = rest_plan.get(int(t.id), {})
@@ -826,7 +848,7 @@ var shop_cat := "Alchemy"
 
 
 func _shop_tab() -> void:
-	_t(_dim("A vendor: buy at the official price (Bulk Orders: -10% for 5 or more; Overcharge and Discount: -5% and +10% when selling). Selling gives half the price."))
+	_t(_dim("A vendor: buy at the official price (Bulk Orders: -10% for 5 or more; Overcharge and Discount: -5% and +10% when selling). Selling: type the price it sold for (the standard price is shown for reference only)."))
 	var names := _party().map(func(o): return str(o.name))
 	if names.is_empty():
 		_t(_dim("No player characters on the table."))
@@ -887,15 +909,14 @@ func _shop_tab() -> void:
 				return
 			tb.adjust_character(t, 0, 0, -price, {iid: shop_n})
 			tb._log("%s buys %d x %s for %d Clim." % [t.name, shop_n, it.name, price])
-			refresh())
+			refresh()
+			if bool(Inventory.spec(iid).get("element", false)):
+				tb.inv._element_dialog(t, iid, "", shop_n))      # PRIVATE BUILD: fixed when bought (ruling 6)
 		row.add_child(bb)
 		var have := int(ch.items.get(iid, 0)) if ch else 0
 		if have > 0:
-			var sp := Rest.sell_price(cost, mini(have, shop_n), disc)
-			row.add_child(tb._button("Sell %d for %d" % [mini(have, shop_n), sp], func():
-				tb.adjust_character(t, 0, 0, sp, {iid: -mini(have, shop_n)})
-				tb._log("%s sells %d x %s for %d Clim." % [t.name, mini(have, shop_n), it.name, sp])
-				refresh()))
+			# PRIVATE BUILD (owner ruling 2026-11-15): no automatic selling; the price it sold for is typed
+			row.add_child(tb._button("Sell…", func(): tb.inv.sell_dialog(t, iid, "", have, false)))
 	# raw materials (rulebook: "All Materials sell on the market on average for 2 units for every 1 Clim,
 	# with the exception of junk units which sell for 4 units for every clim")
 	var sh0: Dictionary = tb.sheet_of(t)
@@ -917,14 +938,4 @@ func _shop_tab() -> void:
 			ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			mrow.add_child(ml)
 			var mk: String = k
-			mrow.add_child(tb._button("Sell %d for %d" % [units, clim], func():
-				tb.adjust_character(t, 0, 0, clim, {})
-				var sh: Dictionary = tb.sheet_of(t).duplicate(true)
-				var m2: Dictionary = sh.get("materials", {})
-				m2[mk] = int(m2.get(mk, 0)) - units
-				if int(m2[mk]) <= 0:
-					m2.erase(mk)
-				sh.materials = m2
-				tb.store_sheet(t, sh)
-				tb._log("%s sells %d %s for %d Clim." % [t.name, units, mk, clim])
-				refresh()))
+			mrow.add_child(tb._button("Sell… (ref. %d for %d)" % [units, clim], func(): tb.inv.sell_material_dialog(t, mk, int(mats[mk]))))

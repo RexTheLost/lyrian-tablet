@@ -1,0 +1,67 @@
+--- a/feature/ui/user_minis.gd
++++ b/feature/ui/user_minis.gd
+@@ -55,6 +55,10 @@
+ 
+ 
+ static func meta(h: String) -> Dictionary:
++	# PRIVATE BUILD 2026-12-18 (mini kept on sheet writes; Claude Opus): a mini that is not here has no note to read
++	# (reading the missing file printed "Parse JSON failed" at every token rebuild)
++	if not FileAccess.file_exists(dir().path_join(h + ".json")):
++		return {"name": "My mini", "anims": {}}
+ 	var j = JSON.parse_string(FileAccess.get_file_as_string(dir().path_join(h + ".json")))
+ 	return j if j is Dictionary else {"name": "My mini", "anims": {}}
+ 
+@@ -200,6 +204,7 @@
+ static func adopt(d: Dictionary) -> bool:
+ 	var e = d.get("mini_file")
+ 	if not (e is Dictionary):
++		_say_missing(d)      # PRIVATE BUILD 2026-12-18 (mini kept on sheet writes; Claude Opus)
+ 		return false
+ 	var h := str(e.get("hash", ""))
+ 	if h.length() != 16 or not h.is_valid_hex_number():
+@@ -221,3 +226,45 @@
+ 	var m := {"name": str(e.get("name", "My mini")).substr(0, 60), "anims": e.get("anims", {}) if e.get("anims") is Dictionary else {}}
+ 	m.merge(MiniRecipeFile.meta_from(rec, MiniRecipeFile.pack()), true)
+ 	return save_bytes(bytes, m, h) == h
++
++
++# ---- PRIVATE BUILD 2026-12-18 (mini kept on sheet writes; Claude Opus) ----
++# On the table a token's sheet carries no "mini_file" (it is taken off when the file is read: the token's sheet goes to
++# every player and into the table save). So every later write of the character file (an item used, equipment changed,
++# awards, interlude actions, crafting, shopping, level-up spending...) must put the file's own mini back, or the file
++# loses its mini (and its recipe) and another PC shows the hero as a bare stand-in.
++
++static var _missing_said := {}      # mini hash -> true: said once in the log
++
++
++## The sheet as it goes into the file: the mini the file already carries is kept (the same bytes and recipe) while
++## the sheet still names that mini; a different mini of your own that this PC has is put in instead.
++## `old` = the file as it is on disk (parsed). `out` is not changed (a copy is returned when something is added).
++static func keep_in_file(out: Dictionary, old) -> Dictionary:
++	var id := str(out.get("mini", ""))
++	if out.get("mini_file") is Dictionary or not id.begins_with("user:"):
++		return out
++	var w := out.duplicate()
++	if old is Dictionary and old.get("mini_file") is Dictionary and str(old.mini_file.get("hash", "")) == hash_of(id):
++		w["mini_file"] = old.mini_file
++	else:
++		embed(w)
++	return w if w.has("mini_file") else out
++
++
++## The same, reading the file at `path` first (only when the sheet names a mini of your own).
++static func for_disk(path: String, out: Dictionary) -> Dictionary:
++	if out.get("mini_file") is Dictionary or not str(out.get("mini", "")).begins_with("user:"):
++		return out
++	var old = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
++	return keep_in_file(out, old)
++
++
++## A file that names a mini of your own that is neither here nor in the file (a file written before this fix lost
++## it): one line in the log; the token then shows as the plain token (the standee), quietly.
++static func _say_missing(d: Dictionary) -> void:
++	var id := str(d.get("mini", ""))
++	if not id.begins_with("user:") or has(hash_of(id)) or _missing_said.has(hash_of(id)):
++		return
++	_missing_said[hash_of(id)] = true
++	print("%s: this character's own mini is not on this PC and the file no longer carries it; shown as the plain token." % str(d.get("name", "A character")))

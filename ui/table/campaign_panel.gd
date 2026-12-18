@@ -14,7 +14,10 @@ var panel: PanelContainer
 var body: VBoxContainer
 var tab := "Log"
 var _save_t := 0.0
+var _save_fail := ""     # PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): the save failure last logged
+var gather_gm_bonus := 0      # PRIVATE BUILD (inventory): the GM's bonus box for gathering (tools give no number)
 var _sent_hash := 0
+var _share_t := 0.0             # PRIVATE BUILD 2026-12-18 (host load; Claude Opus): time since the last share check
 var _edit_id := ""               # journal entry being edited
 var _new_scene_name := "New scene"
 var _summary := ""
@@ -77,12 +80,21 @@ func after_open() -> void:
 		"" if not AiGm.quick_of(c).is_empty() else (" Session %d." % c.session) if c.session > 0 else " Start a session from Campaign → Session."])
 
 
-func save_now() -> void:
+## PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): only_if_changed (the autosave) skips a file whose text
+## is the same as its last good save; a failed save goes to the table log once, not every 20 s.
+func save_now(only_if_changed := false) -> void:
 	var c := camp()
 	if c == null:
 		return
-	c.save_scene(c.current_scene, tb.state.to_dict())
-	c.save()
+	const SafeFile := preload("res://rules/safe_file.gd")
+	var why := ""
+	if c.save_scene(c.current_scene, tb.state.to_dict(), only_if_changed) != OK:
+		why = SafeFile.last_error
+	if c.save(only_if_changed) != OK:
+		why = SafeFile.last_error
+	if why != "" and why != _save_fail:
+		tb._log("[color=#b03a2e]Campaign not saved: %s. The last saved copy is unchanged.[/color]" % why)
+	_save_fail = why
 
 
 func _exit_tree() -> void:
@@ -96,8 +108,13 @@ func _process(delta: float) -> void:
 	_save_t += delta
 	if _save_t >= AUTOSAVE:
 		_save_t = 0.0
-		save_now()
+		save_now(true)      # PRIVATE BUILD 2026-12-18 (safe saves; Claude Opus): skip when nothing changed
 	# online: share the campaign view with the players when it changes
+	# PRIVATE BUILD 2026-12-18 (host load; Claude Opus): checked on the table's 0.25 s timer, not every frame
+	_share_t += delta
+	if _share_t < TableNet.SNAPSHOT_EVERY:
+		return
+	_share_t = 0.0
 	if tb.net and tb.net.role == "host" and tb.net.link.open and not tb.net.peers.is_empty():
 		var v := c.public_view()
 		var h := JSON.stringify(v).hash()
@@ -1197,6 +1214,19 @@ func _craft_tab() -> void:
 	body.add_child(tb._heading("Outcrops"))
 	if camp():
 		body.add_child(tb._button("Place a new outcrop...", _outcrop_dialog))
+		# PRIVATE BUILD (inventory, overseer ruling 5): a gathering tool gives no number in its text, so
+		# the GM sets a bonus for the next gathering started here (-20..30)
+		var gb := _flow_row()
+		var gbl := Label.new()
+		gbl.text = "GM gathering bonus (tools, help)"
+		gb.add_child(gbl)
+		var gbs := SpinBox.new()
+		gbs.min_value = -20
+		gbs.max_value = 30
+		gbs.value = gather_gm_bonus
+		gbs.value_changed.connect(func(x): gather_gm_bonus = int(x))
+		gb.add_child(gbs)
+		# PRIVATE BUILD 2026-12-18 (bug fix; Claude Fable): _flow_row() has already added the row; adding it again printed an engine error each time the tab opened
 	if outs.is_empty():
 		body.add_child(_t(_dim("None placed.")))
 	for o in outs:
@@ -1554,6 +1584,10 @@ func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
 				_say(t, "uses the %s: +%d." % [fac.found.facility.name, int(fac.bonus)])
 			_say(t, "starts crafting %s (%d crafting HP)%s." % [item.name, int(item.hp),
 				(", paying %d %s" % [int(args.units), args.material]) if int(args.get("units", 0)) > 0 else ""])
+			var no_tool := Inventory.missing_tool(sheet, str(item.type))
+			if no_tool != "":
+				# PRIVATE BUILD (inventory, overseer ruling 5): warn, don't block
+				_say(t, "has no core tool for %s (%s): the GM's call." % [str(item.type), ", ".join(Array(no_tool.split(" or ")).map(func(i): return str(tb.rd.find("items", "itemId", i).get("name", i))))])
 		"craft":
 			var s: Dictionary = c.crafts.get(key, {})
 			if s.get("kind", "") != "craft" or bool(s.get("pending", false)):
@@ -1613,8 +1647,11 @@ func craft_op(key: String, op: String, args: Dictionary, peer := 0) -> void:
 					tb.net.toast(peer, "Once per outcrop per session.")
 				return
 			o.attempts[key] = c.session
-			c.gathers[key] = Crafting.start_gather(o, sheet)
-			_say(t, "starts gathering at %s (%s node)." % [o.name, o.variation])
+			var gtb := clampi(gather_gm_bonus, -20, 30)
+			c.gathers[key] = Crafting.start_gather(o, sheet, gtb)
+			var gtools := Inventory.gathering_tools(sheet, tb.rd, str(o.skill))
+			_say(t, "starts gathering at %s (%s node)%s%s." % [o.name, o.variation, (", GM bonus %+d" % gtb) if gtb != 0 else "",
+				(" — has %s: the GM sets any tool bonus" % ", ".join(gtools)) if not gtools.is_empty() else ""])
 		"gather":
 			var g: Dictionary = c.gathers.get(key, {})
 			if g.is_empty() or bool(g.get("ended", false)):

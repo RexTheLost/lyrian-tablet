@@ -123,6 +123,12 @@ func _init(cur := "") -> void:
 	fp.tooltip_text = "Make a mini from a picture: a standee, or a 3D model (on this PC or online with your own key), static or rigged."
 	fp.pressed.connect(open_picture_panel)
 	row.add_child(fp)
+	var bp := Button.new()        # PROTOTYPE HOOK 1 of 2: the parts builder
+	bp.name = "BuildFromParts"
+	bp.text = "Build from parts…"
+	bp.tooltip_text = "Pick a body, outfit, hair and gear, then colour it"
+	bp.pressed.connect(open_workshop_panel)
+	row.add_child(bp)
 	var auto := Button.new()
 	auto.text = "Automatic (match race / type)"
 	auto.pressed.connect(func(): picked.emit(""))
@@ -147,6 +153,40 @@ func open_picture_panel() -> PictureMiniPanel:
 	add_child(panel)
 	var restore := func():
 		panel.queue_free()
+		for c in hidden:
+			if is_instance_valid(c):
+				c.visible = true
+	panel.closed.connect(restore)
+	panel.made.connect(func(id: String):
+		restore.call()
+		current = id
+		group = "All"
+		search = ""
+		_fill())
+	return panel
+
+
+## PROTOTYPE HOOK 2 of 2: swaps the picker for the parts builder (the same way as the picture
+## panel); a mini that was built from parts opens with its parts already chosen.
+func open_workshop_panel() -> MiniWorkshop:
+	var hidden := []
+	for c in get_children():
+		if c is Control and (c as Control).visible:
+			(c as Control).visible = false
+			hidden.append(c)
+	var panel := MiniWorkshop.new(MiniWorkshop.recipe_of(shown_id))
+	add_child(panel)
+	# The overlay sized its scroll box for the picker; the builder is bigger, so grow it while open.
+	var scroll := get_parent() as ScrollContainer
+	var was := scroll.custom_minimum_size if scroll else Vector2.ZERO
+	if scroll:
+		var room := get_viewport_rect().size * 0.92 - Vector2(24, 24)
+		var want := panel.get_combined_minimum_size() + Vector2(16, 8)
+		scroll.custom_minimum_size = Vector2(minf(want.x, room.x), minf(want.y, room.y))
+	var restore := func():
+		panel.queue_free()
+		if scroll and is_instance_valid(scroll):
+			scroll.custom_minimum_size = was
 		for c in hidden:
 			if is_instance_valid(c):
 				c.visible = true

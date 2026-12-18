@@ -1,0 +1,73 @@
+--- a/ui/table/table.gd
++++ b/ui/table/table.gd
+@@ -2435,7 +2435,9 @@
+ 		mm.instance_count = 0
+ 		_show_hover()
+ 		return
+-	reach = state.move_reach(t, budget, move_mode, climb_full_speed(t))
++	# PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): offer only what the click accepts (no 10 ft rise
++	# unless this move may climb it; the mode the click will use: out of a fight it moves as "move")
++	reach = state.move_reach(t, budget, move_mode, climb_full_speed(t), rises_stop(t, "gm" if gm_move else (move_mode if in_combat() else "move"), gm_move))
+ 	mm.instance_count = 0
+ 	_draw_reach_outline(t)
+ 	_show_hover()
+@@ -2540,6 +2542,27 @@
+ 	await _move_token(t, path, reach, move_mode, gm_move)
+ 
+ 
++## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): the click's raised-ground test, shared with the move
++## preview. Does this way of moving stop at a 10 ft rise? Not for the GM, the Climb move, the Climbing
++## condition, climbers, a staff, flyers or chess-piece moves (`mode` as the click uses it).
++func rises_stop(t: Dictionary, mode: String, gm: bool) -> bool:
++	var fm: Dictionary = t.get("free_move", {})
++	return not gm and mode != "climb" and not cmb().has_cond(t, "climbing") and not cmb().has_flag(t, "climber") and not t.has("staff") and not cmb().is_flying(t) and str(fm.get("piece", "")) == ""
++
++
++## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): the height of the first rise on `path` that this
++## move may not walk up (TableState.steep_rise), or 0 when the path is fine. Going down is never refused here.
++func rise_refusal(t: Dictionary, path: Array, mode: String, gm: bool) -> int:
++	if not rises_stop(t, mode, gm):
++		return 0
++	var prev := TableState.cell_of(t)
++	for c in path:
++		if state.steep_rise(prev, c):
++			return state.height_at(c) - state.height_at(prev)
++		prev = c
++	return 0
++
++
+ func _move_token(t: Dictionary, path: Array[Vector2i], rch: Dictionary, mode_in: String, gm: bool) -> void:
+ 	var ft: int = rch[path[-1]].cost
+ 	var moves := BattleMap.move_actions(ft, _token_speed(t))
+@@ -2557,16 +2580,13 @@
+ 		_log("[color=#%s]%s is in the air: no movement until landing (end of turn).[/color]" % [C_BAD.to_html(false), t.name])
+ 		moving = false
+ 		return
+-	if not gm and mode != "climb" and not cmb().has_cond(t, "climbing") and not cmb().has_flag(t, "climber") and not t.has("staff") and not cmb().is_flying(t) and str(fm.get("piece", "")) == "":
++	# PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): the test moved into rise_refusal(), shared with the move preview
++	var rise_ft_ := rise_refusal(t, path, mode, gm)
++	if rise_ft_ > 0:
+ 		# raised ground: a 10 ft rise needs climbing (Cave Raider, Ninja Run)
+-		var hprev := state.height_at(TableState.cell_of(t))
+-		for pc_ in path:
+-			var hh := state.height_at(pc_)
+-			if hh - hprev >= 10:
+-				_log("[color=#%s]A %d ft rise: %s would need to climb (pick Climb in the Move list).[/color]" % [C_BAD.to_html(false), hh - hprev, t.name])
+-				moving = false
+-				return
+-			hprev = hh
++		_log("[color=#%s]A %d ft rise: %s would need to climb (pick Climb in the Move list).[/color]" % [C_BAD.to_html(false), rise_ft_, t.name])
++		moving = false
++		return
+ 	if in_combat() and not gm and str(fm.get("piece", "")) == "" and path.size() > 1:
+ 		# the move is declared: enemies may react first (a slow cuts it short; stunned, rooted or
+ 		# knocked prone cancels it — nothing spent)
+@@ -9245,7 +9265,7 @@
+ 				mp.append_array(cells)
+ 				await _move_token(t, mp, path_reach(mp, ck.costs), str(rb.mode), false)
+ 				return
+-			var rch := state.move_reach(t, int(rb.budget), str(rb.mode), climb_full_speed(t))
++			var rch := state.move_reach(t, int(rb.budget), str(rb.mode), climb_full_speed(t), rises_stop(t, str(rb.mode) if in_combat() else "move", false))	  # PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): the same reach as the outline
+ 			var path := BattleMap.path_to(rch, dest) if rch.has(dest) else ([] as Array[Vector2i])
+ 			if path.is_empty():
+ 				net.toast(peer, "%s can't reach that square." % t.name)

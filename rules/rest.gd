@@ -18,7 +18,11 @@ const ACTIONS := {
 	"patching": "Equipment Patching Kit: patch broken equipment",
 	"sweet_dreams": "Sweet Dreams: an ally heals 5 + Toughness after their rest",
 	"trail_mix": "Trail Mix: 5 servings (20 food units each, 1 mana)",
+	"make_shell": "Artificer's Kit / Shell Converter: make a Small Shell (Magical Fuel)",
 }
+## PRIVATE BUILD (inventory): a shell made at rest costs "its cost in Magical Fuel" (item texts). The
+## texts give no number: GUESS = its 50 Clim price as 50 units. One place to change it.
+const SHELL_FUEL := 50
 ## What a stock flavour (a culinary mod on a crafted stock) gives as a food buff.
 const STOCKS := {"Mushroom Stock": {"focus": 1}, "Meaty Stock": {"power": 1}, "Fish Stock": {"toughness": 1},
 	"Vegetable Stock": {"agility": 1}, "Spicy Stock": {"crafting": 1}, "Herbal Stock": {"gathering": 1}}
@@ -50,14 +54,21 @@ static func rest_hp(toughness: int, accommodation: String, tireless: bool, hiber
 
 ## The food buff of a gourmet meal: the crafted stock's flavours (Stir Layered Flavors: two).
 static func stock_buff(sheet: Dictionary) -> Dictionary:
-	var out := {}
+	var mods := []
 	for cr in sheet.get("crafted", []):
 		if str(cr.get("item", "")) == "gourmet-cooking-stock":
-			for m in cr.get("mods", []):
-				for k in STOCKS:
-					if str(m).begins_with(k):
-						for s in STOCKS[k]:
-							out[s] = 1
+			mods.append_array(cr.get("mods", []))
+	return stock_buff_mods(mods)
+
+
+## PRIVATE BUILD (inventory): the buff from the mods of the stock copies actually used.
+static func stock_buff_mods(mods: Array) -> Dictionary:
+	var out := {}
+	for m in mods:
+		for k in STOCKS:
+			if str(m).begins_with(k):
+				for s in STOCKS[k]:
+					out[s] = 1
 	return out
 
 

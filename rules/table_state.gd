@@ -21,10 +21,16 @@ var fog := {}
 var seats := {}
 ## Open trades between characters (rules/trade.gd).
 var trades: Array = []
+## PRIVATE BUILD (inventory): items put down outside a fight: [{item, n, rec, cell, by}] (picked up next to them).
+var ground: Array = []
 var zones: Array = []            # lasting ability areas (Combat zones)
 var placed: Array = []           # ability terrain on the map: [{name, cells: [[x, y, old terrain]]}]
 var terrain_dirty := false      # ability terrain changed by the rules (a mortal wound): redraw the map
-var bg := ""                     # map image under the grid (base64 JPEG, or PNG when it has see-through parts), "" = none
+var bg := "":                    # map image under the grid (base64 JPEG, or PNG when it has see-through parts), "" = none
+	set(v):      # PRIVATE BUILD 2026-12-18 (host load; Claude Opus): count changes, so the host hashes the image only when it changed
+		bg = v
+		bg_rev += 1
+var bg_rev := 0                  # PRIVATE BUILD 2026-12-18 (host load; Claude Opus): +1 each time bg is set
 var bg_rect := []                # where the image lies, in squares [x, y, w, h]; [] = over the whole map
 var heights := {}                # raised / sunken ground from abilities: "x,y" -> feet (Terracing +10, Fissure -20)
 var light := "bright"            # the scene's light: bright (day), dim (weak light, a moon), dark (no light)
@@ -237,14 +243,16 @@ func teleport_reach(t: Dictionary, feet: int) -> Dictionary:
 
 
 ## Squares a token may move to: a teleporting ability move, or walking within `feet`.
-func move_reach(t: Dictionary, feet: int, mode := "move", free_climb := false) -> Dictionary:
+## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): `rises` = this walk may not go up a 10 ft rise
+## (the click's test, table.gd rise_refusal), so the reach offers only squares the click accepts.
+func move_reach(t: Dictionary, feet: int, mode := "move", free_climb := false, rises := false) -> Dictionary:
 	if mode == "free" and bool(t.get("free_move", {}).get("teleport", false)):
 		return teleport_reach(t, feet)
 	if mode == "free" and str(t.get("free_move", {}).get("piece", "")) != "":
 		return piece_reach(t, str(t.free_move.piece))
 	if mode == "climb":
 		return climb_reach(t, feet, free_climb)
-	return reach_for(t, feet)
+	return reach_for(t, feet, rises)      # PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): rises
 
 
 ## The Climb move: up and down raised ground and onto walls; half speed on each climb step
@@ -257,6 +265,12 @@ func climb_reach(t: Dictionary, feet: int, free := false) -> Dictionary:
 ## Ground height of a square (raised / sunken by abilities), and a token's height (+ any jump).
 func height_at(c: Vector2i) -> int:
 	return int(heights.get("%d,%d" % [c.x, c.y], 0)) + (map.wall_ft if map.terrain(c) == BattleMap.T.WALL else 0)
+
+
+## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): a step from `from` to `to` goes up 10 ft or more,
+## so walking it needs the Climb move (going down never counts here). The click and the move preview both use it.
+func steep_rise(from: Vector2i, to: Vector2i) -> bool:
+	return height_at(to) - height_at(from) >= 10
 
 
 func height_of(t: Dictionary) -> int:
@@ -326,7 +340,9 @@ func _piece_foe(piece: Dictionary, other: Dictionary) -> bool:
 	return not bool(other.get("dead", false)) and str(other.get("side", "")) != str(piece.get("side", ""))
 
 
-func reach_for(t: Dictionary, feet: int) -> Dictionary:
+func reach_for(t: Dictionary, feet: int, rises := false) -> Dictionary:
+	# PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): `rises`: no step up a 10 ft rise (steep_rise)
+	var ms := (func(a: Vector2i, b: Vector2i) -> bool: return not steep_rise(a, b)) if rises else Callable()
 	var bl := blockers_for(t)
 	var mount := mount_of(t)
 	if not mount.is_empty():
@@ -335,12 +351,12 @@ func reach_for(t: Dictionary, feet: int) -> Dictionary:
 		var mb := blockers_for(mount)
 		for k in mb.enemies:
 			bl.enemies[k] = true
-		var r := map.reachable(cell_of(mount), feet, n, bl.enemies, bl.others, _ignore(mount))
-		return map.straight_lines(cell_of(mount), r, n, feet) if Mounts.line_only(mount) else r
-	var base := map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others, _ignore(t))
+		var r := map.reachable(cell_of(mount), feet, n, bl.enemies, bl.others, _ignore(mount), {}, ms)
+		return map.straight_lines(cell_of(mount), r, n, feet, ms) if Mounts.line_only(mount) else r
+	var base := map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others, _ignore(t), {}, ms)
 	if (t.get("conditions", {}) as Dictionary).has("horse_step"):
 		# Horse Step Acceleration: "All of your movement is now Line Movement"
-		return map.straight_lines(cell_of(t), base, BattleMap.size_cells(t.size), feet)
+		return map.straight_lines(cell_of(t), base, BattleMap.size_cells(t.size), feet, ms)
 	if t.has("staff") and str(t.staff.get("mode", "aerial")) == "aerial":
 		# an Aerial Staff: straight lines with a line engine; turning back limits the move to its turn rating
 		var st: Dictionary = t.staff
@@ -486,10 +502,13 @@ static func player_line(e: Dictionary) -> Dictionary:
 
 
 func to_dict() -> Dictionary:
-	return {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
+	var out := {"map": map.to_dict(), "tokens": tokens, "log": roll_log, "next_id": next_id, "seed": rng_seed,
 		"combat": combat, "events": events, "next_event_id": next_event_id, "fog": fog.keys(), "seats": seats,
 		"trades": trades, "next_trade_id": next_trade_id, "placed": placed, "bg": bg, "bg_rect": bg_rect, "zones": zones, "heights": heights,
 		"light": light, "environment": environment, "cold": cold, "sun": sun, "rested_recently": rested_recently}
+	if not ground.is_empty():
+		out.ground = ground      # PRIVATE BUILD: only when something lies there, so old tables save the same
+	return out
 
 
 static func from_dict(d: Dictionary) -> TableState:
@@ -516,6 +535,7 @@ static func from_dict(d: Dictionary) -> TableState:
 		s.fog[str(k)] = true
 	s.seats = d.get("seats", {})
 	s.trades = d.get("trades", [])
+	s.ground = d.get("ground", []) if typeof(d.get("ground")) == TYPE_ARRAY else []
 	s.placed = d.get("placed", [])
 	s.zones = d.get("zones", [])
 	s.bg = str(d.get("bg", ""))

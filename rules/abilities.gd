@@ -11,6 +11,7 @@ extends RefCounted
 ## abilities without an entry are shown as cards and the GM resolves the text.
 
 const EFFECTS_PATH := "res://data/ability_effects.json"
+const EquipmentRequirement := preload("res://rules/ability_equipment.gd")
 const ONE_AT_A_TIME := ["Concentration", "Song", "Stance", "Transformation", "Domain"]
 ## range_ft codes for non-numeric ranges
 const R_WEAPON_MELEE := -1
@@ -244,6 +245,32 @@ func list_for(t: Dictionary) -> Array:
 	return out
 
 
+## Read-only class features belong beside usable abilities. Keeping their list separate
+## prevents a key benefit from becoming a castable action, reaction or copyable spell.
+func key_cards_for(t: Dictionary) -> Array:
+	var out := []
+	var ch: Character = c.characters.get(int(t.id))
+	if ch == null or c.rd == null or t.has("clone_of"):
+		return out
+	var seen := {}
+	for idx in ch.abilities:
+		var e := c.rd.by_index(str(idx))
+		if not e.has("benefit1") or seen.has(idx):
+			continue
+		var lines := PackedStringArray()
+		for field in ["benefit1", "benefit2", "benefit3", "benefit4"]:
+			var line := CharacterBuilder.text_of(e, field)
+			if line != "" and line != "<null>":
+				lines.append(line)
+		var cd := card(e)
+		cd.text = "\n\n".join(lines)
+		cd.kind = "passive"
+		cd.id = "key:" + str(idx)
+		out.append(cd)
+		seen[idx] = true
+	return out
+
+
 func _list_for_base(t: Dictionary) -> Array:
 	var out := []
 	var seen := {}
@@ -272,6 +299,9 @@ func _list_for_base(t: Dictionary) -> Array:
 		if cd.id == "" or seen.has(cd.id):
 			continue
 		seen[cd.id] = true
+		var rbt: Dictionary = spec(cd).get("range_bt", {})
+		if not rbt.is_empty() and c.has_breakthrough(t, str(rbt.id)):
+			cd.range_text = "%d ft" % int(rbt.range)      # the card shows the range this user has (Girtablilu: 10 ft)
 		out.append(cd)
 	return out
 
@@ -289,6 +319,18 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		return r
 	var ph := c.phase() if c.active() else ""
 	var sp := spec(ab)
+	var character: Character = c.characters.get(int(t.id))
+	var held := Combat.Hands.held(c, t) if character != null else {}
+	var need := EquipmentRequirement.requirement(character, ab, held)
+	if need != "":
+		var has_gear: bool
+		if EquipmentRequirement.worn_requirement(need):
+			has_gear = EquipmentRequirement.worn(character, c.rd, need, held)
+		else:
+			has_gear = not EquipmentRequirement.choose(c.profile(t).weapons, need).is_empty()
+		if not has_gear:
+			r.why = "requires equipped %s" % need
+			return r
 	if has_kw(ab, "Summon") and summon_count(t) >= MAX_SUMMONS and not sp.has("revive_summon"):
 		r.why = "already %d summons (the most you can have)" % MAX_SUMMONS
 		return r
@@ -298,6 +340,10 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		# without it you can't; Seal Form says it outright: "you can only take basic actions")
 		r.why = "in %s (%s lets you use abilities)" % [Combat.FORM_NAMES[form], {"cat-form": "Combat Kitty", "dog-form": "Combat Doggy", "seal-cloak": "Navy Seal"}[form]]
 		return r
+	if sp.get("not_engaged", false) and c.next_to_enemy(t):
+		# Sand Ambush: "You cannot use this while engaged in melee" (an enemy right next to you)
+		r.why = "engaged in melee"
+		return r
 	# AP / RP / mana
 	r.ap = x if ab.x_ap else int(ab.ap)
 	r.rp = x if ab.x_rp else int(ab.rp)
@@ -306,6 +352,13 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		r.mana = maxi(0, r.mana - 1)
 	if int(t.get("mana_discount", 0)) > 0 and not has_kw(ab, "Healing") and r.mana > 0:
 		r.mana = maxi(0, r.mana - int(t.mana_discount))
+	if sp.has("combo"):
+		# Combo: "valid until you spend AP on a different ability or action" (combo = what it follows)
+		var cb: Dictionary = t.get("combo", {})
+		if (sp.combo as Array).has(str(cb.get("id", ""))) and int(cb.round) == int(c.state.combat.get("round", 0)) and int(t.get("ap", 0)) >= int(cb.ap):
+			r.mana = maxi(0, r.mana - 1)
+	if sp.has("cheaper_vs") and _cheaper_vs(t, str(sp.cheaper_vs), ctx):
+		r.mana = maxi(0, r.mana - 1)
 	if has_kw(ab, "Quick") and c.flag(t, "quick_used") and ab.has_ap:
 		r.ap += 1
 	if has_kw(ab, "Spell") and ab.has_ap:
@@ -369,9 +422,20 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		return r
 	if not sp.get("attack", {}).is_empty() and c.flag(t, "prone") and not has_kw(ab, "Prone") and ab.has_ap:
 		r.ap += 1
+	if kind == "action" and not sp.get("attack", {}).is_empty() and ab.has_ap and c.has_cond(t, "unbalanced"):
+		r.ap += 1                      # Unbalanced: "Your next attack that costs AP (even 0 AP) costs 1 extra AP"
+		r.unbalanced = true
 	if (ab.x_ap or ab.x_mana or ab.x_rp) and x <= 0:
 		r.why = "choose X first"
 		return r
+	if sp.has("alt_rp") and not ab.has("copied") and ph == "turns" and (ctx.get("alt", false) or not c.is_current(t) or r.ap > int(t.get("ap", 0))):
+		# Radiant Halo: "You may use 1 RP instead of 2 AP ... even when it is not your turn"
+		r.ap = 0
+		r.rp = int(sp.alt_rp)
+		r.erase("unbalanced")
+		kind = "reaction"
+	if ph != "turns":
+		r.erase("unbalanced")      # no AP is paid now
 	if not c.active():
 		# out of combat: only mana matters
 		r.ap = 0
@@ -422,6 +486,9 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 				r.why = "once per round (not Rapid)"
 				return r
 		var enc: Array = t.get("enc_used", [])
+		if enc.has("lost:" + str(ab.id)):
+			r.why = "what it summoned died: not again this encounter"
+			return r
 		if has_kw(ab, "Miracle") and enc.has("miracle"):
 			r.why = "one Miracle per encounter"
 			return r
@@ -443,6 +510,14 @@ func check(t: Dictionary, ab: Dictionary, ctx := {}) -> Dictionary:
 		return r
 	r.ok = true
 	return r
+
+
+## Deckbreaker: "If the target is inflicted with Stagger, the mana cost of this is reduced by 1."
+## Before a target is picked, one such enemy is enough (valid_target asks again for the one picked).
+func _cheaper_vs(t: Dictionary, cond: String, ctx: Dictionary) -> bool:
+	if ctx.has("target"):
+		return c.has_cond(ctx.target, cond)
+	return c.state.tokens.any(func(o): return Combat.hostile(t, o) and c.alive(o) and c.has_cond(o, cond))
 
 
 ## Pay for an ability and record its use. Call after check() said ok.
@@ -480,7 +555,7 @@ func _trick_option(on: String, u: Dictionary, ab: Dictionary, ts: Dictionary, ro
 		return {}
 	if who == "ally" and not mine and Combat.hostile(u, subj):
 		return {}
-	if not mine and c.distance_ft(u, subj) > int(ts.get("range", 5)):
+	if not mine and c.distance_ft(u, subj) > trick_range(u, ts):
 		return {}
 	if ts.has("in_effect") and not (u.get("effects", []) as Array).any(func(e): return str(e.get("id", "")) == str(ts.in_effect)):
 		return {}      # e.g. Redirected Force: only in the Serene Water stance
@@ -489,12 +564,34 @@ func _trick_option(on: String, u: Dictionary, ab: Dictionary, ts: Dictionary, ro
 	return {"ab": ab, "user": u, "do": str(ts.get("do", "reroll")), "ts": ts, "subj": subj}
 
 
+## How far a trick reaches (ft). "range": "idol_song" (Offbeat Recovery, 0.13.3: "An ally within your Idol Song's range
+## misses a basic attack") is the range of the user's own Idol Songs (the longest one it knows; every Idol Song in 0.13.3
+## is 30 ft, so 30 when it knows none). Fix 2026-12-13: it was a flat 60 ft.
+func trick_range(u: Dictionary, ts: Dictionary) -> int:
+	var r = ts.get("range", 5)
+	if str(r) != "idol_song":
+		return int(r)
+	return idol_song_range(u)
+
+
+func idol_song_range(u: Dictionary) -> int:
+	var best := 0
+	for ab in list_for(u):
+		if has_kw(ab, "Idol") and has_kw(ab, "Song"):
+			best = maxi(best, int(ab.get("range_ft", 0)))
+	return best if best > 0 else 30
+
+
 func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 	var r := check(t, ab, ctx)
 	var lines: Array[String] = []
 	if not r.ok:
 		return lines
-	if not has_kw(ab, "Stealth"):
+	if c.sand_hidden(t) and str(ab.get("id", "")) != "sand-ambush" and spec(ab).has("attack"):
+		t.sand_strike = true      # Sand Ambush: "Your next attack while hidden this way cannot be Dodged"
+	if ctx.get("keep_hidden", false):
+		pass      # an attack with a Set of Missiles "does not break your stealth"
+	elif not has_kw(ab, "Stealth"):
 		lines.append_array(c.reveal(t, ab.name))   # abilities without the Stealth keyword end Hiding
 	elif c.has_cond(t, "hiding") and not c.has_cond(t, "shadow_cloak"):
 		# Stealth: "You must still be in low cover or concealment after using this ability to remain in Hiding."
@@ -530,13 +627,18 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 			# Combo: valid until AP goes to a different action (Combat.spend_ap clears the chain)
 			t.combo_now = bool(t.get("combo_chain", false))
 			t.combo_chain = true
+		if r.get("unbalanced", false):
+			c.remove_condition(t, "unbalanced")
 		t.ap = int(t.get("ap", 0)) - int(r.ap)
+		lines.append_array(c.laceration_spent(t, int(t.ap) + int(r.ap)))     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus)
 		t.rp = int(t.get("rp", 0)) - int(r.rp)
 		var used: Dictionary = t.get("used", {})
 		used[ab.id] = int(c.state.combat.get("round", 0))
 		t.used = used
 		if int(r.ap) > 0:
 			t.acted = true
+		if spec(ab).get("combo_start", false):
+			t.combo = {"id": str(ab.id), "ap": int(t.ap), "round": int(c.state.combat.get("round", 0))}
 		if has_kw(ab, "Quick"):
 			t.quick_used = true
 		var enc: Array = t.get("enc_used", [])
@@ -561,7 +663,7 @@ func pay(t: Dictionary, ab: Dictionary, ctx := {}) -> Array[String]:
 		t.sync_temp = 8 * int(r.mana)      # leftover goes back as mana at the encounter conclusion
 	var costs := []
 	if int(r.ap) > 0:
-		costs.append("%d AP" % r.ap)
+		costs.append("%d AP%s" % [r.ap, " (1 for Unbalanced)" if r.get("unbalanced", false) else ""])
 	if int(r.rp) > 0:
 		costs.append("%d RP" % r.rp)
 	if int(r.mana) > 0:
@@ -587,7 +689,7 @@ func target_kind(ab: Dictionary) -> String:
 
 ## Range in feet for this user (weapon-based ranges use the chosen weapon).
 func range_for(t: Dictionary, ab: Dictionary, w: Dictionary) -> int:
-	var r := _range_base(t, ab, w)
+	var r := _range_base(t, ab, _required_weapon(t, ab, w))
 	if r > 5 and has_kw(ab, "Spell") and c.has_cond(t, "spell_reach2"):
 		r *= 2      # Increased Reach: the next Spell's range is doubled
 	return r
@@ -602,6 +704,8 @@ func _range_base(t: Dictionary, ab: Dictionary, w: Dictionary) -> int:
 	var atk: Dictionary = sp.get("attack", {})
 	if atk.has("range"):
 		return int(atk.range)
+	if sp.has("charge"):
+		return BattleMap.FEET      # Lightning Lariat: the run brings you next to them (charge_to)
 	match int(ab.range_ft):
 		R_WEAPON_MELEE:
 			return int(w.get("reach", 5)) if not w.get("ranged", false) else 5
@@ -620,10 +724,20 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 		return {"ok": bool(target.get("dead", false)) or int(target.get("hp", 1)) <= 0, "why": "needs a fallen target"}
 	if target.get("untargetable", false):
 		return {"ok": false, "why": "can't be targeted"}
+	if kind == "allies_in_area":
+		# a circle on a point: what counts is being inside it (area_hits), not sight or cover from the caster
+		if Combat.hostile(t, target) or not c.alive(target):
+			return {"ok": false, "why": "needs an ally"}
+		var far := range_for(t, ab, w) + (int(area_of(ab).get("r", 0)) if area else 0)
+		return {"ok": c.distance_ft(t, target) <= far, "why": "out of range (range %d ft)" % range_for(t, ab, w)}
 	if int(t.id) != int(target.id) and not c.can_see(t, target) and str(spec(ab).get("target", "")) != "self":
 		return {"ok": false, "why": "can't see it (darkness)"}
 	if not c.alive(target):
 		return {"ok": false, "why": "dead"}
+	if not sp.get("attack", {}).is_empty() and uses_weapon(ab):
+		var unusable := str(weapon_for(t, ab, w).get("unusable", ""))
+		if unusable != "":
+			return {"ok": false, "why": unusable}      # a lance on foot
 	var same := int(t.id) == int(target.id)
 	match kind:
 		"self":
@@ -644,7 +758,11 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 		# Summon keyword: "A summon does not count as a valid target for abilities that require a
 		# 'willing' ally."
 		return {"ok": false, "why": "a summon isn't a willing ally"}
-	if not same:
+	if not same and sp.has("charge"):
+		var run := charge_to(t, target, ab)
+		if run.has("why"):
+			return {"ok": false, "why": run.why}
+	elif not same:
 		var rng := range_for(t, ab, w)
 		var d := c.distance_ft(t, target)
 		if req.get("flat_range", false):
@@ -661,6 +779,12 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 			return {"ok": false, "why": "out of range (%d ft, range %d ft)" % [d, rng]}
 		if c.cover_between(t, target) == "full":
 			return {"ok": false, "why": "no line of sight"}
+	if sp.has("cheaper_vs") and t.has("mana"):
+		var need_mana := int(check(t, ab, {"target": target}).mana)
+		if need_mana > int(t.mana):
+			return {"ok": false, "why": "needs %d mana against this target (has %d)" % [need_mana, int(t.mana)]}
+	if req.get("in_cover", false) and not c.cover_between(t, target) in ["low", "high"]:
+		return {"ok": false, "why": "target must be in Low or High cover"}
 	if req.get("prone", false) and not c.flag(target, "prone"):
 		return {"ok": false, "why": "target must be prone"}
 	if req.get("summon_of_user", false) and int(target.get("summoned_by", -1)) != int(t.id):
@@ -689,6 +813,37 @@ func valid_target(t: Dictionary, target: Dictionary, ab: Dictionary, w: Dictiona
 		if int(uo.get("%s:%d" % [ab.id, int(target.id)], -1)) == int(c.state.combat.get("round", -9)):
 			return {"ok": false, "why": "Half Rapid: once per target per round"}
 	return {"ok": true, "why": ""}
+
+
+## Lightning Lariat: "move up to your speed in a direct line", the shortest of the eight straight lines
+## that ends next to `target`, at `speed` + `speed` x 2 per mana of Overcharge.
+## {path (the starting square first), x (the mana that length needs)} or {why}.
+func charge_to(t: Dictionary, target: Dictionary, ab: Dictionary) -> Dictionary:
+	var here := TableState.cell_of(t)
+	if c.distance_ft(t, target) <= BattleMap.FEET:
+		return {"path": [here] as Array[Vector2i], "x": 0}
+	if c.flag(t, "prone") or c.has_cond(t, "root") or t.has("grappled_by"):
+		return {"why": "can't move there (%s)" % ("prone" if c.flag(t, "prone") else "rooted")}
+	var m := c.state.map
+	var n := BattleMap.size_cells(t.size)
+	var speed := maxi(1, c.speed_of(t))
+	var most := maxi(0, int(t.get("mana", 0)) - int(check(t, ab).mana))
+	var bl := c.state.blockers_for(t)
+	var best := {}
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+			Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+		var path: Array[Vector2i] = [here]
+		while c.distance_ft(t, target, path[-1]) > BattleMap.FEET and m.in_bounds(path[-1] + d) \
+				and c.distance_ft(t, target, path[-1] + d) <= c.distance_ft(t, target, path[-1]) \
+				and (c.is_flying(t) or c.state.height_at(path[-1] + d) - c.state.height_at(path[-1]) < 10):
+			path.append(path[-1] + d)
+		if c.distance_ft(t, target, path[-1]) > BattleMap.FEET:
+			continue
+		var ck := m.check_path(here, path.slice(1), n, bl.enemies, bl.others, c.state._ignore(t))
+		var x := ceili(maxi(0, int(ck.cost) - speed) / float(speed * 2))
+		if ck.ok and x <= most and (best.is_empty() or path.size() < (best.path as Array).size()):
+			best = {"path": path, "x": x}
+	return best if not best.is_empty() else {"why": "no clear straight run to it (speed %d ft, %d with all your mana)" % [speed, speed * (1 + 2 * most)]}
 
 
 ## Targets for area abilities that hit everyone of a side in range (hidden ones too: "every enemy
@@ -755,6 +910,9 @@ func area_of(ab: Dictionary) -> Dictionary:
 			out = {"shape": "radius", "r": int(m.get_string(1)), "self": "around you" in t or "around yourself" in t}
 	if out.is_empty():
 		return {}
+	if target_kind(ab) == "allies_in_area":
+		out.who = "allies"
+		return out
 	out.who = "enemies" if RegEx.create_from_string("all (?:other )?enemies|every enemy|enemies (?:in|within|caught)").search(t) else "all"
 	return out
 
@@ -802,16 +960,37 @@ func area_cells(user: Dictionary, area: Dictionary, aim: Vector2i) -> Array[Vect
 	return out.filter(func(cc): return m.in_bounds(cc))
 
 
-## Tokens inside the area that the ability may affect (not the user; "enemies" areas skip allies;
+## Spec "point": the template is put on a point that has to be within range (cones, lines and the like
+## only use the click as a direction).
+func aim_ok(user: Dictionary, ab: Dictionary, w: Dictionary, aim: Vector2i) -> bool:
+	return not spec(ab).get("point", false) or c.distance_ft(user, {"cell": [aim.x, aim.y], "size": "Medium"}) <= range_for(user, ab, w)
+
+
+## The point for a template when only its targets are known (the AI's pick, a copied Spell): on
+## whichever of them it catches the most from.
+func aim_for(user: Dictionary, ab: Dictionary, targets: Array) -> Vector2i:
+	var best := TableState.cell_of(targets[0])
+	var most := 0
+	for o in targets:
+		var hits := area_hits(user, ab, area_of(ab), TableState.cell_of(o)).filter(func(h): return targets.has(h)).size()
+		if hits > most:
+			most = hits
+			best = TableState.cell_of(o)
+	return best
+
+
+## Tokens inside the area that the ability may affect (not the user, but "allies" areas do count them; "enemies" areas skip allies;
 ## hidden creatures in it are hit too: an area doesn't target).
 func area_hits(user: Dictionary, ab: Dictionary, area: Dictionary, aim: Vector2i) -> Array:
 	var cells := area_cells(user, area, aim)
 	var out := []
 	for o in c.state.tokens:
 		# ruling 2026-12-03: an area covers squares, it doesn't target, so hidden creatures in it are hit
-		if int(o.id) == int(user.id) or not c.alive(o):
+		if (int(o.id) == int(user.id) and str(area.get("who", "all")) != "allies") or not c.alive(o):
 			continue
 		if str(area.get("who", "all")) == "enemies" and not Combat.hostile(user, o):
+			continue
+		if str(area.get("who", "all")) == "allies" and (Combat.hostile(user, o) or o.get("untargetable", false)):
 			continue
 		# height (2026-12-03): a cone or line reaches as far up / down as it is long, from the user;
 		# a placed area or radius reaches its own size above the ground (around you: from you)
@@ -833,10 +1012,13 @@ func eval_expr(expr: String, user: Dictionary, vars := {}) -> Dictionary:
 	var p := c.profile(user)
 	var s := expr.to_lower().replace(" ", "")
 	# "light" / "heavy" = the user's basic Light / Heavy damage roll
+	var sick := c.sick_less(user)     # PRIVATE BUILD 2026-12-18 (rules bugs; code: Opus): Sickened, see Combat.sick_less
 	for kind in ["light", "heavy"]:
 		var kre := RegEx.create_from_string("\\b%s\\b" % kind)
 		if kre.search(s):
 			var de := str(p.get(kind, {}).get("dmg", "0")).to_lower().replace(" ", "")
+			if sick > 0 and "+" in de:
+				de += "-%d" % (2 if kind == "heavy" else 1)      # the basic roll's Power (Heavy: 2 x Power)
 			s = kre.sub(s, "(%s)" % (de if de != "" else "0"), true)
 	var rolls := []
 	var dre := RegEx.create_from_string("(\\d+)d(\\d+)")
@@ -846,8 +1028,9 @@ func eval_expr(expr: String, user: Dictionary, vars := {}) -> Dictionary:
 		rolls.append_array(r.rolls)
 		s = s.substr(0, m.get_start()) + str(r.total) + s.substr(m.get_end())
 		m = dre.search(s)
-	var names := {"power": int(p.power), "focus": int(p.focus), "agility": int(p.agility),
-		"toughness": int(p.toughness), "speed": c.speed_of(user), "x": int(vars.get("x", 0)),
+	sick = sick if not rolls.is_empty() else 0     # only a formula with dice is a roll
+	var names := {"power": int(p.power) - sick, "focus": int(p.focus) - sick, "agility": int(p.agility) - sick,
+		"toughness": int(p.toughness) - sick, "speed": c.speed_of(user), "x": int(vars.get("x", 0)),
 		"armor": int((c.characters.get(int(user.id)) as Character).armor_guard) if c.characters.get(int(user.id)) != null else 0,
 		"damage": int(vars.get("damage", 0)), "hp": int(user.get("hp", 0)), "max_hp": int(user.get("max_hp", 0))}
 	var chu: Character = c.characters.get(int(user.id))
@@ -1145,7 +1328,10 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			# temporary HP doesn't stack: the higher number counts
 			target.temp_hp = maxi(int(target.get("temp_hp", 0)), int(v.value))
 			lines.append("   %s has %d temporary HP." % [target.name, int(target.temp_hp)])
-		if ef.has("cond") and c.has_cond(target, str(ef.cond)) 				and absi(int(eval_expr(str(ef.get("value", "0")), user, vars).value)) < absi(c.cond_value(target, str(ef.cond))):
+		if str(ef.get("cond", "")) == "scorpion_venom" and c.has_cond(target, "scorpion_venom"):
+			# homebrew Venom Stinger: "Scorpion Venom does not stack" (the first one keeps its timing)
+			lines.append("   %s is already poisoned with Scorpion Venom (it doesn't stack)." % target.name)
+		elif ef.has("cond") and c.has_cond(target, str(ef.cond)) 				and absi(int(eval_expr(str(ef.get("value", "0")), user, vars).value)) < absi(c.cond_value(target, str(ef.cond))):
 			# "Any effects with the same name do not stack, only apply the highest value": a weaker
 			# one changes nothing (ruling 2026-12-03: the stronger one keeps its duration)
 			lines.append("   %s already has a stronger %s (only the highest counts)." % [target.name, Combat.cond_label(str(ef.cond), c.cond_value(target, str(ef.cond)))])
@@ -1155,6 +1341,11 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			if vars.get("persistent", false) and not und.is_empty():
 				und.count = int(und.get("count", 1)) + 1      # Persistent Spell: lasts 1 turn longer
 			lines.append_array(c.add_condition(target, str(ef.cond), val, und, int(user.id)))
+			if ef.has("mark") and c.conds(target).has(str(ef.cond)):
+				c.conds(target)[str(ef.cond)][str(ef.mark)] = true      # Sand Ambush: hidden "this way"
+			if str(ef.cond) == "scorpion_venom" and c.conds(target).has("scorpion_venom") and c.current_id() == int(target.id):
+				# "at the end of its next turn": stung during its own turn, so not the end of this one
+				c.conds(target).scorpion_venom.skip_end = true
 			if c.has_flag(user, "resistant_venom") and str(ef.cond) in ["toxic", "poisoned", "wyvern_poison"] and c.conds(target).has(str(ef.cond)):
 				c.conds(target)[str(ef.cond)].persist = 1       # Resistant Venom: Persist 1
 			if vars.has("src_kw") and c.conds(target).has(str(ef.cond)):
@@ -1242,8 +1433,20 @@ func apply_effects(user: Dictionary, target: Dictionary, effects: Array, vars_in
 			var nc := c.state.free_cell_near(TableState.cell_of(user), BattleMap.size_cells(target.size))
 			target.cell = [nc.x, nc.y]
 			lines.append("   %s appears next to %s." % [target.name, user.name])
+		if ef.has("ki_sense"):
+			lines.append_array(_ki_sense(user, int(ef.ki_sense)))
+		if ef.has("actor_lose"):
+			# Call to Grace: a stack goes from the attacker being answered (Sanctify: "reduced by 1")
+			var foe := c.state.token(int(vars.get("actor", -1)))
+			if c.has_cond(foe, str(ef.actor_lose)):
+				var left := c.cond_value(foe, str(ef.actor_lose)) - 1
+				if left <= 0:
+					c.remove_condition(foe, str(ef.actor_lose))
+				else:
+					c.conds(foe)[str(ef.actor_lose)].value = left
+				lines.append("   %s: %s." % [foe.name, Combat.cond_label(str(ef.actor_lose), maxi(0, left))])
 		if ef.has("reveal"):
-			# Ki Sense / Revealing Light / Tremorsense: hidden enemies within range are found
+			# Revealing Light / Tremorsense: hidden enemies within range are found
 			var rr := int(eval_expr(str(ef.reveal), user, vars).value)
 			var found := 0
 			for o in c.state.tokens:
@@ -1448,6 +1651,28 @@ func pay_upkeep(t: Dictionary, ef: Dictionary) -> Array[String]:
 	return lines
 
 
+## Ki Sense: aware of every creature within `ft` without Presence Concealment (a rough direction, they
+## stay hidden); until your next turn those get no Trick Attack or stealth bonus against you.
+func _ki_sense(user: Dictionary, ft: int) -> Array[String]:
+	var ids := []
+	var lines: Array[String] = []
+	for o in c.state.tokens:
+		if int(o.id) == int(user.id) or not c.alive(o) or c.distance_ft(user, o) > ft or c.has_cond(o, "presence_concealment"):
+			continue
+		ids.append(int(o.id))
+		if c.is_hidden_from(o, user) or (str(user.get("side", "")) == "party" and c.state.hidden_from_players(o)):
+			# (no name: they aren't found, only felt)
+			var d := Vector2(TableState.cell_of(o) - TableState.cell_of(user))
+			var dir: String = "right here" if d.length() < 0.01 else ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"][posmod(roundi(d.angle() / (PI / 4.0)), 8)]
+			lines.append("   %s senses someone unseen, roughly %d ft %s." % [user.name, ceili(c.distance_ft(user, o) / 10.0) * 10, dir])
+	if lines.is_empty():
+		lines.append("   %s senses no one hidden within %d ft." % [user.name, ft])
+	lines.append_array(c.add_condition(user, "ki_sense", 0, c.until_start_of(int(user.id)), int(user.id)))
+	if c.has_cond(user, "ki_sense"):
+		c.conds(user).ki_sense.ids = ids
+	return lines
+
+
 func drop_effect(t: Dictionary, ef: Dictionary) -> Array[String]:
 	var effects: Array = t.get("effects", [])
 	effects.erase(ef)
@@ -1474,18 +1699,26 @@ func on_downed(t: Dictionary) -> Array[String]:
 func attack_mods(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
 	var sp := spec(ab)
 	var atk: Dictionary = sp.get("attack", {})
+	# a card lists every keyword its text mentions; "no_keywords" are the ones the attack doesn't start
+	# with (denied by the text, or only gained on a condition: on_miss, charge, gains, pay_pierce, then)
+	var no: Array = atk.get("no_keywords", [])
+	var kw := func(k: String) -> bool: return has_kw(ab, k) and not no.has(k)
 	var m := {"name": ab.name, "free": true, "prone_ok": has_kw(ab, "Prone"), "downed_ok": has_kw(ab, "Downed"),
-		"sure_hit": has_kw(ab, "Sure Hit"), "full_pierce": has_kw(ab, "Full Pierce"),
-		"half_pierce": has_kw(ab, "Half Pierce"), "lock_on": has_kw(ab, "Lock On"),
-		"block_crush": has_kw(ab, "Block Crush"), "crushing": has_kw(ab, "Crushing"),
-		"trick": has_kw(ab, "Trick Attack"), "artillery": has_kw(ab, "Artillery"), "ap_cost": int(ab.get("ap", 0)),
-		"no_pinpoint": atk.get("no_pinpoint", false), "no_focus": atk.get("no_focus", false)}
+		"sure_hit": kw.call("Sure Hit"), "full_pierce": kw.call("Full Pierce"),
+		"half_pierce": has_kw(ab, "Half Pierce"), "lock_on": kw.call("Lock On"),
+		"block_crush": kw.call("Block Crush"), "crushing": has_kw(ab, "Crushing"),
+		"trick": kw.call("Trick Attack"), "artillery": has_kw(ab, "Artillery"), "ap_cost": int(ab.get("ap", 0)),
+		"ability": str(ab.get("id", "")), "no_props": not uses_weapon(ab),
+		"no_pinpoint": atk.get("no_pinpoint", false), "no_focus": atk.get("no_focus", false), "delayed": atk.get("delayed", false)}
 	if atk.get("lock_on", false):
 		m.lock_on = true
 	if atk.has("expr"):
 		# "heavy" / "light" stand for the user's basic damage ("heavy+heavy" = double Heavy damage)
 		var ex := str(atk.expr)
 		var pr := c.profile(user)
+		var wp := weapon_for(user, ab, w)
+		if int(ab.range_ft) == R_WEAPON_MELEE and wp.get("two_handed", false) and not wp.get("ranged", false):
+			ex = ex.replace("heavy", str(pr.heavy_2h_dmg))      # a melee weapon swung in two hands (Full Power Swing)
 		for kind in ["heavy", "light"]:
 			ex = ex.replace(kind, str(pr.get(kind, {}).get("dmg", "0")))
 		for stat in ["focus", "power"]:
@@ -1499,8 +1732,35 @@ func attack_mods(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
 	var rng := range_for(user, ab, w)
 	if rng > 0:
 		m.range_ft = rng
-		m.ranged = rng > 5 or str(atk.get("weapon", "")) == "ranged"
+		m.ranged = not reach_melee(ab) and (rng > 5 or str(atk.get("weapon", "")) == "ranged")
 	return m
+
+
+## A melee strike with a longer reach (spec attack.melee): rulebook "any ability with a range bigger
+## than 5ft ... [is] considered ranged ... unless that ability is made using a melee weapon". The homebrew
+## Girtablilu's Venom Stinger is a tail strike (an unarmed attack) with "a range of 10 ft": still melee.
+func reach_melee(ab: Dictionary) -> bool:
+	return bool(spec(ab).get("attack", {}).get("melee", false))
+
+
+## Divine Smite, Divine Judgement: "If your target's HP is lower than the max damage your attack would
+## deal"; "only ... your base damage (Base weapon damage + the power)".
+func hp_under_max(user: Dictionary, target: Dictionary, kind: String, w: Dictionary) -> bool:
+	var base := Combat.base_attack_numbers(c.profile(user), kind, w)
+	return int(target.get("hp", 0)) < Dice.max_expr(str(base.damage))
+
+
+## Is the attack made with the wielded weapon (so its group properties count)?
+func uses_weapon(ab: Dictionary) -> bool:
+	return str(spec(ab).get("attack", {}).get("weapon", "")) != "none" and not ab.get("from_monster", false) \
+		and not (Combat.WeaponGroups.table().abilities_without_weapon as Array).has(str(ab.get("id", "")))
+
+
+## The group properties an attack ability gets from the weapon it would use.
+func attack_props(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
+	if spec(ab).get("attack", {}).is_empty() or not uses_weapon(ab):
+		return {}
+	return weapon_for(user, ab, w).get("props", {})
 
 
 ## Spells and ranged attacks provoke opportunity attacks unless Safe.
@@ -1510,7 +1770,9 @@ func provokes(ab: Dictionary, user: Dictionary, w: Dictionary) -> bool:
 	if has_kw(ab, "Spell"):
 		return true
 	var sp := spec(ab)
-	return not sp.get("attack", {}).is_empty() and range_for(user, ab, w) > 5
+	if attack_props(user, ab, w).has("point_blank"):
+		return false      # Shotgun: "can be fired in melee range without provoking"
+	return not sp.get("attack", {}).is_empty() and range_for(user, ab, w) > 5 and not reach_melee(ab)
 
 
 ## The weapon an ability attack uses: "none" = no weapon (spells: basic damage, not two-handed).
@@ -1518,7 +1780,15 @@ func weapon_for(user: Dictionary, ab: Dictionary, w: Dictionary) -> Dictionary:
 	var atk: Dictionary = spec(ab).get("attack", {})
 	if str(atk.get("weapon", "")) == "none":
 		return {"name": "", "ranged": false, "range": 5, "reach": 5, "reach_min": 5, "two_handed": false}
-	return w
+	return _required_weapon(user, ab, w)
+
+
+func _required_weapon(user: Dictionary, ab: Dictionary, selected: Dictionary) -> Dictionary:
+	selected = Combat.Hands.ability_weapon(c, user, str(ab.get("id", "")), selected)
+	var need := EquipmentRequirement.requirement(c.characters.get(int(user.id)), ab, Combat.Hands.held(c, user))
+	if need == "" or EquipmentRequirement.worn_requirement(need):
+		return selected
+	return EquipmentRequirement.choose(c.profile(user).weapons, need, selected)
 
 
 ## Reaction abilities that could answer an attack on `def`: [{ab, user, kind, value_expr}].

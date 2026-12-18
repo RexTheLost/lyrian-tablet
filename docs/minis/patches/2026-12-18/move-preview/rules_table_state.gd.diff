@@ -1,0 +1,62 @@
+--- a/rules/table_state.gd
++++ b/rules/table_state.gd
+@@ -239,14 +239,16 @@
+ 
+ 
+ ## Squares a token may move to: a teleporting ability move, or walking within `feet`.
+-func move_reach(t: Dictionary, feet: int, mode := "move", free_climb := false) -> Dictionary:
++## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): `rises` = this walk may not go up a 10 ft rise
++## (the click's test, table.gd rise_refusal), so the reach offers only squares the click accepts.
++func move_reach(t: Dictionary, feet: int, mode := "move", free_climb := false, rises := false) -> Dictionary:
+ 	if mode == "free" and bool(t.get("free_move", {}).get("teleport", false)):
+ 		return teleport_reach(t, feet)
+ 	if mode == "free" and str(t.get("free_move", {}).get("piece", "")) != "":
+ 		return piece_reach(t, str(t.free_move.piece))
+ 	if mode == "climb":
+ 		return climb_reach(t, feet, free_climb)
+-	return reach_for(t, feet)
++	return reach_for(t, feet, rises)      # PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): rises
+ 
+ 
+ ## The Climb move: up and down raised ground and onto walls; half speed on each climb step
+@@ -261,6 +263,12 @@
+ 	return int(heights.get("%d,%d" % [c.x, c.y], 0)) + (map.wall_ft if map.terrain(c) == BattleMap.T.WALL else 0)
+ 
+ 
++## PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): a step from `from` to `to` goes up 10 ft or more,
++## so walking it needs the Climb move (going down never counts here). The click and the move preview both use it.
++func steep_rise(from: Vector2i, to: Vector2i) -> bool:
++	return height_at(to) - height_at(from) >= 10
++
++
+ func height_of(t: Dictionary) -> int:
+ 	return height_at(cell_of(t)) + int(t.get("elev", 0)) + deck_elev(t)
+ 
+@@ -328,7 +336,9 @@
+ 	return not bool(other.get("dead", false)) and str(other.get("side", "")) != str(piece.get("side", ""))
+ 
+ 
+-func reach_for(t: Dictionary, feet: int) -> Dictionary:
++func reach_for(t: Dictionary, feet: int, rises := false) -> Dictionary:
++	# PRIVATE BUILD 2026-12-18 (move preview; Claude Opus): `rises`: no step up a 10 ft rise (steep_rise)
++	var ms := (func(a: Vector2i, b: Vector2i) -> bool: return not steep_rise(a, b)) if rises else Callable()
+ 	var bl := blockers_for(t)
+ 	var mount := mount_of(t)
+ 	if not mount.is_empty():
+@@ -337,12 +347,12 @@
+ 		var mb := blockers_for(mount)
+ 		for k in mb.enemies:
+ 			bl.enemies[k] = true
+-		var r := map.reachable(cell_of(mount), feet, n, bl.enemies, bl.others, _ignore(mount))
+-		return map.straight_lines(cell_of(mount), r, n, feet) if Mounts.line_only(mount) else r
+-	var base := map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others, _ignore(t))
++		var r := map.reachable(cell_of(mount), feet, n, bl.enemies, bl.others, _ignore(mount), {}, ms)
++		return map.straight_lines(cell_of(mount), r, n, feet, ms) if Mounts.line_only(mount) else r
++	var base := map.reachable(cell_of(t), feet, BattleMap.size_cells(t.size), bl.enemies, bl.others, _ignore(t), {}, ms)
+ 	if (t.get("conditions", {}) as Dictionary).has("horse_step"):
+ 		# Horse Step Acceleration: "All of your movement is now Line Movement"
+-		return map.straight_lines(cell_of(t), base, BattleMap.size_cells(t.size), feet)
++		return map.straight_lines(cell_of(t), base, BattleMap.size_cells(t.size), feet, ms)
+ 	if t.has("staff") and str(t.staff.get("mode", "aerial")) == "aerial":
+ 		# an Aerial Staff: straight lines with a line engine; turning back limits the move to its turn rating
+ 		var st: Dictionary = t.staff

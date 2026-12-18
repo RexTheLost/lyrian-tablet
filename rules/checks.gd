@@ -90,7 +90,8 @@ static func defence(defender: Character, reaction: String, cover := "none") -> D
 
 ## Damage after Guard and reductions.
 ## opts: blocked, dodged, pinpoint (int, ignores that much Guard, not below 0), half_pierce,
-## full_pierce, true_damage, reduction (flat, applied after Guard, may reach 0).
+## full_pierce, true_damage, reduction (flat, applied after Guard, may reach 0), no_floor (Guard alone
+## may bring an unblocked hit to 0: Unmoving Mountain).
 static func apply_guard(raw: int, guard: int, opts := {}) -> int:
 	if opts.get("true_damage", false):
 		return maxi(0, raw)
@@ -100,7 +101,7 @@ static func apply_guard(raw: int, guard: int, opts := {}) -> int:
 		g = 0
 	g = maxi(0, g - int(opts.get("pinpoint", 0)))
 	var dmg := raw - g
-	if opts.get("blocked", false):
+	if opts.get("blocked", false) or opts.get("no_floor", false):
 		dmg = maxi(0, dmg)
 	else:
 		dmg = maxi(1, dmg)
