@@ -4,12 +4,13 @@ All tests are GDScript files in `tests/`. They run headless, with no window, exc
 
 ## Running them
 
-Set three things first:
+Set these first:
 
 | Variable | What it is |
 |---|---|
 | `GODOT` | The Godot 4.7 console program |
 | `LYRIAN_MINI_PACK` | The parts-pack folder |
+| `LT_FIXTURES` | The unpacked `lyrian-test-fixtures` folder (a second zip on the Releases page, about 23 MB). It holds saved characters, tables and the saved minis those tables name, which many of our tests read from `saves/` (git ignores `saves/`). The runner copies them in when missing and never overwrites your own saves |
 | `LT_WORK` | Optional. Where logs and each job's own Godot user data go. Default: `../lt-work` beside the project |
 
 Then run, from the project folder:
@@ -22,6 +23,8 @@ python tools/minis/check.py one-off regress_hat_fit "$LYRIAN_MINI_PACK"   # one 
 ```
 
 Each job gets its own user-data folder, so tests never share saves and never touch your own Godot settings. A job that runs over 8 minutes is stopped and counted as failed.
+
+**On a fresh checkout,** his own suite reports 2,578 passed rather than 2,579. His `test_app_log_privacy` crashes before it counts, because it expects a log folder that a fresh checkout does not have. This is the same on his untouched 0.28.18.
 
 **Only his suite:** `godot --headless --path . --script res://tests/run_tests.gd`. This is his own runner and is unchanged.
 

@@ -18,7 +18,7 @@ This is the author's Lyrian Tablet (Godot 4.7, GDScript) at v0.28.18, plus 3D mi
 
 ## Running the tests
 
-Set `GODOT` (the console program) and `LYRIAN_MINI_PACK`. Then:
+Set `GODOT` (the console program), `LYRIAN_MINI_PACK`, and `LT_FIXTURES` (the unpacked `lyrian-test-fixtures` zip from the Releases page). Then:
 
 ```
 python tools/minis/check.py first-import import
