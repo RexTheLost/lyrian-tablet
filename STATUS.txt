@@ -380,3 +380,21 @@ Lyrian Sheet Maker (0.25, separate exe)
 - Save character still writes the same .json the table loads. No official sheet exists (checked
   rpg.angelssword.com, clio.angelssword.com, rulebook, web search; 2026-12-01).
 - Tests: capture_sheet.gd (renders all layouts), capture_sheetmaker.gd (-- --sheetmaker).
+
+Item pictures, Rulebook window, import (0.29, from VerboseBard's builder ideas)
+- assets/items/<rules version>/<itemId>.webp and -lg.webp: the official item art (416 items, 11 MB),
+  fetched by tools/fetch_item_images.py (run by tools/import_rules.py). rules/item_art.gd (ItemArt)
+  loads them; click a picture for the large one. Shown in the creator's item cards, cart and Review,
+  the GM shop and the table's item buttons.
+- ui/rulebook.gd (RulebookView): rulebook, setting guide and keywords from data/rules/<ver>/*.html,
+  split into sections, contents list, Previous/Next, search across all three with highlights.
+  Opened from the main menu, the creator sidebar and the table menu.
+- Sheet PDFs carry the character as an attached <name>.json (pdf_writer attach_file, marked
+  /LyrianTabletSheet). The creator's "Open / import character" takes .json and .pdf:
+  our sheets and sheet PDFs (from anywhere; Save puts them in the characters folder), the official
+  builder's .aschar.json, and VerboseBard's Lyrian Chronicles builder JSON exports and PDFs (his
+  hidden _LyrianStateManifest/_LyrianStateChunk fields). rules/char_import.gd maps them,
+  rules/pdf_reader.gd reads PDFs. What can't come over is listed in a notes window.
+- Tests: test_import_* (incl. his five live-site saves in tests/fixtures/lyrian-chronicles-builder,
+  skill totals compared), test_pdf_attachment_roundtrip, test_item_art_and_rulebook;
+  capture_features.gd shows them on screen.
