@@ -1,0 +1,54 @@
+# 3D minis for Lyrian Tablet: hand-over notes
+
+This branch adds 3D miniatures to Lyrian Tablet, and fixes a number of rules bugs found while building them.
+
+- The game and its original code are by RexTheLost.
+- This branch starts from his release v0.28.18.
+- The minis, the mini builder content and these notes are by Verbose Barred.
+
+**Working with an AI assistant?** Give it [NOTES-FOR-AI-ASSISTANTS.md](NOTES-FOR-AI-ASSISTANTS.md) first.
+
+This is a working copy, not a finished one. Some models and outfits still have visible faults. Verbose Barred is working on them; see [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+
+## What it adds, in one breath
+
+You can build a 3D mini from parts: bodies, outfits, hair, hats, cloaks and weapons, with a colour screen.
+
+- A new character gets a mini made automatically from its race, class and gear, and you can watch it update live in the character creator.
+- On the table, the mini holds what the character holds and moves to match it: it attacks, blocks, casts, takes hits, throws and shoots.
+- The mini's recipe is saved inside the character file, so it travels with the character to another computer.
+- There is also an inventory with equipped gear, weapon cards on the table, and about 40 rules fixes.
+
+## Get it running in ten minutes
+
+1. **Godot 4.7** (the project says `4.7` in `project.godot`; we used 4.7.2 stable). Use the normal or console build for your system.
+2. **Get the parts pack.** This is a folder of about 477 MB that holds `pack.json`. It is too big for the repository, so it comes as a separate zip, `lyrian-mini-pack.zip`. Unzip it anywhere, for example next to this repository.
+3. **Tell the game where the pack is.** Set the environment variable `LYRIAN_MINI_PACK` to that folder.
+   - Windows: `set LYRIAN_MINI_PACK=D:\games\lyrian-mini-pack`
+   - Linux or macOS: `export LYRIAN_MINI_PACK=~/lyrian-mini-pack`
+4. **Start the game with the full pack:**
+   ```
+   godot --path . --script res://tools/private_play.gd
+   ```
+   This script reads `LYRIAN_MINI_PACK`, points the builder at it, and opens the normal main menu.
+5. **Open the builder:** Main menu > **Make a mini** > **Build from parts**. You can also reach it from the character creator's mini panel, or from the mini picker on the table.
+   - To open the builder alone, run: `godot --path . res://tests/mini_builder_launcher.tscn -- --no-update-check --pack=<pack folder>`
+
+**Without the pack** (a plain F5 in the editor, or no `LYRIAN_MINI_PACK`), the game still runs. The builder then uses a small stand-in pack inside the repository, `assets/mini_parts/`: one body and nine parts. Everything else works as in his game. If you use `tools/private_play.gd` with no pack set, it stops with "The mini parts pack is missing".
+
+## The other notes
+
+| File | What is in it |
+|---|---|
+| [WHAT-WE-ADDED.md](WHAT-WE-ADDED.md) | Every change a player or GM sees, with pictures |
+| [DIFFERENCES-AND-REASONS.md](DIFFERENCES-AND-REASONS.md) | For each change to his code: what his build did, what ours does, and why |
+| [FIXES.md](FIXES.md) | Bugs fixed in the original code, and how to see each one |
+| [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | Pack format, how a mini is put together, moves, recipe, colours |
+| [PROCESS.md](PROCESS.md) | How we worked: outfits, moves, checks, installs |
+| [TESTS.md](TESTS.md) | How to run his tests and ours, and the totals to expect |
+| [KNOWN-ISSUES.md](KNOWN-ISSUES.md) | What is still wrong or unfinished |
+| [QUESTIONS-FOR-THE-AUTHOR.md](QUESTIONS-FOR-THE-AUTHOR.md) | Rules questions only the author can answer |
+| [NOTES-FOR-AI-ASSISTANTS.md](NOTES-FOR-AI-ASSISTANTS.md) | A short briefing for an AI coding assistant |
+| [CREDITS.md](CREDITS.md) | Who made what |
+
+The test runners and pack tools are in `tools/minis/`.
