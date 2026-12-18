@@ -87,8 +87,10 @@ var _bodies: Array = []
 var _grid_ids: Array = []
 
 
-## Where a panel opened without a folder looks for the pack (a loose pack beside the game later).
-static var default_pack := PACK_DIR
+## Where a panel opened without a folder looks for the pack. (2026-12-18, code: Opus) MiniPackFolder decides it:
+## LYRIAN_MINI_PACK, the folder saved in the settings, a lyrian-mini-pack folder, else the stand-in (PACK_DIR).
+const MiniPackFolder := preload("res://ui/mini_workshop/mini_pack_folder.gd")
+static var default_pack: String = MiniPackFolder.startup()
 ## "defaults" = a NEW figure starts in its parts' own colours (the Colour tab can still make it grey resin);
 ## "" = grey resin. A figure opened again keeps what it was saved with (no "paint" = grey, as before).
 static var default_paint := "defaults"
@@ -109,6 +111,33 @@ func _init(start := {}, pack_dir := "") -> void:
 	if not recipe.get("colours") is Dictionary:
 		recipe["colours"] = {}
 	rng.randomize()
+
+
+## (2026-12-18, code: Opus) A pack folder was chosen in the stand-in notice: the builder starts again with it, in place
+## (whoever opened it keeps the same panel and its made / closed connections). A new figure, the name kept.
+func use_pack(new_dir: String) -> void:
+	dir = new_dir
+	pack = MiniAssembler.load_pack(dir)
+	_bodies = pack.get("bodies", {}).keys()
+	recipe = {"v": 1, "body": "", "parts": {}, "colours": {}}
+	if not _bodies.is_empty():
+		recipe.body = "std_f" if _bodies.has("std_f") else _bodies[0]
+		if default_paint != "":
+			recipe["paint"] = default_paint
+	recipe["pack"] = int(pack.get("pack_version", 0))
+	slot = "outfit"
+	filter_tag = ""
+	search = ""
+	_baked_preview = {}
+	_preview_recipe = {}
+	slot_btns = {}
+	_grid_ids = []
+	_pick_vp = null
+	_pick_cam = null
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_ready()
 
 
 ## The recipe a "My minis" mini was built from ({} if it was not built here).
@@ -180,6 +209,9 @@ func _ready() -> void:
 	add_child(note)
 	_build_bottom()
 	_changed("")
+	if MiniPackFolder.just_chosen != "":
+		note.text = MiniPackFolder.just_chosen      # (2026-12-18) said once, after a pack folder was chosen
+		MiniPackFolder.just_chosen = ""
 
 
 # ---------------------------------------------------------------- the pieces of the screen
@@ -220,6 +252,8 @@ func _build_top() -> void:
 		top.add_child(fo)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if MiniPackFolder.is_stand_in(dir):
+		gap = MiniPackFolder.notice(use_pack)      # (2026-12-18, code: Opus) the stand-in says so, with a folder picker
 	top.add_child(gap)
 	var dice := UiTheme.button("" if compact else "Randomise", "perspective-dice-six-faces-random", _randomise)
 	dice.name = "Randomise"
