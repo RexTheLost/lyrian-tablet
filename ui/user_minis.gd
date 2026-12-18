@@ -56,6 +56,8 @@ static func list() -> Array:
 		return out
 	for f in d.get_files():
 		if f.ends_with(".glb"):
+			if str(meta(f.get_basename()).get("dressed_of", "")) != "":
+				continue       # a mini dressed in its character's gear (equip-on-mini prototype): not a mini of its own
 			out.append(info("user:" + f.get_basename()))
 	out.sort_custom(func(a, b): return str(a.name) < str(b.name))
 	return out
@@ -160,6 +162,11 @@ static func embed(d: Dictionary) -> void:
 		return
 	var m := meta(hash_of(id))
 	d["mini_file"] = {"hash": hash_of(id), "name": str(m.get("name", "My mini")), "anims": m.get("anims", {}), "glb": Marshalls.raw_to_base64(bytes)}
+	# PRIVATE BUILD 2026-12-17 (recipe in the character file; Claude Opus): a mini made from parts also carries what it
+	# is made from, so another PC can edit, dress and recolour it (RECIPE-FORMAT.md)
+	var rec := MiniRecipeFile.for_file(m)
+	if not rec.is_empty():
+		d.mini_file["recipe"] = rec
 
 
 ## Stores the mini a character file carries, if this PC doesn't have it yet. Returns true if stored.
@@ -168,10 +175,22 @@ static func adopt(d: Dictionary) -> bool:
 	if not (e is Dictionary):
 		return false
 	var h := str(e.get("hash", ""))
-	if h.length() != 16 or not h.is_valid_hex_number() or has(h):
+	if h.length() != 16 or not h.is_valid_hex_number():
+		return false
+	# PRIVATE BUILD 2026-12-17 (recipe in the character file; Claude Opus): the parts it is made from, cleaned ({} if
+	# missing, damaged or too new: then it is stored as before, as is)
+	var rec := MiniRecipeFile.clean(e.get("recipe"), MiniRecipeFile.pack()) if e.has("recipe") else {}
+	if has(h):
+		# already here: a copy stored before without its recipe gets it now (one made here keeps its own)
+		var mine := meta(h)
+		if not rec.is_empty() and not (mine.get("recipe") is Dictionary):
+			mine.merge(MiniRecipeFile.meta_from(rec, MiniRecipeFile.pack()), true)
+			save_meta(h, mine)
 		return false
 	var raw := str(e.get("glb", ""))
 	if raw.length() > EMBED_MAX * 2:
 		return false
 	var bytes := Marshalls.base64_to_raw(raw)
-	return save_bytes(bytes, {"name": str(e.get("name", "My mini")).substr(0, 60), "anims": e.get("anims", {}) if e.get("anims") is Dictionary else {}}, h) == h
+	var m := {"name": str(e.get("name", "My mini")).substr(0, 60), "anims": e.get("anims", {}) if e.get("anims") is Dictionary else {}}
+	m.merge(MiniRecipeFile.meta_from(rec, MiniRecipeFile.pack()), true)
+	return save_bytes(bytes, m, h) == h
