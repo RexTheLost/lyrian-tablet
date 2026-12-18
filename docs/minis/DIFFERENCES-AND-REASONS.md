@@ -4,12 +4,12 @@ For every system we added, and every change to the author's code, this file give
 
 ## The size of the change
 
-- **330 files differ:** 306 are new, 24 of his are changed, and none are removed.
-- **GDScript:** his 155 files hold 58,855 lines; ours hold 287 files and 87,473 lines.
-  - 132 script files are new, with 25,968 lines.
-  - 108 of the new scripts are tests, with 17,728 lines.
-- **His 24 changed files:** +3,098 / -369 lines. The biggest are:
-  - `ui/table/table.gd` +1,117 / -104
+- **334 files differ:** 310 are new, 24 of his are changed, and none are removed.
+- **GDScript:** his 155 files hold 58,855 lines; ours hold 289 files and 87,769 lines.
+  - 134 script files are new, with 26,257 lines.
+  - 110 of the new scripts are tests, with 17,996 lines.
+- **His 24 changed files:** +3,106 / -370 lines. The biggest are:
+  - `ui/table/table.gd` +1,125 / -105
   - `rules/combat.gd` +732 / -92
   - `rules/abilities.gd` +282 / -17
   - `ui/table/token_mini.gd` +272 / -8
