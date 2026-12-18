@@ -24,10 +24,17 @@ This is a working copy. Below is an honest list of what is still wrong or unfini
 | All five big bodies | In the two-hand guard and every move that starts or ends in it (guard walk, block, hit, draw, two-hand cast, miss, two-hand throw), the left upper arm and forearm sink into the chest and belly by about 3 to 6 cm. The left-hand versions show the same with the right arm. | Still being worked on by Verbose Barred |
 | All five big bodies | In the wind-up of the heavy cut and the sweep (about 0.17-0.42 s), the left forearm passes through the chest. | Still being worked on by Verbose Barred |
 | Bull, fighter outfit | The two-hand sweep, cast, heavy cut, hit and block push the skirt out by about 1 to 1.5 cm (measured only, not looked at). | Still being worked on by Verbose Barred |
-| Any body, shield in the right hand | While the left hand throws, the shield sits inside the chest. Measured, not looked at by eye; the pictures at two moments show the shield held in front. | Still being worked on by Verbose Barred |
-| Any body, pole or light in the right hand | The left hand drawing a big weapon (giant scissors, twinblade) beside it: the weapon passes into the body. Measured, not looked at by eye. | Still being worked on by Verbose Barred |
-| Any body, flask or lantern beside a gun or hand cannon | In the shot the flask sits inside the body. The bow, crossbow and pistol looked right; the cannon was not pictured. | Still being worked on by Verbose Barred |
-| Any body, a light or shield beside a weapon | Some other moves (mostly the hit reaction) measure worse than before the hand changes. Likely cause: the held arm now takes the mini's own idle pose; not proven. | Still being worked on by Verbose Barred |
+| Weapon handling (overall) | The hand rules made the common right-handed pairs better. We then looked by eye at the 13 worst cases that measured worse after the change: 8 look visibly worse than before, 5 look the same, none look better. The 8 are the rows below. The other worse rows (about 330 hand pairs) and the frames other than the worst one were not looked at. | Still being worked on by Verbose Barred |
+| Heavy man, shield + rapier or shield + great axe | In the left-hand throw, the shield is pressed flat into the chest; the arm can pass through it. | Still being worked on by Verbose Barred |
+| Any body, giant scissors beside a twinblade or flask | Drawn with the left hand, the scissor blades go into the hip. | Still being worked on by Verbose Barred |
+| Any body, lantern + twinblade | In the block, the lantern is the guard hand and is pushed into the face. | Still being worked on by Verbose Barred |
+| Any body, pistol + lantern | In the shot, the lantern hand goes to the hip and the lantern disappears into it. | Still being worked on by Verbose Barred |
+| Any body, flask + hand cannon | In the shot, the cannon stock lies across the belly and the barrel runs down through the thigh. | Still being worked on by Verbose Barred |
+| Any body, pickaxe + flask | At the very start of the chop, the pickaxe head sits in the boot (small). | Still being worked on by Verbose Barred |
+| Standard woman, tower shield + dagger | In the left-hand throw, the dagger tip pokes through the face of the shield (new, small). | Still being worked on by Verbose Barred |
+| Centaur, Arachne | These bodies have no block move, so nothing shows when they block. They hold a two-hand sword one-handed. | Still being worked on by Verbose Barred |
+| Arachne | In the attack, a staff shaft passes through the waist, and a two-hand blade goes into the front of the spider body. | Still being worked on by Verbose Barred |
+| Centaur | With a bow, the upper bow limb crosses the face in the hit reaction. | Still being worked on by Verbose Barred |
 | Any body, two shields | The cast move puts one shield through the other. | Still being worked on by Verbose Barred |
 | Spider woman | A spear or staff top passes through her back spider legs in the held moves. | Still being worked on by Verbose Barred |
 | Bull, armour plate | A twinblade's lower blade sits inside the plate in the held moves. | Still being worked on by Verbose Barred |

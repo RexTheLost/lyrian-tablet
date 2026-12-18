@@ -39,7 +39,7 @@ These are known, they are being worked on, and later updates from Verbose Barred
   - the left arm sinks into the chest in the guard and the raised cuts;
   - a thin sliver shows at the bull's skirt slit in the thrust;
   - the bull plays the rising cut for every two-hand attack, as a stand-in.
-- **Weapon handling:** a few hand pairs (shield and left-hand throw, a light beside a gun, two shields casting) still put an item inside the body; the lantern shows as a blue bottle.
+- **Weapon handling:** some hand pairs put an item inside the body (looked at by eye: a shield in left-hand throws, a lantern or flask beside a gun or as the guard hand, giant scissors drawn into the hip); centaur and arachne have no block move. The lantern shows as a blue bottle.
 
 KNOWN-ISSUES.md has the full list. Please do not try to "fix" these by rebuilding, deleting or hand-editing pack files, or by changing `swap_moves` or `no_arms_up` in `pack.json`. The fixes are made in our model tools, and arrive as replaced pack files.
 
