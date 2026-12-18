@@ -1282,6 +1282,9 @@ func _cart_row(cart: VBoxContainer, id: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	cart.add_child(row)
+	var pic := ItemArt.thumb(id, 32, str(it.get("name", id)))
+	if pic:
+		row.add_child(pic)
 	var price := b.item_price(id)
 	row.add_child(_rich("%d × [b]%s[/b]  —  %s" % [b.items[id], it.get("name", id),
 		("%d Clim each" % price) if price >= 0 else "[color=#%s]price needed[/color]" % C_BAD.to_html(false)], 15, false))
@@ -1582,11 +1585,11 @@ func _step_review() -> void:
 		s.add_child(flow)
 		for id in b.items:
 			var chip := HBoxContainer.new()
-			var nm := str(b.item(id).get("name", id))
-			var pic := ItemArt.thumb(str(id), 40, nm)
+			var item_nm := str(b.item(id).get("name", id))
+			var pic := ItemArt.thumb(str(id), 40, item_nm)
 			if pic:
 				chip.add_child(pic)
-			chip.add_child(_label("%d× %s" % [b.items[id], nm], 15))
+			chip.add_child(_label("%d× %s" % [b.items[id], item_nm], 15))
 			flow.add_child(chip)
 	s.add_child(_rich("[b]Proficiencies:[/b] " + (", ".join(ch.proficiencies) if not ch.proficiencies.is_empty() else "none")))
 	s.add_child(_rich("[b]Languages:[/b] %s     [b]Size:[/b] %s     [b]Burden limit:[/b] %d" % [

@@ -45,15 +45,14 @@ static func open(host: Node, start_query := "") -> RulebookView:
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UiTheme.parchment(16)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.55)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var vp := get_viewport_rect().size
 	var mx := int(vp.x * 0.04)
 	var my := int(vp.y * 0.04)
@@ -62,6 +61,7 @@ func _ready() -> void:
 	for side in ["top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, my)
 	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiTheme._tex("parchment.png", 40, 22))
 	margin.add_child(panel)
@@ -119,9 +119,12 @@ func _ready() -> void:
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list.item_selected.connect(_on_pick)
 	list.item_activated.connect(_on_pick)
+	list.max_text_lines = 2
 	left.add_child(list)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 3.0
+	right.custom_minimum_size.x = 320
 	split.add_child(right)
 	var nav := HBoxContainer.new()
 	right.add_child(nav)
