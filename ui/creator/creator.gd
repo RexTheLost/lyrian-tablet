@@ -120,7 +120,8 @@ func _build_shell() -> void:
 	side.add_child(menu_btn)
 	menu_btn_ref = menu_btn
 	var load_btn := Button.new()
-	load_btn.text = "Open saved character"
+	load_btn.text = "Open / import character"
+	load_btn.tooltip_text = "Your saved characters, or import one: a Lyrian Tablet file or sheet PDF from elsewhere,\nthe official builder's .aschar.json, or the Lyrian Chronicles builder's JSON or PDF"
 	load_btn.icon = UiTheme.icon("scroll-unfurled")
 	load_btn.expand_icon = true
 	load_btn.add_theme_constant_override("icon_max_width", 20)
@@ -1705,10 +1706,27 @@ func save_path_for(nm: String) -> String:
 	return path
 
 
+## Opens a character: our .json, a sheet PDF we printed, or one from another builder (the official
+## .aschar.json, the Lyrian Chronicles builder's JSON or PDF; CharImport). A file from outside
+## the characters folder is an import: Save puts it in the folder and never writes back to it.
 func load_file(path: String) -> void:
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(d) != TYPE_DICTIONARY or not d.has("creation"):
-		error_label.text = "[color=#%s]Not a character file.[/color]" % C_BAD.to_html(false)
+	var res := CharImport.read(path, b.rd)
+	if not res.ok:
+		error_label.text = "[color=#%s]%s[/color]" % [C_BAD.to_html(false), res.error]
+		return
+	var outside := path.get_base_dir().simplify_path() != save_dir().simplify_path()
+	if res.has("builder"):
+		b = res.builder
+		keep = {}
+		file_path = ""
+		selected_class = ""
+		status_msg = "Imported %s from a %s. Save it to keep it." % [b.name if b.name != "" else "a character", res.kind]
+		_show_step(STEPS.size() - 1)
+		_import_notes(res)
+		return
+	var d: Dictionary = res.sheet
+	if outside or res.kind != CharImport.KIND_OURS:
+		_import_sheet(d, path, res)
 		return
 	b = CharacterBuilder.from_dict(d.creation, b.rd)
 	UserMinis.adopt(d)
@@ -1722,13 +1740,51 @@ func load_file(path: String) -> void:
 	_show_step(STEPS.size() - 1)
 
 
+## A Lyrian Tablet character from outside the folder (another PC, a friend, a sheet PDF).
+func _import_sheet(d: Dictionary, path: String, res: Dictionary) -> void:
+	b = CharacterBuilder.from_dict(d.creation, b.rd)
+	UserMinis.adopt(d)
+	keep = {}
+	for k in Character.CAMPAIGN_KEYS:
+		if d.has(k):
+			keep[k] = d[k]
+	file_path = ""
+	selected_class = ""
+	status_msg = "Imported %s from %s. Save it to add it to your characters." % [b.name, path.get_file()]
+	_show_step(STEPS.size() - 1)
+	_import_notes(res)
+
+
+## What didn't come over from another builder, in a window (the creator still checks the rest).
+func _import_notes(res: Dictionary) -> void:
+	var notes: Array = res.get("notes", [])
+	if notes.is_empty():
+		return
+	var w := AcceptDialog.new()
+	w.name = "ImportNotes"
+	w.title = "Imported from a %s" % res.kind
+	w.ok_button_text = "OK"
+	UiTheme.style_window(w)
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.custom_minimum_size = Vector2(560, 0)
+	l.text = "Check these on the creator's steps:\n\n" + "\n".join(notes.map(func(n): return "•  " + str(n)))
+	w.add_child(l)
+	w.confirmed.connect(w.queue_free)
+	w.canceled.connect(w.queue_free)
+	add_child(w)
+	w.popup_centered()
+
+
 func _open_load_dialog() -> void:
 	DirAccess.make_dir_recursive_absolute(save_dir())
 	var fd := FileDialog.new()
 	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	fd.access = FileDialog.ACCESS_FILESYSTEM
 	fd.current_dir = save_dir()
-	fd.filters = PackedStringArray(["*.json ; Character"])
+	fd.title = "Open or import a character"
+	fd.filters = PackedStringArray(["*.json, *.pdf ; Characters and sheet PDFs (Lyrian Tablet, official builder, Lyrian Chronicles builder)", "*.json ; Character files", "*.pdf ; Sheet PDFs"])
 	fd.size = Vector2i(800, 500)
 	fd.file_selected.connect(func(p): load_file(p); fd.queue_free())
 	fd.canceled.connect(fd.queue_free)
@@ -1830,7 +1886,12 @@ func print_pdf(path: String, blank := false, open_after := true) -> String:
 	status_msg = "Drawing the sheet…"
 	error_label.text = status_msg
 	var sp := SheetPages.new(str(print_opts.style), bool(print_opts.long), str(print_opts.paper))
-	var err := await sp.save_pdf(self, SheetPages.sheet_data(null if blank else b, keep), path)
+	var sheet := {}
+	if not blank:
+		sheet = b.build().to_dict()
+		sheet.merge(keep, true)
+		sheet["complete"] = b.is_complete()
+	var err := await sp.save_pdf(self, SheetPages.sheet_data(null if blank else b, keep), path, sheet)
 	status_msg = err if err != "" else "Sheet saved → %s" % path
 	_refresh()
 	if err == "" and open_after:
