@@ -664,6 +664,13 @@ const BOWS := ["bow"]
 const SHOOTERS := ["pistol", "hand_crossbow", "wand", "crossbow", "musket", "cannon"]
 const SWINGS := ["flask", "sling"]
 const LIGHTS := ["flask", "lantern"]      # PRIVATE BUILD 2026-12-17 (weapon handling 2): held things that are no weapon
+const LONG_NO_DRAW := ["giant_scissors", "twinblade"]      # PRIVATE BUILD 2026-12-18 (weapon fix 3): never drawn one-handed from the hip
+## PRIVATE BUILD 2026-12-18 (weapon fix 4; Claude Opus): bodies whose cannon goes into the chest or belly in that shoulder shot
+## (heavy_m measured: 58 -> 302 points); they keep the one-hand gun shot (see _cannon_shot_for_body)
+static var cannon_shot_skip_prefix := "heavy"
+## PRIVATE BUILD 2026-12-18 (weapon fix 4; Claude Opus): the cannon's shot beside a flask or lantern ("" = the one-hand gun shot,
+## whose start and end hang the cannon through the thigh). The light's arm is kept at the side in it (light_keep).
+static var cannon_shot_beside_light := "Attack_Rifle_Shot"
 ## priority 4: two-handed guns shoot from the shoulder; a spear held in both hands thrusts head first
 const SHOULDER_GUNS := ["crossbow", "musket", "cannon"]
 const PISTOLS := ["pistol", "hand_crossbow"]      # ranged holds (2026-12-13): one-hand guns, held low at the side (Idle_Pistol)
@@ -685,6 +692,22 @@ const RIGID_HANDS := ["heavy_m", "heavy_f", "heavy_bear_m", "heavy_boar_m", "hea
 ## No "attack" entry (or none of its clips in the file) means his own Sword_Slash stays the attack.
 ## `no_up`: a worn part is flagged `no_arms_up` (it tears when the arms lift): his slash for the attack,
 ## the bolt for every cast, no cheer.
+## PRIVATE BUILD 2026-12-18 (weapon fix 4; Claude Opus): the cannon's shoulder shot beside a light is dropped (back to the one-hand
+## gun shot) on bodies named cannon_shot_skip_prefix*, where it put the cannon into the chest or belly
+static func _cannon_shot_for_body(moves: Dictionary, parts: Dictionary, body_id: String) -> Dictionary:
+	var a = moves.get("attack")
+	if cannon_shot_skip_prefix == "" or not body_id.begins_with(cannon_shot_skip_prefix) or not (a is Array) or (a as Array).size() < 2:
+		return moves
+	if cannon_shot_beside_light == "" or not str(a[0]).begins_with(cannon_shot_beside_light):
+		return moves
+	var items := [str(parts.get("hand_r", "")).get_file(), str(parts.get("hand_l", "")).get_file()]
+	if not items.has("cannon"):
+		return moves
+	var out := moves.duplicate()
+	out["attack"] = (a as Array).slice(1)
+	return out
+
+
 static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps := {}) -> Dictionary:
 	if quad:
 		# throws round (2026-12-11): the arms have no bones, so every throw is the whole-body Attack_Rear_Throw (moves_p4_<body>.glb)
@@ -732,6 +755,8 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 			attack = ["Attack_Pistol_Shot" + sfx, "Attack_Gun_Shot" + sfx]     # ranged holds: one arm out, from and back to the low hold
 		elif one in SHOOTERS:
 			attack = ["Attack_Gun_Shot" + sfx]
+			if one == "cannon" and light != "" and cannon_shot_beside_light != "":
+				attack = [cannon_shot_beside_light + sfx] + attack     # PRIVATE BUILD 2026-12-18 (weapon fix 4): see cannon_shot_beside_light
 		else:
 			attack = ["Attack_Light_B" + sfx]
 	elif (r == "" or l == "") and one in THRUSTERS:
@@ -853,10 +878,17 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 			out["draw"] = ["Draw_Weapon" + sfx]
 	if light != "" and out.has("draw"):
 		out["draw"] = ["Draw_Weapon" + sfx]       # PRIVATE BUILD 2026-12-17 (weapon handling 2): one hand draws, the other keeps the light
-	if light != "" and one in SHOOTERS and not (one in PISTOLS):
+	if light != "" and one in SHOOTERS:      # PRIVATE BUILD 2026-12-18 (weapon fix 4): pistols too (their free hand went to the hip and the light into it)
 		# PRIVATE BUILD 2026-12-18 (weapon handling 2; Claude Opus): a gun beside a light shoots one-handed; the light's arm is kept
 		# as his Idle holds it in the shot (the shot was keyed with that hand under the gun). A Dictionary, not a role (see bake_skinned)
 		out["light_keep"] = {"side": light, "roles": ["attack", "attack_b"]}
+	# PRIVATE BUILD 2026-12-18 (weapon fix 1; Claude Opus): the flask or lantern is never the guard hand. The block clip stays (it raises
+	# that arm), but the light's arm is kept as his Idle holds it (light_keep "block"), so nothing is raised: raising the WEAPON arm
+	# instead put the weapon into the body (sweep: up to 212 points on heavy_m, guns and twinblade on std_m)
+	if light != "" and not shield:
+		var lkb: Dictionary = out.get("light_keep", {"side": light, "roles": []})
+		lkb["roles"] = (lkb["roles"] as Array) + ["block"]
+		out["light_keep"] = lkb
 	if right_item == "shield" and left_item == "shield":
 		# PRIVATE BUILD 2026-12-17 (weapon handling 2; Claude Opus): a shield in each hand: no hand is free, so there is no throw: the
 		# table falls back to the kick (before: one shield hand cast and the other threw). The casts stay as they were (the right
@@ -937,6 +969,8 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 		var guard := str((out.get("idle", [""]) as Array)[0]).begins_with("Guard_")
 		var free_r := right_item == ""
 		for role in out.keys():
+			if not (out[role] is Array):
+				continue      # PRIVATE BUILD 2026-12-18 (weapon fix 1; Claude Opus): "light_keep" is a Dictionary, not a role (before: turned into its key list)
 			var lst := []
 			for c in out[role]:
 				var k := str(c)
@@ -960,6 +994,27 @@ static func pick_moves(parts: Dictionary, quad := false, no_up := false, swaps :
 			out["draw"] = ["Draw_Weapon_L"]
 		out["arm_hold"] = {"side": "R", "from": str(pole_hold[0]), "at": float(pole_hold[1]), "own": own,
 				"turn": pole_hold[2] if pole_hold.size() > 2 else {}}
+	# PRIVATE BUILD 2026-12-18 (weapon fix 3; Claude Opus): giant scissors or a twinblade drawn by ONE hand (beside a light, or
+	# beside the held pole) came out of the hip blade first, through the hip and the side. No clip draws them one-handed, so these
+	# minis get no draw (the table then shows none, as for a mini without the clip).
+	if out.has("draw") and (light != "" or out.has("arm_hold")) and (l if out.has("arm_hold") else one) in LONG_NO_DRAW:
+		out.erase("draw")
+	# PRIVATE BUILD 2026-12-18 (weapon fix 2; Claude Opus): a LEFT-hand throw beside a shield or a light in the right hand. The
+	# throw clips were keyed with the other hand empty, so the shield or light arm folded onto the chest (the shield and the
+	# light sank into it). Now that arm is kept as the mini holds it (bake_skinned "throw_keep": the presented shield of
+	# Idle_Shield / Idle_Buckler, else his Idle). A shield in Guard_* is kept already (_arm_keep), so not here.
+	var lkf = out.get("light_keep")
+	if lkf is Dictionary and (lkf.get("roles", []) as Array).has("block") and not str((out.get("block", [""]) as Array)[0]).begins_with("Block_Shield"):
+		lkf["roles"] = (lkf["roles"] as Array).filter(func(x): return x != "block")      # PRIVATE BUILD 2026-12-18 (weapon fix 1): only the Block_Shield clips raise the light's arm
+		if (lkf["roles"] as Array).is_empty():
+			out.erase("light_keep")
+	var tk := []
+	for role in ["attack_throw", "throw_lob", "throw_under"]:
+		if out.get(role) is Array and not (out[role] as Array).is_empty() and str(out[role][0]).ends_with("_L"):
+			tk.append(role)
+	var idle_now := str((out.get("idle", [""]) as Array)[0]) if out.get("idle") is Array else ""
+	if not tk.is_empty() and (right_item == "shield" or light == "R") and left_item != "shield" and not idle_now.begins_with("Guard_"):
+		out["throw_keep"] = {"side": "R", "roles": tk}
 	return out
 
 
@@ -1765,6 +1820,22 @@ static func bake_skinned(src: Node3D, stats := {}, shade := 0.0, target := 0) ->
 				if kn != "":
 					roles_out[role] = kn
 					kept.append(kn.get_slice("|", kn.get_slice_count("|") - 1))
+	# PRIVATE BUILD 2026-12-18 (weapon fix 2; Claude Opus): pick_moves "throw_keep": in a left-hand throw the right arm (shield or
+	# light) is kept as the mini holds it: the presented shield of its Idle_Shield / Idle_Buckler, else his Idle (first key)
+	var tkp = want.get("throw_keep")
+	if ap and tkp is Dictionary:
+		var src_hold := str(roles_out.get("idle", "")) if (str(roles_out.get("idle", "")).contains("Idle_Shield") or str(roles_out.get("idle", "")).contains("Idle_Buckler")) else ""
+		if src_hold == "":
+			for ln in ap.get_animation_library_list():
+				for an in ap.get_animation_library(ln).get_animation_list():
+					if str(an).get_slice("|", str(an).get_slice_count("|") - 1) == "Idle":
+						src_hold = str(an)
+		for role in (tkp.get("roles", []) as Array):
+			if src_hold != "" and roles_out.get(role) is String and not str(roles_out[role]).ends_with("_G"):
+				var tn := _arm_keep(ap, tsk, src_hold, str(roles_out[role]), "Shoulder." + str(tkp.get("side", "R")))
+				if tn != "":
+					roles_out[role] = tn
+					kept.append(tn.get_slice("|", tn.get_slice_count("|") - 1))
 	# PRIVATE BUILD 2026-12-17 (weapon handling; Claude Opus): the pole arm held from the pole hold in every clip of this mini but the
 	# pole's own moves (pick_moves "arm_hold"); his Idle, Walk and HitRecieve too when the mini has no hold clip of its own
 	var ah = want.get("arm_hold")
@@ -1944,7 +2015,7 @@ static func assemble_skinned(pack: Dictionary, dir: String, recipe_in: Dictionar
 		top.set_meta("holds", holds)
 		# Bodies sharing a rig template can supply a different set of authored moves.
 		var move_roles = body.get("move_roles")
-		top.set_meta("moves", move_roles if move_roles is Dictionary else pick_moves(parts, quad, no_up, worn_move_swaps(pack, parts, body_id)))
+		top.set_meta("moves", move_roles if move_roles is Dictionary else _cannon_shot_for_body(pick_moves(parts, quad, no_up, worn_move_swaps(pack, parts, body_id)), parts, body_id))
 		top.set_meta("pack_dir", dir)
 		top.set_meta("body_id", body_id)
 		top.set_meta("own_rig", str(body.get("template", "person")) != "person")
