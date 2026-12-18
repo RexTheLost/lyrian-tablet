@@ -4425,3 +4425,185 @@ func test_homebrew_scorpionfolk() -> void:
 	var hp1 := int(foe.hp)
 	c._end_of_turn(foe)
 	eq(int(foe.hp), hp1, "...and only once")
+
+# ---------------------------------------------------------------- item pictures, rulebook, PDF + import (0.29)
+
+func test_item_art_and_rulebook() -> void:
+	check(ItemArt.texture("healing-potion") != null, "item pictures: the Healing Potion has its official picture")
+	check(ItemArt.texture("healing-potion", true) != null, "item pictures: and a large one")
+	check(ItemArt.texture("no-such-item") == null, "item pictures: an item without one gets none")
+	var ver := RulesData.open().version
+	check(RulebookView.load_book(ver, 0).size() > 20, "rulebook: the rulebook splits into sections")
+	check(RulebookView.load_book(ver, 1).size() > 5, "rulebook: the setting guide loads")
+	check(RulebookView.load_book(ver, 2).size() > 50, "rulebook: the keywords load")
+	var r := RulebookView.find_all(ver, "grapple")
+	check(not r.is_empty() and r.any(func(x): return "Grapple" in str(x.snippet) or "grapple" in str(x.snippet)), "rulebook: search finds Grapple with a snippet")
+	eq(RulebookView.highlight("[b]Burn[/b] burning", "burn"), "[b][bgcolor=#f2c75c]Burn[/bgcolor][/b] [bgcolor=#f2c75c]burn[/bgcolor]ing", "rulebook: matches are marked outside tags only")
+	var bb := RulebookView.html_to_bb("<p>A [x] &amp; <strong>b</strong></p><table><tbody><tr><td>1</td><td>2</td></tr></tbody></table>")
+	check("[lb]x[rb]" in bb and "[b]b[/b]" in bb and "[table=2]" in bb and "&" in bb, "rulebook: HTML becomes safe BBCode (brackets, bold, tables)")
+
+
+func _import_sample() -> CharacterBuilder:
+	var rd := RulesData.open()
+	var b := CharacterBuilder.new(rd)
+	b.name = "Pdf Roundtrip"
+	b.set_race("human")
+	b.main = {"power": 3, "focus": 2, "agility": 2, "toughness": 1}
+	b.sub = {"fitness": 2, "cunning": 1, "reason": 1, "awareness": 1, "presence": 0}
+	b.set_class_steps("fighter", 2)
+	b.items["healing-potion"] = 2
+	return b
+
+
+func test_pdf_attachment_roundtrip() -> void:
+	var b := _import_sample()
+	var sheet := b.build().to_dict()
+	var pdf := PdfWriter.new()
+	var img := Image.create(40, 50, false, Image.FORMAT_RGB8)
+	img.fill(Color.WHITE)
+	pdf.add_image_page(img, PdfWriter.LETTER)
+	pdf.attach_file("pdf-roundtrip.json", JSON.stringify(sheet).to_utf8_buffer(), "application/json", "Lyrian Tablet character", true)
+	var bytes := pdf.to_bytes()
+	check("/EmbeddedFiles" in bytes.get_string_from_ascii(), "PDF: the character rides along as an attachment")
+	var r := PdfReader.from_bytes(bytes)
+	check(r.is_pdf(), "PDF reader: sees a PDF")
+	var back := r.lyrian_sheet()
+	eq(str(back.get("name", "")), "Pdf Roundtrip", "PDF: our sheet comes back out of the PDF")
+	var res := CharImport.read_pdf(r, RulesData.open())
+	check(res.ok and res.kind == CharImport.KIND_OURS_PDF and res.sheet.has("creation"), "import: our sheet PDF imports as our character")
+	var plain := PdfWriter.new()
+	plain.add_image_page(img, PdfWriter.LETTER)
+	var res2 := CharImport.read_pdf(PdfReader.from_bytes(plain.to_bytes()), RulesData.open())
+	check(not res2.ok and "no character data" in str(res2.error), "import: a PDF without a character says so")
+
+
+func test_import_aschar() -> void:
+	var rd := RulesData.open()
+	var file := {"format": "angelssword-character", "version": 1, "character": {
+		"name": "Official Ana", "gameMode": "lyrian",
+		"race": {"primaryRaceId": "human", "primaryRaceName": "Human"},
+		"raceBonuses": {"mainStat": "Power", "subStat": "Fitness", "mainVal": 1, "subVal": 1},
+		"mainStats": {"power": 3, "focus": 2, "agility": 2, "toughness": 1},
+		"subStats": {"fitness": 2, "cunning": 1, "reason": 1, "awareness": 1, "presence": 0},
+		"classes": [{"classId": "fighter", "name": "Fighter", "tier": 1, "levels": 2}, {"classId": "nope-class", "name": "Made Up", "levels": 1}],
+		"breakthroughs": [{"breakthroughId": "skill-training::Athletics", "name": "Skill Training", "choice": ""}],
+		"skills": {"Athletics": {"points": 4, "expertise": [{"name": "Climbing", "points": 1}]}},
+		"equipment": [{"itemId": "healing-potion", "name": "Healing Potion", "qty": 3}, {"name": "Homemade Thing", "qty": 1}],
+		"resources": {"clim": 0}}}
+	var res := CharImport.read_dict(file, rd)
+	check(res.ok and res.has("builder"), "import .aschar: it reads")
+	var b: CharacterBuilder = res.builder
+	eq(b.name, "Official Ana", "import .aschar: name")
+	eq(b.race_id, "human", "import .aschar: race by id")
+	eq(b.race_main_choice, "power", "import .aschar: the human's +1 main stat pick")
+	eq(int(b.main.power), 3, "import .aschar: stats")
+	eq(int(b.class_entry("fighter").get("steps", 0)), 2, "import .aschar: class with its steps")
+	check(b.breakthroughs.has("skill-training"), "import .aschar: a repeatable breakthrough's ::choice suffix is dropped")
+	eq(int(b.items.get("healing-potion", 0)), 3, "import .aschar: items with quantities")
+	eq(int(b.free_skills.get("Athletics", 0)), 4, "import .aschar: skill points")
+	check(b.free_expertises.has("Athletics: Climbing"), "import .aschar: expertises")
+	var notes := "\n".join(res.notes)
+	check("Made Up" in notes and "Homemade Thing" in notes, "import .aschar: unknown class and item are listed, not dropped silently")
+	var bare := CharImport.read_dict(file.character, rd)
+	check(bare.ok and (bare.builder as CharacterBuilder).name == "Official Ana", "import .aschar: a bare official character model reads too")
+	check(not CharImport.read_dict({"hello": 1}, rd).ok, "import: other JSON is refused")
+
+
+func _vb_state() -> Dictionary:
+	return {"ui": {"gameVersion": "0.13.3"},
+		"fields": {"Name": "Verbose Vex", "Power": "3", "Focus": "2", "Agility": "2", "Toughness": "1",
+			"Fitness": "2", "Cunning": "1", "Reason": "1", "Awareness": "1", "Presence": "0", "SkillPoint1": "3", "SkillPoint17": "2"},
+		"builder": {"startMode": "standard", "selectedRaceId": "chimera", "selectedAncestryId": "bearfolk",
+			"selectedClassIds": ["rogue"], "classAbilityProgress": {"rogue": 3},
+			"selectedBreakthroughIds": [], "selectedItemIds": ["healing-potion"], "itemQuantities": {"healing-potion": 2}},
+		"play": {"inventoryItems": [], "playerNotes": "Likes honey."}}
+
+
+func test_import_vb_json() -> void:
+	var rd := RulesData.open()
+	var st := _vb_state()
+	st["vttSummary"] = {"hp": 30}
+	var res := CharImport.read_dict(st, rd)
+	check(res.ok and res.kind == CharImport.KIND_VB, "import builder JSON: it reads")
+	var b: CharacterBuilder = res.builder
+	eq(b.name, "Verbose Vex", "import builder JSON: name")
+	eq([b.race_id, b.subrace_id], ["chimera", "bearfolk"], "import builder JSON: race and sub-race")
+	eq(int(b.sub.fitness), 2, "import builder JSON: stats from the sheet fields")
+	eq(int(b.class_entry("rogue").get("steps", 0)), 3, "import builder JSON: class progress = steps")
+	eq(int(b.free_skills.get("Athletics", 0)), 3, "import builder JSON: SkillPoint1 is Athletics")
+	eq(int(b.free_skills.get("Perception", 0)), 2, "import builder JSON: SkillPoint17 is Perception")
+	eq(int(b.items.get("healing-potion", 0)), 2, "import builder JSON: cart items with quantities")
+	eq(b.notes, "Likes honey.", "import builder JSON: player notes")
+
+
+## A PDF the way pdf-lib writes the builder's hidden fields: inside a compressed object stream,
+## values as UTF-16 hex strings, the state gzip+base64 in chunks.
+func _vb_pdf(state: Dictionary, chunk := 40) -> PackedByteArray:
+	var b64 := Marshalls.raw_to_base64(JSON.stringify(state).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+	var chunks := []
+	var i := 0
+	while i < b64.length():
+		chunks.append(b64.substr(i, chunk))
+		i += chunk
+	var hexs := func(t: String) -> String:
+		var h := "FEFF"
+		for ch in t:
+			h += "%04X" % ch.unicode_at(0)
+		return "<" + h + ">"
+	var man := JSON.stringify({"format": "LYRIAN_STATE_V2", "encoding": "gzip-base64", "chunkCount": chunks.size(), "chunkSize": chunk, "originalLength": 0})
+	var objs := "<< /FT /Tx /Ff 1 /T (_LyrianStateManifest) /V %s /Kids [] >>\n" % hexs.call(man)
+	for k in chunks.size():
+		objs += "<< /V (%s) /T (_LyrianStateChunk_%04d) /FT /Tx >>\n" % [chunks[k], k + 1]
+	var data := objs.to_ascii_buffer().compress(FileAccess.COMPRESSION_DEFLATE)
+	var out := "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n2 0 obj\n<< /Type /ObjStm /N 9 /First 0 /Filter /FlateDecode /Length ".to_ascii_buffer()
+	out.append_array(("%d >>\nstream\n" % data.size()).to_ascii_buffer())
+	out.append_array(data)
+	out.append_array("\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n".to_ascii_buffer())
+	return out
+
+
+func test_import_vb_pdf() -> void:
+	var rd := RulesData.open()
+	var r := PdfReader.from_bytes(_vb_pdf(_vb_state()))
+	var st := r.vb_state()
+	eq(str(st.get("fields", {}).get("Name", "")), "Verbose Vex", "builder PDF: the hidden state comes out of the form fields")
+	var res := CharImport.read_pdf(r, rd)
+	check(res.ok and res.kind == CharImport.KIND_VB_PDF and (res.builder as CharacterBuilder).subrace_id == "bearfolk", "import builder PDF: it becomes a character")
+	eq(PdfReader.read_string("(a\\(b\\) \\101)", 0)[0], "a(b) A", "PDF strings: escapes and octal")
+	eq(PdfReader.read_string("<FEFF00480069>", 0)[0], "Hi", "PDF strings: UTF-16 hex")
+
+## Real saves from VerboseBard's builder (tests/fixtures/lyrian-chronicles-builder): race, classes and the
+## skill totals his site showed. Known differences: the Fighter's Heart (+1 Fitness by the class text) and
+## points left over the cap after trimming the free ones.
+func test_import_vb_fixtures() -> void:
+	var rd := RulesData.open()
+	var dir := "res://tests/fixtures/lyrian-chronicles-builder/"
+	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "expected.json")).files
+	var want_race := {"catfolk-hunter-archer-mirane.json": ["chimera", "catfolk", ""], "demon-sneak-thief-standard.json": ["demon", "", "wi"],
+		"human-control-wizard-mirane.json": ["human", "", ""], "human-shield-warrior-standard.json": ["human", "", ""],
+		"human-sneak-thief-standard-used.json": ["human", "", ""]}
+	var allowed_diffs := {"human-shield-warrior-standard.json": 2, "human-control-wizard-mirane.json": 1}
+	for f in expected:
+		var res := CharImport.read(ProjectSettings.globalize_path(dir + f), rd)
+		check(res.ok and res.kind == CharImport.KIND_VB, "builder save %s imports" % f)
+		if not res.ok:
+			continue
+		var b: CharacterBuilder = res.builder
+		eq([b.race_id, b.subrace_id, b.clan], want_race.get(f, []), "builder save %s: race, sub-race, demon house" % f)
+		eq(b.name, str(expected[f].name), "builder save %s: name" % f)
+		var ch := b.build()
+		var diffs := []
+		for s in expected[f].skills:
+			if RulesConst.SKILLS.has(s) and ch.skill_total(s) != int(str(expected[f].skills[s])):
+				diffs.append("%s %d/%s" % [s, ch.skill_total(s), expected[f].skills[s]])
+		check(diffs.size() <= int(allowed_diffs.get(f, 0)), "builder save %s: skill totals match the builder (%s)" % [f, ", ".join(diffs)])
+	var demon := CharImport.read(ProjectSettings.globalize_path(dir + "demon-sneak-thief-standard.json"), rd)
+	var db: CharacterBuilder = demon.builder
+	eq(int(db.class_entry("saboteur").get("steps", 0)), 1, "builder save: the demon house's free class is kept")
+	eq(str(db.class_entry("rogue").get("heart", "")), "cunning", "builder save: a one-stat Heart is set")
+	eq(str(db.class_entry("rogue").get("soul", "")), "focus", "builder save: the Soul pick comes over")
+	check(db.bt_choices.any(func(c): return c.get("skills", {}).has("Roguecraft")), "builder save: Skill Training targets come over")
+	var wiz := CharImport.read(ProjectSettings.globalize_path(dir + "human-control-wizard-mirane.json"), rd)
+	check((wiz.notes as Array).any(func(n): return "Elementalist" in str(n)), "builder save: a class only planned there is listed, not added")
+	eq((wiz.builder as CharacterBuilder).race_main_choice, "focus", "builder save: the human's stat pick")
+

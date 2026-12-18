@@ -893,6 +893,9 @@ func _shop_tab() -> void:
 			_t(_dim("... more: search or pick other goods."))
 			break
 		var row := _row()
+		var pic := ItemArt.thumb(str(it.itemId), 40, str(it.name))
+		if pic:
+			row.add_child(pic)
 		var l := Label.new()
 		var own := int(ch.items.get(str(it.itemId), 0)) if ch else 0
 		l.text = "%s — %d Clim%s" % [it.name, cost, ("   (has %d)" % own) if own > 0 else ""]

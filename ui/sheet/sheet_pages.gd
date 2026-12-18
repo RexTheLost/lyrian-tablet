@@ -768,10 +768,16 @@ func _grab(vp: SubViewport, host: Node) -> Image:
 
 
 ## Render and save a PDF. Returns "" or an error message.
-func save_pdf(host: Node, d: Dictionary, path: String) -> String:
+## `sheet` (a character file's data) rides along as the PDF's character.json attachment, so the
+## PDF can be imported back into the creator (CharImport).
+func save_pdf(host: Node, d: Dictionary, path: String, sheet := {}) -> String:
 	var imgs := await render(host, d)
 	var pdf := PdfWriter.new()
 	for img in imgs:
 		pdf.add_image_page(img, page_pt())
+	if not sheet.is_empty():
+		pdf.attach_file("%s.json" % (str(sheet.get("name", "character")) if str(sheet.get("name", "")) != "" else "character"),
+			JSON.stringify(sheet, "\t").to_utf8_buffer(), "application/json",
+			"Lyrian Tablet character: open it with the creator's Open / import", true)
 	var err := pdf.save(path)
 	return "" if err == OK else "Couldn't write %s (error %d)." % [path, err]

@@ -380,6 +380,11 @@ def main():
         print("wrote", diff(older[-1], version))
     if failed:
         print(f"{len(failed)} pages failed; re-run with --force, or paste them with --paste")
+    # the official item pictures (assets/items/<version>/), shown in the creator, shop and sheet
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import fetch_item_images
+    got, skipped, bad = fetch_item_images.fetch(version)
+    print(f"item pictures: {got} new, {skipped} already there, {len(bad)} failed")
 
 
 if __name__ == "__main__":

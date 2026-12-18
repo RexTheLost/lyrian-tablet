@@ -2977,6 +2977,7 @@ func _build_ui() -> void:
 			Session.go("res://ui/menu/menu.tscn")],
 		["Save table", _save_table], ["Load table", _load_table_dialog], ["New map", _new_map_dialog],
 		["Map image", _map_image_dialog], ["Move display", _move_style_dialog],
+		["Rulebook", func(): RulebookView.open(self)],
 		["Report", func(): ReportBox.open(ui.get_child(0), "table")]]
 	if not in_vr:     # Quest: the wrist menu's Tabletop / Life size replace the camera views
 		menu_items.append(["Top view", func(): pitch = 1.55; yaw = 0; _update_camera()])
@@ -2994,7 +2995,7 @@ func _build_ui() -> void:
 	more.custom_minimum_size = Vector2(toolbar_w() - 16, 60)
 	more.name = "MenuButton"
 	more.flat = false
-	more.tooltip_text = "Save, load, new map, camera views, report, main menu"
+	more.tooltip_text = "Save, load, new map, camera views, rulebook, report, main menu"
 	tv.add_child(more)
 	var pm := more.get_popup()
 	for i in menu_items.size():
@@ -5981,6 +5982,7 @@ func _item_cards(t: Dictionary) -> Array:
 			continue
 		var cd := Abilities.item_card(rd.find("items", "itemId", id))
 		cd.count = int(g.n)
+		cd.item_id = id
 		if str(g.uid) != "":
 			cd.copy = str(g.uid)
 			cd.id = "item:%s#%s" % [id, g.uid]
@@ -6063,6 +6065,11 @@ func _item_list(t: Dictionary) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.disabled = not chk.ok
 		b.tooltip_text = (str(chk.why) + "\n\n" if not chk.ok else "") + str(cd.text)
+		var pic := ItemArt.texture(str(cd.get("item_id", "")))
+		if pic:
+			b.icon = pic
+			b.expand_icon = false
+			b.add_theme_constant_override("icon_max_width", 32)
 		info_box.add_child(_fit(b))
 
 
