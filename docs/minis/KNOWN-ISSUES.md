@@ -17,8 +17,20 @@ This is a working copy. Below is an honest list of what is still wrong or unfini
 | Heavy woman, fighter outfit (older version) | Saw-tooth sleeve tops, a torn shirt hem at the belt, pinholes in the right sleeve, ragged sleeve ends in the area cast and the cheer, and a red wedge at the left chest in the descending two-hand cut. The chest is always covered. | Still being worked on by Verbose Barred |
 | Heavy man, fighter outfit (older version) | Ragged sleeve tops, a torn hem, gaps above the boots. | Still being worked on by Verbose Barred |
 | Boar, fighter outfit | Beside a shield (light attack with guard, hit reaction), the bare right fist shows behind the cuff, by up to about 5 cm. | Still being worked on (cuff fix ready, not yet in) |
-| All five big bodies | The two-hand sword thrust pushes the knees through the skirt. The bull does not play the thrust at present. | Still being worked on (round 3: shorter lunge) |
-| Any body | A spear or staff in the right hand can pass through the legs while the left hand attacks. This is a fault in which move is chosen, not in the cloth. | Still being worked on (weapon handling) |
+| All five big bodies | The two-hand thrust now has a shorter step and higher hips, so the knees no longer tear the bull's fighter skirt. A thin pale sliver still shows at the top of the skirt slit above the front knee (right hand, about 0.4 and 0.6 s). With the left hand the guard stance itself pokes the skirt slightly (under 1 cm). Only the bull in the fighter outfit was measured; the other four bodies in their own outfits were not checked with the new thrust. The bull does not play the thrust at present. | Still being worked on by Verbose Barred |
+| All five big bodies | In the two-hand guard and every move that starts or ends in it (guard walk, block, hit, draw, two-hand cast, miss, two-hand throw), the left upper arm and forearm sink into the chest and belly by about 3 to 6 cm. The left-hand versions show the same with the right arm. | Still being worked on by Verbose Barred |
+| All five big bodies | In the wind-up of the heavy cut and the sweep (about 0.17-0.42 s), the left forearm passes through the chest. | Still being worked on by Verbose Barred |
+| Bull, fighter outfit | The two-hand sweep, cast, heavy cut, hit and block push the skirt out by about 1 to 1.5 cm (measured only, not looked at). | Still being worked on by Verbose Barred |
+| Any body, shield in the right hand | While the left hand throws, the shield sits inside the chest. Measured, not looked at by eye; the pictures at two moments show the shield held in front. | Still being worked on by Verbose Barred |
+| Any body, pole or light in the right hand | The left hand drawing a big weapon (giant scissors, twinblade) beside it: the weapon passes into the body. Measured, not looked at by eye. | Still being worked on by Verbose Barred |
+| Any body, flask or lantern beside a gun or hand cannon | In the shot the flask sits inside the body. The bow, crossbow and pistol looked right; the cannon was not pictured. | Still being worked on by Verbose Barred |
+| Any body, a light or shield beside a weapon | Some other moves (mostly the hit reaction) measure worse than before the hand changes. Likely cause: the held arm now takes the mini's own idle pose; not proven. | Still being worked on by Verbose Barred |
+| Any body, two shields | The cast move puts one shield through the other. | Still being worked on by Verbose Barred |
+| Spider woman | A spear or staff top passes through her back spider legs in the held moves. | Still being worked on by Verbose Barred |
+| Bull, armour plate | A twinblade's lower blade sits inside the plate in the held moves. | Still being worked on by Verbose Barred |
+| Lamia | In the death move the spear shaft crosses the tail. The man's walk lets a left-hand axe hang in front of the tail. | Still being worked on by Verbose Barred |
+| Any body, musket | At rest, the muzzle reaches the ground by the foot. | Still being worked on by Verbose Barred |
+| Lantern | The lantern item shows as a blue bottle. | Still being worked on by Verbose Barred |
 | Any body | Holds for some weapons are still simple: an axe, mace or dagger just hangs at rest. | Planned |
 | Centaur, Arachne | No sword move into the horse body yet; Arachne's strike and down pose are basic. | Planned |
 

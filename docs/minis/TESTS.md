@@ -30,7 +30,7 @@ Each job gets its own user-data folder, so tests never share saves and never tou
 
 ## What each job proves, and the totals to expect
 
-These totals come from our last full run (40 jobs: 9,682 passed, 0 failed, with the 81 battery rows included). Counts move when tests are added. What matters is **0 failed** and no job "not ok".
+These totals come from our last full run (42 jobs: 11,909 passed, 0 failed, with the 81 battery rows included). Counts move when tests are added. What matters is **0 failed** and no job "not ok".
 
 **His suites** (his files, unchanged):
 
@@ -82,6 +82,8 @@ These totals come from our last full run (40 jobs: 9,682 passed, 0 failed, with 
 | mini-moves | regress_mini_moves | 179 | Try its moves |
 | recipe-file | regress_recipe_file | 88 | The recipe in the character file, including damaged and hostile files |
 | hat-fit | regress_hat_fit | 1,018 | Every hat on every hair and body |
+| weapon-handling | regress_weapon_handling | 1,192 | A pole in the right hand is held still while the left hand attacks; beside a shield the left hand throws; a held arm with no track in a move keeps its idle pose |
+| weapon-hands-2 | regress_weapon_hands_2 | 1,035 | A light (torch, lantern, flask) never draws, attacks or throws; a gun beside a light keeps the light arm down; two shields never throw |
 
 A job is "ok" only when its exit code is 0, it failed nothing, and it passed something. Any "Node not inside tree" engine error also fails a job.
 

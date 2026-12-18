@@ -55,6 +55,7 @@ On the table, a parts mini wears the character's equipped armour and holds its w
 
 - When it attacks, blocks, dodges, misses, casts or is hit, it plays a move that fits what it holds: one-hand sword, two-hand sword, sword and shield, spear, staff, axe, bow, pistol, musket, wand, flask, and others.
 - A host's table sends the moves to the players' tables.
+- The hands follow simple rules. A spear or staff in the right hand is held upright at the side while the left hand attacks. Beside a shield, the left hand throws. A torch, lantern or flask is never swung or thrown as a weapon; the weapon in the other hand moves instead. Two shields never throw.
 
 ![A mini with sword and shield on the table](pictures/table-mini-sword-shield.png)
 
@@ -77,6 +78,7 @@ The circlet, goggles, headband, open helmet, travel hat and wizard hat are fitte
 
 The heavy man, heavy woman, bull, bear and boar have their own two-hand sword set: guard, walk, descending cut, level cut, rising cut, thrust, parry and hit.
 
+- The thrust has a short step and high hips, so the knees stay inside a skirt.
 - Some outfits cannot follow some of these moves yet. Those outfits play a gentler move instead; see KNOWN-ISSUES.
 
 ## 10. Minis sized by race

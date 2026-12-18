@@ -25,7 +25,7 @@ python tools/minis/check.py first-import import
 python tools/minis/matrix.py run1
 ```
 
-Expect 0 failed in every job. Our last full run had 40 jobs and 9,682 passed, including the author's suite (`run_tests`: 2,579 passed). The battery job is skipped unless `LT_BATTERY_IN` is set. TESTS.md lists every job.
+Expect 0 failed in every job. Our last full run had 42 jobs and 11,909 passed, including the author's suite (`run_tests`: 2,579 passed). The battery job is skipped unless `LT_BATTERY_IN` is set. TESTS.md lists every job.
 
 ## Current issues Verbose Barred is still working on
 
@@ -36,10 +36,10 @@ These are known, they are being worked on, and later updates from Verbose Barred
   - small tears or chips at the chest, shoulder and skirt slit;
   - the boar's bare fist behind the cuff beside a shield.
 - **Two-hand sword moves on the big bodies:**
-  - the left arm sits slightly inside the chest in the guard and the raised cuts;
-  - the thrust pushes the knees through the skirt;
+  - the left arm sinks into the chest in the guard and the raised cuts;
+  - a thin sliver shows at the bull's skirt slit in the thrust;
   - the bull plays the rising cut for every two-hand attack, as a stand-in.
-- **Weapon handling:** a spear or staff in the right hand can pass through the legs while the left hand attacks.
+- **Weapon handling:** a few hand pairs (shield and left-hand throw, a light beside a gun, two shields casting) still put an item inside the body; the lantern shows as a blue bottle.
 
 KNOWN-ISSUES.md has the full list. Please do not try to "fix" these by rebuilding, deleting or hand-editing pack files, or by changing `swap_moves` or `no_arms_up` in `pack.json`. The fixes are made in our model tools, and arrive as replaced pack files.
 
